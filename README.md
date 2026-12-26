@@ -1,0 +1,109 @@
+<div align="center">
+
+<img src="docs/assets/hero.svg" alt="JARVIS orbital visualization" width="100%"/>
+
+# JARVIS
+
+**A multimodal AI desktop assistant for Windows**
+
+![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
+![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
+![Phase](https://img.shields.io/badge/Phase_01-Approved-2ea44f)
+![Stack](https://img.shields.io/badge/AI-local_first-183044)
+
+[Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
+
+</div>
+
+## Overview
+
+JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current release delivers the hardware performance lab. Voice commands, cinematic opening, agent tools and retrieval remain planned.
+
+The project targets free local workflows with optional cloud reasoning in a later phase. Each milestone includes a guided user test and explicit approval.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Electron / React / WebGL"] <-->|"WebSocket"| API["Python / FastAPI"]
+  API --> SYS["System telemetry"]
+  API --> STT["Faster Whisper · CPU"]
+  API --> LLM["Ollama · Qwen3 4B"]
+  LLM --> CPU["CPU"]
+  LLM --> VK["Vulkan when detected"]
+```
+
+The renderer uses a 1280 × 720 drawing buffer. A local service measures system load and runs fixed speech and inference samples. Electron handles report saving and restricts renderer access.
+
+| Component | Technology |
+| --- | --- |
+| Desktop | Electron, React, TypeScript, Vite |
+| Rendering | WebGL 2, GLSL |
+| Backend | Python, FastAPI, WebSockets, psutil |
+| Speech benchmark | faster-whisper tiny.en, CPU int8 |
+| Local inference | Ollama, Qwen3 4B Q4_K_M |
+
+## Roadmap
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 01 | Laptop benchmarking and foundation | ✅ Approved |
+| 02 | Cinematic UI | Planned |
+| 03 | Voice assistant | Planned |
+| 04 | Hybrid model routing | Planned |
+| 05 | Two-hand gesture workspace | Planned |
+| 06 | Custom gesture ML training | Planned |
+| 07 | RAG and memory | Planned |
+| 08 | Windows automation | Planned |
+| 09 | Multimodal agent integration | Planned |
+| 10 | Evaluation and packaging | Planned |
+
+## Phase 01 benchmarks
+
+User-approved quick test on Intel Core Ultra 9 285H, Intel Arc 140T and 31.4 GiB RAM. The attached run used the Light preset. These are short-run measurements.
+
+| Load | FPS | Frames ≤ 33 ms | Qwen tokens/s | Speech ms |
+| --- | ---: | ---: | ---: | ---: |
+| Scene | 120 | 600/600 | — | — |
+| CPU combined | 119.8 | 1798/1798 | 16.19 | 508.15 |
+| Vulkan trial | 120 | 1800/1800 | 21.13 | 321.40 |
+
+The CPU and Vulkan stages each ran for 15 seconds. Vulkan GPU placement was reported by Ollama. The microphone field remained at “Check mic” in this export. Five-minute sustained performance remains unverified by this report.
+
+## Getting started
+
+Requirements include Windows 11, Python 3.13, Node.js 24, Ollama and Windows English speech.
+
+1. Run **Setup.cmd** with internet access to install dependencies and download local models.
+2. Open **Start JARVIS.cmd**.
+3. Select a graphics preset and start a benchmark. Camera access begins during combined load.
+4. Export the JSON report for comparison.
+
+See [Testing guide](docs/TESTING.md) for the full guided test and measurement definitions. Local models require several GB of disk space. Camera and microphone data stay on the device.
+
+## Project layout
+
+```text
+backend/       FastAPI, telemetry, inference and speech
+desktop/       Electron main process and preload
+src/           React interface, shaders and benchmark controller
+scripts/       Setup helpers and artwork generation
+tests/         Unit tests and desktop smoke tests
+docs/          Testing guide and project artwork
+```
+
+## Development
+
+```powershell
+npm.cmd run build
+npm.cmd test
+$env:PYTHONPATH = 'backend'
+& "$env:LOCALAPPDATA\Jarvis\phase01\venv\Scripts\python.exe" -m unittest discover -s tests -v
+npm.cmd run smoke
+```
+
+The smoke test uses simulated media devices and real local models. Close the desktop app before running it. Reports and screenshots generated during testing remain local under `tmp/`.
+
+---
+
+<div align="center">JARVIS · Built in ten measured phases</div>

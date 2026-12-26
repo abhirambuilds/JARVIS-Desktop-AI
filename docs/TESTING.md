@@ -1,0 +1,53 @@
+# JARVIS · Phase 01
+
+Windows 11 performance lab, build 0.1.0. Phase 01 is ready for hands-on review. The assistant features and opening sequence are later milestones.
+
+## Your test
+
+1. Plug in the laptop and close any other programs using the webcam. Double-click **Start JARVIS.cmd**. Wait for **Local service online**. The app starts with the camera and microphone off.
+2. Click **Check mic** and speak for four seconds. Confirm **Mic detected**. If you see **Mic blocked**, check Windows Settings → Privacy & security → Microphone → Let desktop apps access your microphone. Check Camera permissions there too.
+3. Select **High** and **Full test**, then click **Start benchmark**. Keep the window visible. Watch the scene for 30 seconds. Confirm the webcam preview appears and the speech and token measurements begin updating after warm-up. The CPU stage runs for five minutes. A 30-second Vulkan trial follows when detected. Allow extra time for model loading.
+4. Check the preview disappears at the end. Select **Light** and repeat. Keep the same app window open to retain both sets of readings. Click **Export JSON** and save the comparison. Results only persist if exported.
+5. Review the CPU rows. The goal for each five-minute combined run is at least 95% of frame intervals at or below 33 ms. Report stuttering, camera failures, missing metrics, or a missed target. A quick test checks operation only.
+
+**Send back** the exported JSON and a short verdict.
+
+> Phase 01 / 0.1.0 / PASS or FIX  
+> Mic and camera worked? ___  
+> Last successful step ___ / Expected ___ / Observed ___  
+> Approve Phase 02? ___
+
+**Stop benchmark** cancels the current stage, closes the preview and keeps completed rows. Minimizing the app also cancels an active test. Closing the window ends the local service. The app never needs a paid API key.
+
+## What the numbers mean
+
+| Reading | Measurement |
+| --- | --- |
+| FPS, P95, ≤ 33 ms | Browser animation frame intervals at a fixed 1280 × 720 WebGL drawing buffer. These are presentation timing estimates. The exported frame array is in milliseconds. |
+| High / Light | 139,264 / 46,080 particles. The webcam requests 640 × 360 at 30 / 15 fps respectively. Actual delivery depends on the device. |
+| CPU and peak GiB | Whole-machine processor use and total RAM minus available RAM sampled about once a second. Other apps affect both. |
+| Speech delay | Mean time for local faster-whisper tiny.en, CPU int8, to recognize a fixed 16 kHz English sample. Excludes sample duration and model setup. The separate mic check measures signal level only. |
+| Qwen3 4B | Mean generation speed from Ollama evaluation counts and durations. First token is wall time to first streamed text. Only completed requests count. The same prompt, seed and 64-token cap apply to CPU and Vulkan. |
+| Vulkan | The app checks for a Vulkan device in its own Ollama process, then verifies positive GPU placement for the trial and zero GPU placement for CPU. A trial is shorter than the full CPU run. |
+| Warm-up | Before each combined stage, both models run once. The report keeps warm-up values separately and excludes them from averages. |
+
+The local service uses a random loopback port and a per-launch WebSocket key. Webcam frames and microphone audio stay in the renderer. Exports include hardware and model details, the fixed prompt, timing series and aggregate counts. They contain no camera images or microphone recordings. Check the destination if you save to a synced folder.
+
+## Development
+
+The existing laptop is set up. For a fresh Windows installation with Python 3.13, Node 24, Windows English speech and Ollama installed, run **Setup.cmd** with internet access. This installs the locked dependencies and downloads Qwen3 4B and the tiny.en checkpoint. It uses the normal Ollama model store. The Python environment and speech assets live under %LOCALAPPDATA%\Jarvis\phase01. Subsequent benchmark runs use local files.
+
+- **desktop/** launches the service and Electron window, limits permissions and handles native report saving.
+- **src/** holds the React UI, WebGL scene, benchmark controller and statistics.
+- **backend/** handles FastAPI, telemetry, local speech and isolated Ollama inference.
+- **tests/** checks the measurement logic and runs a desktop smoke test with simulated media devices and real models. Close the app before running the smoke test.
+
+```powershell
+npm.cmd run build
+npm.cmd test
+$env:PYTHONPATH = 'backend'
+& "$env:LOCALAPPDATA\Jarvis\phase01\venv\Scripts\python.exe" -m unittest discover -s tests -v
+npm.cmd run smoke
+```
+
+The smoke test saves diagnostic screenshots and JSON under tmp/. After changing the UI, rebuild before launching. To recover a missing model, run the setup script again and reopen the app.
