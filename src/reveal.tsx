@@ -110,8 +110,8 @@ export function Reveal({onLab}:{onLab:()=>void}) {
       <div className="arc arc-one"/><div className="arc arc-two"/><div className="arc arc-three"/>
       <div className="crosshair">+</div>
     </div>
-    <div className="reveal-caption"><span> SYSTEM STATUS / 0{modes.indexOf(mode)+1}</span><h1>{mode}</h1>
-      <p>{opening?'Initializing visual systems':mode==='Standby'?'Awaiting your direction':mode==='Listening'?'Input channel active':mode==='Thinking'?'Processing request':mode==='Speaking'?'Output channel active':'Attention required'}</p>
+    <div className="reveal-caption" aria-live="polite"><span> INTERFACE PREVIEW / 0{modes.indexOf(mode)+1}</span><h1>{mode}</h1>
+      <p>{opening?'Initializing visual systems':mode==='Standby'?'Calm idle animation':mode==='Listening'?'Listening animation preview':mode==='Thinking'?'Processing animation preview':mode==='Speaking'?'Audio response animation preview':'Error animation preview'}</p>
       {timing && <small className="reveal-timing">{timing}</small>}
     </div>
     {!opening && showWorkspace && <div className="workspace" aria-label="Workspace">

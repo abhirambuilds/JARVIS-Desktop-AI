@@ -32,3 +32,20 @@
 .workspace-foot{padding-top:12px;border-top:1px solid #74a5b331;font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#7894a2}
 .reveal.compact .workspace{display:none}
 @media(max-width:1050px){.workspace-panel{width:190px;padding:16px;top:34%}.workspace-left{left:2%}.workspace-right{right:2%}.workspace-panel h2{font-size:15px}.workspace-panel p{font-size:11px}.reveal-top{padding:20px 22px}.reveal-controls{gap:4px}.reveal-controls button{padding:8px;font-size:10px}}
+/* Each preview state has its own motion cue. Reduced motion keeps the label and color. */
+.reveal.listening .orbit-mid{border-color:#8cfed9aa;animation:listen-pulse 1.8s ease-out infinite}
+.reveal.listening .eclipse{filter:hue-rotate(28deg)}
+.reveal.thinking .orbit-outer{border-color:#97bcff8c;animation-duration:5s}
+.reveal.speaking .orbit-mid{border-color:#b7fbff88;animation:listen-pulse 1.2s ease-out infinite}
+.reveal.error .orbit-outer{border-color:#ff9b7ca8;animation:error-pulse 1.6s ease-in-out infinite}
+.reveal.error .reveal-caption span{color:#ffae92}
+@keyframes listen-pulse{0%{scale:.9;opacity:.3}70%{opacity:.9}100%{scale:1.1;opacity:0}}
+@keyframes error-pulse{50%{opacity:.3;scale:1.03}}
+.reveal.compact .reveal-controls button:nth-child(2),.reveal.compact .reveal-controls button:nth-child(4){display:none}
+@media(max-height:720px) and (min-width:800px){
+ .reveal-center{width:min(48vw,57vh);top:43%}
+ .reveal-caption{top:70%}
+ .workspace-panel{top:28%;min-height:190px}
+ .workspace-panel h2{margin-top:12px}
+ .reveal-bottom{bottom:18px}
+}
