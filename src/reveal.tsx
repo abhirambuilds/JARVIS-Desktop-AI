@@ -16,6 +16,7 @@ export function Reveal({onLab}:{onLab:()=>void}) {
   const audio=useRef<AudioContext|null>(null)
   const frame=useRef(0)
   const [timing,setTiming]=useState<string>('')
+  const [showWorkspace,setShowWorkspace]=useState(true)
   useEffect(()=>{
     if(!opening) return
     let previous=0
@@ -65,7 +66,13 @@ export function Reveal({onLab}:{onLab:()=>void}) {
     }
     cancelAnimationFrame(frame.current)
     update()
-    oscillator.onended=()=>{cancelAnimationFrame(frame.current);setLevel(0);void context.close();if(audio.current===context) audio.current=null}
+    oscillator.onended=()=>{
+      if(audio.current!==context) return
+      cancelAnimationFrame(frame.current)
+      setLevel(0)
+      audio.current=null
+      if(context.state!=='closed') void context.close()
+    }
   }
   const toggleReduced=()=>{
     const next=!reduced
@@ -91,6 +98,7 @@ export function Reveal({onLab}:{onLab:()=>void}) {
         <button onClick={toggleReduced} aria-pressed={reduced}>Reduced motion {reduced?'on':'off'}</button>
         <button onClick={async()=>{await window.jarvis.setFullscreen(!fullscreen);setFullscreen(!fullscreen)}}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
         <button onClick={toggleCompact}>{compact?'Restore window':'Compact overlay'}</button>
+        <button onClick={()=>setShowWorkspace(!showWorkspace)} aria-pressed={showWorkspace}>{showWorkspace?'Hide workspace':'Show workspace'}</button>
         <button onClick={onLab}>Performance lab</button>
       </div>
     </div>
@@ -106,6 +114,22 @@ export function Reveal({onLab}:{onLab:()=>void}) {
       <p>{opening?'Initializing visual systems':mode==='Standby'?'Awaiting your direction':mode==='Listening'?'Input channel active':mode==='Thinking'?'Processing request':mode==='Speaking'?'Output channel active':'Attention required'}</p>
       {timing && <small className="reveal-timing">{timing}</small>}
     </div>
+    {!opening && showWorkspace && <div className="workspace" aria-label="Workspace">
+      <section className="workspace-panel workspace-left">
+        <div className="workspace-kicker"><span>01 / SYSTEM</span><span className="workspace-indicator">●</span></div>
+        <h2>Performance lab</h2>
+        <p>Review your device benchmarks and compare graphics presets.</p>
+        <button onClick={onLab}>Open lab <span>↗</span></button>
+        <div className="workspace-foot">LOCAL BENCHMARK / PHASE 01</div>
+      </section>
+      <section className="workspace-panel workspace-right">
+        <div className="workspace-kicker"><span>02 / INTERFACE</span><span className="workspace-indicator">●</span></div>
+        <h2>Visual systems</h2>
+        <p>Explore the interface states and listen to the reactive sample.</p>
+        <button onClick={sample}>Play sample <span>▶</span></button>
+        <div className="workspace-foot">CURRENT STATE / {mode.toUpperCase()}</div>
+      </section>
+    </div>}
     {opening?<button className="skip" onClick={()=>setOpening(false)}>Skip opening →</button>:
       <div className="reveal-bottom">
         <div className="mode-buttons" aria-label="Interface states">{modes.map(m=><button key={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>{m}</button>)}</div>

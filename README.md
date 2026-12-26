@@ -25,7 +25,7 @@ The project targets free local workflows with optional cloud reasoning in a late
 
 ![JARVIS cinematic interface](docs/assets/interface.png)
 
-The opening uses layered GPU particles, an eclipse and selectable interface states. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
+The opening uses layered GPU particles, an eclipse, a curved workspace and selectable interface states. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
 
 ## Architecture
 
@@ -54,7 +54,7 @@ The renderer uses a 1280 × 720 drawing buffer. A local service measures system 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 01 | Laptop benchmarking and foundation | ✅ Approved |
-| 02 | Cinematic UI | In progress |
+| 02 | Cinematic UI | Ready for review |
 | 03 | Voice assistant | Planned |
 | 04 | Hybrid model routing | Planned |
 | 05 | Two-hand gesture workspace | Planned |
@@ -113,5 +113,6 @@ The smoke test uses simulated media devices and real local models. Close the des
 ---
 
 <div align="center">JARVIS · Built in ten measured phases</div>
+
 
 
