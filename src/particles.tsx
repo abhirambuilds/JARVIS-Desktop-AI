@@ -1,37 +1,88 @@
-import {Canvas, useFrame} from '@react-three/fiber'
-import {useMemo, useRef} from 'react'
-import * as THREE from 'three'
+import {Canvas, useFrame, useThree} from '@react-three/fiber'
+import {Component, useEffect, useMemo, useRef, type ReactNode, type RefObject} from 'react'
+import {AdditiveBlending, Color, Vector2, type Group, type ShaderMaterial} from 'three'
+import {coreFragment, coreVertex} from './core-shader'
 
-function Particles({reduced}:{reduced:boolean}) {
-  const group=useRef<THREE.Group>(null)
-  const layers=useMemo(()=>[0,1,2].map(layer=>{
-    const count=layer===0?700:500
-    const points=new Float32Array(count*3)
-    let seed=173+layer*173
-    const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-    for(let i=0;i<count;i++){
-      const angle=random()*Math.PI*2
-      const radius=1.35+layer*.2+(random()-.5)*.13
-      points[i*3]=Math.cos(angle)*radius
-      points[i*3+1]=Math.sin(angle)*radius
-      points[i*3+2]=(random()-.5)*.18
-    }
-    return points
+export type CoreInput = {
+  openingAt: number | null
+  level: number
+  mode: number
+}
+const colors = ['#65d9ff','#66ffd0','#9b9aff','#53caff','#ff8a63']
+
+function Core({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;mode:number}) {
+  const {size,invalidate}=useThree()
+  const orbit=useRef<Group>(null)
+  const material=useRef<ShaderMaterial>(null)
+  const initialUniforms=useMemo(()=>({
+    resolution:{value:new Vector2()}, time:{value:0}, assembly:{value:1},
+    signal:{value:0}, mode:{value:0}, bootTime:{value:12},
+    accent:{value:new Color().setStyle(colors[0], 'srgb-linear')},
   }),[])
+  useEffect(()=>{if(reduced) invalidate()},[reduced,mode,invalidate])
+  const points=useMemo(()=>{
+    const positions=new Float32Array(3600*3)
+    let seed=29641
+    const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+    for(let i=0;i<positions.length;i+=3) {
+      const angle=next()*Math.PI*2
+      const radius=.76+Math.floor(next()*4)*.052+(next()-.5)*.05
+      positions[i]=Math.cos(angle)*radius
+      positions[i+1]=Math.sin(angle)*radius
+      positions[i+2]=(next()-.5)*.09
+    }
+    return positions
+  },[])
   useFrame((_,delta)=>{
-    if(group.current && !reduced) group.current.rotation.z+=Math.min(delta,.05)*.045
+    if(!material.current) return
+    const uniforms=material.current.uniforms
+    const data=input.current
+    const dt=Math.min(delta,.05)
+    const elapsed=data.openingAt===null?12:(performance.now()-data.openingAt)/1000
+    const progress=Math.min(1,elapsed/5.8)
+    uniforms.resolution.value.set(size.width,size.height)
+    uniforms.assembly.value=reduced?1:progress
+    uniforms.signal.value=reduced?0:data.level
+    uniforms.mode.value=data.mode
+    uniforms.bootTime.value=reduced?12:elapsed
+    uniforms.accent.value.setStyle(colors[data.mode], 'srgb-linear')
+    if(!reduced) uniforms.time.value+=dt*(data.mode===2?1.8:1)
+    if(orbit.current) {
+      orbit.current.rotation.set(.42,-.24,uniforms.time.value*.11)
+      orbit.current.scale.setScalar(1.16+data.level*.1)
+      orbit.current.visible=(elapsed>11.0||data.openingAt===null)&&!reduced
+    }
   })
-  return <group ref={group} rotation={[.18,.12,-.3]}>{layers.map((positions,i)=>
-    <points key={i} rotation={[i*.12, i*.14, i*.9]}>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions,3]}/></bufferGeometry>
-      <pointsMaterial color={i===2?'#ffb97b':'#72efff'} size={i===0?.008:.006}
-        transparent opacity={i===0?.8:.55} depthWrite={false} blending={THREE.AdditiveBlending}/>
-    </points>)}</group>
+  return <>
+    <mesh frustumCulled={false} renderOrder={0}>
+      <planeGeometry args={[2,2]}/>
+      <shaderMaterial ref={material} vertexShader={coreVertex} fragmentShader={coreFragment}
+        uniforms={initialUniforms} transparent depthTest={false} depthWrite={false}/>
+    </mesh>
+    <group ref={orbit}>
+      <points renderOrder={1}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[points,3]}/></bufferGeometry>
+        <pointsMaterial color="#80bcff" size={.0048} transparent opacity={.45} depthTest={false}
+          depthWrite={false} blending={AdditiveBlending}/>
+      </points>
+    </group>
+  </>
 }
 
-export function ParticleField({reduced}:{reduced:boolean}) {
-  return <Canvas className="particles" orthographic camera={{position:[0,0,5],zoom:125}}
-    dpr={1} frameloop={reduced?'demand':'always'} gl={{antialias:false,alpha:true,powerPreference:'high-performance'}}>
-    <Particles reduced={reduced}/>
-  </Canvas>
+class CoreBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  render(){return this.state.failed?<div className="core-fallback"/>:this.props.children}
+}
+
+export function ParticleField({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;mode:number}) {
+  return <CoreBoundary>
+    <Canvas key={reduced?'still':'animated'} className="particles" orthographic
+      camera={{position:[0,0,6],zoom:160}}
+      dpr={.8} frameloop={reduced?'demand':'always'}
+      gl={{antialias:false,alpha:true,powerPreference:'high-performance'}}
+      fallback={<div className="core-fallback"/>}>
+      <Core input={input} reduced={reduced} mode={mode}/>
+    </Canvas>
+  </CoreBoundary>
 }

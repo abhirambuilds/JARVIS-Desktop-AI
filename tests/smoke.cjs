@@ -15,11 +15,36 @@ module.exports=async function(win,app,root) {
     throw Error('Timeout: '+expression)
   }
   try {
-    await wait(11000)
-    await shot('reveal')
+    await until("document.querySelector('.reveal-timing')!==null")
     const timing=await ui("document.querySelector('.reveal-timing')?.innerText")
     assert.match(timing,/frames ≤ 33 ms/)
     console.log(timing)
+    await shot('reveal')
+    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay opening').click()")
+    await until("document.querySelector('.reveal-caption h1')?.innerText==='Align orbital tracks'")
+    await shot('opening-tunnel')
+    await until("document.querySelector('.reveal-caption h1')?.innerText==='Illuminate the core'")
+    await wait(1200)
+    await shot('opening-globe')
+    await until("document.querySelector('.reveal-caption h1')?.innerText==='Separate orbital layers'")
+    await wait(1150)
+    await shot('opening-discs')
+    await ui("document.querySelector('.skip').click()")
+    assert.equal(await ui("document.querySelector('.reveal-caption h1')?.innerText"),'Standby')
+    try {
+      await fs.access(path.join(root,'dist','local-media','opening.mp3'))
+      await until("[...document.querySelectorAll('.reveal-actions button')].some(b=>b.innerText==='Replay with clip audio')")
+      await ui(`{
+        const play=HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play=function(){window.clipInTest=this;return play.call(this)};
+        [...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay with clip audio').click();
+      }`)
+      await until("window.clipInTest?.currentTime>0 && document.querySelector('.opening')!==null")
+      await ui("document.querySelector('.skip').click()")
+      assert.equal(await ui("window.clipInTest.paused"),true)
+    } catch(error) {
+      if(error.code!=='ENOENT') throw error
+    }
     assert.equal(await ui("document.querySelectorAll('.workspace-panel').length"),2)
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText==='Hide workspace').click()")
     assert.equal(await ui("document.querySelector('.workspace')===null"),true)
@@ -37,13 +62,13 @@ module.exports=async function(win,app,root) {
       await ui(`[...document.querySelectorAll('.mode-buttons button')].find(b=>b.innerText===${JSON.stringify(state)}).click()`)
       assert.equal(await ui("document.querySelector('.reveal-caption h1').innerText"),state)
     }
-    await ui("document.querySelector('.play-sample').click()")
-    await wait(400)
+    await ui("document.querySelector('.workspace-right button').click()")
+    await until("Number(document.querySelector('.reveal').style.getPropertyValue('--signal'))>0.02")
     assert.equal(await ui("document.querySelector('.reveal-caption h1').innerText"),'Speaking')
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Compact overlay')).click()")
     await wait(500)
     assert.equal(await ui("document.querySelector('.reveal').classList.contains('compact')"),true)
-    assert.equal(await ui("getComputedStyle(document.querySelector('.workspace')).display"),'none')
+    assert.equal(await ui("document.querySelector('.workspace')===null"),true)
     await shot('workspace-compact')
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Restore window')).click()")
     await wait(700)
@@ -73,7 +98,7 @@ module.exports=async function(win,app,root) {
       return
     }
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
-    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Performance lab')).click()")
+    await ui("document.querySelector('.workspace-left button').click()")
     await wait(2000)
     console.log(await ui("document.visibilityState"))
     await shot('lab')

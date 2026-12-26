@@ -1,12 +1,14 @@
 # Phase 02 review
 
-1. Launch Start JARVIS.cmd and watch the ten-second opening. The completed opening displays the number of animation frame intervals at or below 33 ms.
-2. Play the reactive audio sample and cycle through Standby, Listening, Thinking, Speaking and Error. Check that each has a distinct visual cue and label. These are interface previews.
-3. Enter fullscreen, switch to compact overlay, then restore the window. Confirm fullscreen returns.
-4. Use the workspace panels to open Performance lab and play the sample. Return to the interface, then hide and show the workspace.
-5. Relaunch, use Skip opening, then turn on Reduced motion. Relaunch again and confirm it stays enabled.
-6. Report visual issues, slow animation or controls that fail.
+1. Close any running JARVIS window, then launch **Start JARVIS.cmd**. Watch the 11.8-second opening. The blue target should expand into a ring tunnel, resolve into a lit globe, separate into seven orbital discs, and unfold into the workspace.
+2. Click **Replay with clip audio** to hear the matching excerpt from the local reference. Click **Skip opening** during replay and check that the audio stops. **Replay opening** runs the sequence silently.
+3. Cycle through **Standby**, **Listening**, **Thinking**, **Speaking**, and **Error**. Check the labels and visual cues. Click **Play sample** on the Audio response panel and watch the ring and waveform react to the test tone. These are interface previews.
+4. Enter **Fullscreen**, switch to **Compact overlay**, then click **Restore window**. Check that fullscreen returns and the workspace panels reappear.
+5. Open the **Performance lab** using the left panel and return to the interface. Hide and show the workspace using the toolbar.
+6. Enable **Reduced motion** and reopen JARVIS. Check that the opening is skipped and the core stays still. Turn it off and replay the opening to restore the animation.
 
-The sample is a synthesized tone for testing audio reactivity. The particle field uses React Three Fiber and Three.js with CSS for the eclipse and interface. The displayed frame timing is based on browser animation callbacks and does not measure GPU execution time.
+The number shown after a full opening measures browser animation frame intervals. The visuals are drawn in real time with React Three Fiber and GLSL.
 
+The clip audio control appears when a local MP3 is present at `public/local-media/opening.mp3` and the app has been rebuilt. This directory is ignored by Git so the shared project contains the original animation and its synthesized test tone.
 
+![Four stages of the JARVIS opening](assets/opening-sequence.jpg)

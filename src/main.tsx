@@ -10,7 +10,18 @@ import {Bench, initial, clock, stages} from './bench'
 import type {Preset} from './metrics'
 import {Reveal} from './reveal'
 
-declare global { interface Window {jarvis:{save:(data:string)=>Promise<boolean>; onMinimize:(cb:()=>void)=>void; setCompact:(value:boolean)=>Promise<void>; setFullscreen:(value:boolean)=>Promise<void>}} }
+declare global {
+  interface Window {
+    jarvis: {
+      save:(data:string)=>Promise<boolean>
+      onMinimize:(cb:()=>void)=>void
+      setCompact:(value:boolean)=>Promise<void>
+      setFullscreen:(value:boolean)=>Promise<void>
+      getReducedMotion:()=>Promise<boolean|null>
+      setReducedMotion:(value:boolean)=>Promise<void>
+    }
+  }
+}
 function Mark(){
   return <svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3.2">
     <path d="M4 22 15 4h12L10 32zM17 34 32 9l5 10-9 15z"/>
@@ -132,6 +143,17 @@ function App(){
 }
 function Root(){
   const [lab,setLab]=useState(false)
-  return lab ? <><button className="return-reveal" onClick={()=>setLab(false)}>← JARVIS interface</button><App/></> : <Reveal onLab={()=>setLab(true)}/>
+  const [reduced,setReduced]=useState<boolean|null>(null)
+  useEffect(()=>{
+    const systemPreference=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.jarvis.getReducedMotion().then(value=>setReduced(value??systemPreference()))
+      .catch(()=>setReduced(systemPreference()))
+  },[])
+  if(reduced===null) return null
+  return lab ? <><button className="return-reveal" onClick={()=>setLab(false)}>← JARVIS interface</button><App/></> :
+    <Reveal onLab={()=>setLab(true)} reduced={reduced} onReducedChange={value=>{
+      setReduced(value)
+      void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))
+    }}/>
 }
 createRoot(document.getElementById('root')!).render(<Root/>)

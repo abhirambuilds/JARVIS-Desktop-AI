@@ -48,7 +48,7 @@ async function start() {
   ses.setPermissionCheckHandler((contents, permission) => trusted(contents) && permission === 'media')
   ses.webRequest.onHeadersReceived((details, done) => {
     const policy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
-      "style-src 'self' 'unsafe-inline'; connect-src " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
+      "style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
   win = new BrowserWindow({
@@ -61,6 +61,22 @@ async function start() {
   win.on('minimize', () => win.webContents.send('minimize'))
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
+  const motionPath = path.join(app.getPath('userData'), 'reduced-motion.txt')
+  const savedMotion = smoke ? '' : await fs.readFile(motionPath, 'utf8').catch(() => '')
+  let reducedMotion = savedMotion === '' ? null : savedMotion === 'true'
+  let savingMotion = Promise.resolve()
+  ipcMain.handle('read-reduced-motion', event => {
+    if (!trusted(event.sender)) throw Error('Invalid request')
+    return reducedMotion
+  })
+  ipcMain.handle('write-reduced-motion', (event, enabled) => {
+    if (!trusted(event.sender) || typeof enabled !== 'boolean') throw Error('Invalid request')
+    reducedMotion = enabled
+    if (smoke) return
+    const save = savingMotion.then(() => fs.writeFile(motionPath, String(enabled)))
+    savingMotion = save.catch(() => {})
+    return save
+  })
   let previousBounds
   ipcMain.handle('compact', (event, compact) => {
     if (!trusted(event.sender) || typeof compact !== 'boolean') throw Error('Invalid request')

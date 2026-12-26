@@ -1,139 +1,271 @@
 import {useEffect, useRef, useState} from 'react'
+import {Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
+  Focus, Gauge, Layers3, Maximize, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2} from 'lucide-react'
+import {ParticleField, type CoreInput} from './particles'
 import './reveal.css'
-import {ParticleField} from './particles'
 
-type Mode = 'Standby'|'Listening'|'Thinking'|'Speaking'|'Error'
-const modes: Mode[] = ['Standby','Listening','Thinking','Speaking','Error']
+const openingMs = 11800
+const modes = [
+  {name:'Standby', description:'Core at rest', Icon:CircleDot},
+  {name:'Listening', description:'Scanning for input', Icon:ScanLine},
+  {name:'Thinking', description:'Accelerating orbital tracks', Icon:Orbit},
+  {name:'Speaking', description:'Visualizing audio output', Icon:AudioLines},
+  {name:'Error', description:'Interrupted signal', Icon:CircleAlert},
+]
+const chapters = [
+  {from:0, title:'Acquire signal'},
+  {from:1050, title:'Align orbital tracks'},
+  {from:3800, title:'Illuminate the core'},
+  {from:7650, title:'Separate orbital layers'},
+  {from:10350, title:'Deploy workspace'},
+]
+const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({onLab}:{onLab:()=>void}) {
-  const [mode,setMode]=useState<Mode>('Standby')
-  const [reduced,setReduced]=useState(()=>localStorage.getItem('jarvis-reduced')==='true')
-  const [opening,setOpening]=useState(()=>localStorage.getItem('jarvis-reduced')!=='true')
+export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void}) {
+  const [started,setStarted]=useState<number|null>(()=>reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
+  const [elapsed,setElapsed]=useState(0)
+  const [mode,setMode]=useState(0)
+  const [timing,setTiming]=useState('')
   const [compact,setCompact]=useState(false)
   const [fullscreen,setFullscreen]=useState(false)
-  const wasFullscreen=useRef(false)
-  const [level,setLevel]=useState(0)
-  const audio=useRef<AudioContext|null>(null)
-  const frame=useRef(0)
-  const [timing,setTiming]=useState<string>('')
   const [showWorkspace,setShowWorkspace]=useState(true)
+  const [referenceReady,setReferenceReady]=useState(false)
+  const [playing,setPlaying]=useState(false)
+  const [soundError,setSoundError]=useState('')
+  const current = modes[mode]
+  const opening=started!==null
+  const workspaceVisible=showWorkspace&&!compact&&(!opening||elapsed>=10650)
+  const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)!
+  const sceneInput=useRef<CoreInput>({openingAt:started,level:0,mode:0})
+  const shell=useRef<HTMLDivElement>(null)
+  const priorFullscreen=useRef(false)
+  const audio=useRef<AudioContext|null>(null)
+  const reference=useRef<HTMLAudioElement|null>(null)
+  const animation=useRef(0)
+  const windowChanging=useRef(false)
+
   useEffect(()=>{
-    if(!opening) return
+    const controller=new AbortController()
+    fetch('/local-media/opening.mp3',{method:'HEAD',signal:controller.signal})
+      .then(response=>setReferenceReady(response.ok && response.headers.get('content-type')?.startsWith('audio/')===true))
+      .catch(()=>{})
+    return ()=>controller.abort()
+  },[])
+
+  function stopTone() {
+    cancelAnimationFrame(animation.current)
+    const context=audio.current
+    audio.current=null
+    if(context && context.state!=='closed') void context.close().catch(()=>{})
+    sceneInput.current.level=0
+    shell.current?.style.setProperty('--signal','0')
+  }
+
+  useEffect(()=>()=>{stopTone();reference.current?.pause();reference.current=null},[])
+  useEffect(()=>{
+    if(started===null) return
+    let animationId=0
     let previous=0
-    let id=0
-    const samples:number[]=[]
+    let updated=0
+    let frames=0
+    let within=0
+    let interrupted=false
+    const checkVisibility=()=>{if(document.hidden) interrupted=true}
+    document.addEventListener('visibilitychange',checkVisibility)
     const tick=(now:number)=>{
-      if(previous) samples.push(now-previous)
-      previous=now
-      id=requestAnimationFrame(tick)
-    }
-    id=requestAnimationFrame(tick)
-    const timer=window.setTimeout(()=>{
-      if(samples.length) {
-        const within=samples.filter(ms=>ms<=33).length
-        setTiming(`Opening · ${within}/${samples.length} frames ≤ 33 ms (${(100*within/samples.length).toFixed(1)}%)`)
+      const duration=now-started
+      if(previous && now>previous) {
+        frames++
+        if(now-previous<=33) within++
       }
-      setOpening(false)
-    },10000)
-    return ()=>{clearTimeout(timer);cancelAnimationFrame(id)}
-  },[opening])
-  useEffect(()=>()=>{ cancelAnimationFrame(frame.current); void audio.current?.close() },[])
-  const sample=async()=>{
-    if(audio.current) await audio.current.close()
+      previous=now
+      if(now-updated>=85) {setElapsed(duration);updated=now}
+      if(duration<openingMs) animationId=requestAnimationFrame(tick)
+      else {
+        if(frames&&!interrupted) setTiming(`${within.toLocaleString()}/${frames.toLocaleString()} frames ≤ 33 ms · ${(100*within/frames).toFixed(1)}%`)
+        finishOpening()
+      }
+    }
+    animationId=requestAnimationFrame(tick)
+    return ()=>{
+      cancelAnimationFrame(animationId)
+      document.removeEventListener('visibilitychange',checkVisibility)
+    }
+  },[started])
+
+  function selectMode(index:number) {
+    stopTone()
+    setPlaying(false)
+    sceneInput.current.mode=index
+    setMode(index)
+  }
+
+  function finishOpening() {
+    reference.current?.pause()
+    reference.current=null
+    sceneInput.current.openingAt=null
+    sessionStorage.setItem('jarvis-opened','true')
+    setStarted(null)
+  }
+
+  async function replay(withAudio=false) {
+    if(reduced) return
+    selectMode(0)
+    reference.current?.pause()
+    setSoundError('')
+    if(withAudio) {
+      const clip=new Audio('/local-media/opening.mp3')
+      clip.volume=.65
+      reference.current=clip
+      try {await clip.play()}
+      catch {
+        if(reference.current!==clip) return
+        setSoundError('Clip audio could not play.')
+      }
+      if(reference.current!==clip) return
+    }
+    setTiming('')
+    setElapsed(0)
+    const now=performance.now()
+    sceneInput.current.openingAt=now
+    setStarted(now)
+  }
+
+  function playSample() {
+    selectMode(3)
+    setSoundError('')
     const context=new AudioContext()
     audio.current=context
-    const oscillator=context.createOscillator()
-    const volume=context.createGain()
     const analyser=context.createAnalyser()
-    oscillator.type='sine'
-    oscillator.frequency.setValueAtTime(180,context.currentTime)
-    oscillator.frequency.linearRampToValueAtTime(260,context.currentTime+1.1)
-    volume.gain.setValueAtTime(0,context.currentTime)
-    volume.gain.linearRampToValueAtTime(.09,context.currentTime+.15)
-    volume.gain.linearRampToValueAtTime(.02,context.currentTime+1.1)
-    volume.gain.linearRampToValueAtTime(0,context.currentTime+1.6)
-    oscillator.connect(volume).connect(analyser).connect(context.destination)
-    oscillator.start()
-    oscillator.stop(context.currentTime+1.65)
-    setMode('Speaking')
-    const values=new Uint8Array(analyser.frequencyBinCount)
+    const volume=context.createGain()
+    const tone=context.createOscillator()
+    const harmonic=context.createOscillator()
+    const overtone=context.createGain()
+    const now=context.currentTime
+    tone.type='sine'
+    harmonic.type='triangle'
+    tone.frequency.setValueAtTime(142,now)
+    tone.frequency.exponentialRampToValueAtTime(292,now+1.25)
+    harmonic.frequency.setValueAtTime(284,now)
+    harmonic.frequency.exponentialRampToValueAtTime(584,now+1.25)
+    overtone.gain.value=.23
+    volume.gain.setValueAtTime(0,now)
+    volume.gain.linearRampToValueAtTime(.12,now+.17)
+    volume.gain.linearRampToValueAtTime(.04,now+.52)
+    volume.gain.linearRampToValueAtTime(.10,now+.84)
+    volume.gain.exponentialRampToValueAtTime(.001,now+1.65)
+    harmonic.connect(overtone).connect(volume)
+    tone.connect(volume).connect(analyser).connect(context.destination)
+    for(const node of [tone,harmonic]) {node.start(now);node.stop(now+1.7)}
+    setPlaying(true)
+    const values=new Float32Array(analyser.fftSize)
     const update=()=>{
-      analyser.getByteTimeDomainData(values)
-      let sum=0
-      values.forEach(v=>{sum+=(v-128)**2})
-      setLevel(Math.sqrt(sum/values.length)/128)
-      frame.current=requestAnimationFrame(update)
-    }
-    cancelAnimationFrame(frame.current)
-    update()
-    oscillator.onended=()=>{
       if(audio.current!==context) return
-      cancelAnimationFrame(frame.current)
-      setLevel(0)
-      audio.current=null
-      if(context.state!=='closed') void context.close()
+      analyser.getFloatTimeDomainData(values)
+      const rms=Math.sqrt(values.reduce((sum,sample)=>sum+sample*sample,0)/values.length)
+      const level=Math.min(1,rms*9)
+      sceneInput.current.level=level
+      shell.current?.style.setProperty('--signal',String(reduced?0:level))
+      animation.current=requestAnimationFrame(update)
     }
+    tone.onended=()=>{if(audio.current===context){stopTone();setPlaying(false)}}
+    void context.resume().then(update).catch(()=>{
+      if(audio.current===context){stopTone();setPlaying(false);setSoundError('The audio sample could not play.')}
+    })
   }
-  const toggleReduced=()=>{
+
+  function toggleReduced() {
     const next=!reduced
-    localStorage.setItem('jarvis-reduced',String(next))
-    setReduced(next)
-    if(next) setOpening(false)
+    if(next && opening) finishOpening()
+    if(next) {stopTone();setPlaying(false)}
+    onReducedChange(next)
   }
-  const toggleCompact=async()=>{
-    const next=!compact
-    if(next) {
-      wasFullscreen.current=fullscreen
-      if(fullscreen) {await window.jarvis.setFullscreen(false);setFullscreen(false)}
-    }
-    await window.jarvis.setCompact(next)
-    setCompact(next)
-    if(!next && wasFullscreen.current) {await window.jarvis.setFullscreen(true);setFullscreen(true)}
+
+  async function toggleFullscreen() {
+    if(windowChanging.current) return
+    windowChanging.current=true
+    try {await window.jarvis.setFullscreen(!fullscreen);setFullscreen(!fullscreen)}
+    finally {windowChanging.current=false}
   }
-  return <div className={['reveal',mode.toLowerCase(),reduced?'reduced':'',opening?'opening':'',compact?'compact':''].join(' ')}
-    style={{'--audio':level} as React.CSSProperties}>
-    <div className="reveal-grid"/>
-    <div className="reveal-top"><div><span className="reveal-mark">◈</span> J A R V I S <small> / INTERFACE 02</small></div>
-      <div className="reveal-controls">
-        <button onClick={toggleReduced} aria-pressed={reduced}>Reduced motion {reduced?'on':'off'}</button>
-        <button onClick={async()=>{await window.jarvis.setFullscreen(!fullscreen);setFullscreen(!fullscreen)}}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>
-        <button onClick={toggleCompact}>{compact?'Restore window':'Compact overlay'}</button>
-        <button onClick={()=>setShowWorkspace(!showWorkspace)} aria-pressed={showWorkspace}>{showWorkspace?'Hide workspace':'Show workspace'}</button>
-        <button onClick={onLab}>Performance lab</button>
+
+  async function toggleCompact() {
+    if(windowChanging.current) return
+    windowChanging.current=true
+    try {
+      if(!compact){
+        priorFullscreen.current=fullscreen
+        if(fullscreen){await window.jarvis.setFullscreen(false);setFullscreen(false)}
+      }
+      await window.jarvis.setCompact(!compact)
+      setCompact(!compact)
+      if(compact&&priorFullscreen.current){await window.jarvis.setFullscreen(true);setFullscreen(true)}
+    } finally {windowChanging.current=false}
+  }
+
+  return <div ref={shell} className={['reveal',current.name.toLowerCase(),
+    reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':''].join(' ')}>
+    <div className="starfield" aria-hidden="true"/>
+    <div className="flight-deck" aria-hidden="true"><div/></div>
+    <header className="reveal-top">
+      <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Visual systems</span></div>
+      <div className="reveal-controls" aria-label="Window and display controls">
+        <button className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
+        <button className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
+        <button className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>
+        <button className="workspace-toggle" onClick={()=>setShowWorkspace(!showWorkspace)} aria-pressed={showWorkspace}><Layers3/><span>{showWorkspace?'Hide workspace':'Show workspace'}</span></button>
+      </div>
+    </header>
+
+    <div className="reveal-stage">
+      <div className="reveal-center" aria-hidden="true"><ParticleField input={sceneInput} reduced={reduced} mode={mode}/></div>
+      <div className="stage-reticle" aria-hidden="true"/>
+      {workspaceVisible && <div className={`workspace ${opening?'deploying':''}`} aria-label="Workspace" inert={opening}>
+        <section className="workspace-panel workspace-left">
+          <div className="panel-icon"><Gauge/></div>
+          <h2>Performance lab</h2>
+          <p>Compare rendering and local model performance.</p>
+          <button onClick={onLab}>Open lab <ArrowUpRight/></button>
+          <div className="workspace-foot"><div className="status-dot"/> On this device</div>
+        </section>
+        <section className="workspace-panel workspace-right">
+          <div className="panel-icon"><AudioWaveform/></div>
+          <h2>Audio response</h2>
+          <div className="signal-bars" aria-hidden="true">{bars.map((height,i)=><i key={i} style={{height:`${height}%`}}/>)}</div>
+          <button onClick={playSample}><span>{playing?'Replay sample':'Play sample'}</span><Play/></button>
+          <div className="workspace-foot">{playing?'Playing test signal':'Ready for playback'}</div>
+        </section>
+      </div>}
+      <div className="reveal-caption" aria-live={opening?'off':'polite'}>
+        {opening ? <>
+          <p>System startup</p>
+          <h1>{chapter.title}</h1>
+          <progress aria-label="Opening progress" max={openingMs} value={elapsed}/>
+        </> : <>
+          <p><current.Icon/> Core preview</p>
+          <h1>{current.name}</h1>
+          <span>{current.description}</span>
+        </>}
       </div>
     </div>
-    <div className="reveal-center">
-      <ParticleField reduced={reduced}/>
-      <div className="orbit-outer"/>
-      <div className="orbit-mid"/>
-      <div className="eclipse"><div className="eclipse-disc"/><div className="eclipse-flare"/></div>
-      <div className="arc arc-one"/><div className="arc arc-two"/><div className="arc arc-three"/>
-      <div className="crosshair">+</div>
-    </div>
-    <div className="reveal-caption" aria-live="polite"><span> INTERFACE PREVIEW / 0{modes.indexOf(mode)+1}</span><h1>{mode}</h1>
-      <p>{opening?'Initializing visual systems':mode==='Standby'?'Calm idle animation':mode==='Listening'?'Listening animation preview':mode==='Thinking'?'Processing animation preview':mode==='Speaking'?'Audio response animation preview':'Error animation preview'}</p>
-      {timing && <small className="reveal-timing">{timing}</small>}
-    </div>
-    {!opening && showWorkspace && <div className="workspace" aria-label="Workspace">
-      <section className="workspace-panel workspace-left">
-        <div className="workspace-kicker"><span>01 / SYSTEM</span><span className="workspace-indicator">●</span></div>
-        <h2>Performance lab</h2>
-        <p>Review your device benchmarks and compare graphics presets.</p>
-        <button onClick={onLab}>Open lab <span>↗</span></button>
-        <div className="workspace-foot">LOCAL BENCHMARK / PHASE 01</div>
-      </section>
-      <section className="workspace-panel workspace-right">
-        <div className="workspace-kicker"><span>02 / INTERFACE</span><span className="workspace-indicator">●</span></div>
-        <h2>Visual systems</h2>
-        <p>Explore the interface states and listen to the reactive sample.</p>
-        <button onClick={sample}>Play sample <span>▶</span></button>
-        <div className="workspace-foot">CURRENT STATE / {mode.toUpperCase()}</div>
-      </section>
-    </div>}
-    {opening?<button className="skip" onClick={()=>setOpening(false)}>Skip opening →</button>:
-      <div className="reveal-bottom">
-        <div className="mode-buttons" aria-label="Interface states">{modes.map(m=><button key={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>{m}</button>)}</div>
-        <button className="play-sample" onClick={sample}>▶ &nbsp; Play reactive sample</button>
-      </div>}
+
+    <footer className="reveal-bottom">
+      {opening ? <>
+        <div className="sequence" aria-label="Startup sequence">{chapters.map(item=><i key={item.from} className={elapsed>=item.from?'reached':''}/>)}</div>
+        <button className="skip" onClick={finishOpening}>Skip opening <ArrowUpRight/></button>
+      </> : <>
+        <div className="mode-buttons" aria-label="Interface states">{modes.map(({name,Icon},index)=>
+          <button key={name} onClick={()=>selectMode(index)} aria-pressed={mode===index}><Icon/><span>{name}</span></button>)}</div>
+        <div className="reveal-actions">
+          {(!workspaceVisible || compact) && <button className="play-sample" onClick={playSample}><Play/><span>Play sample</span></button>}
+          {(!workspaceVisible && !compact) && <button onClick={onLab}><Gauge/><span>Performance lab</span></button>}
+          {!compact && <>
+            <button disabled={reduced} onClick={()=>void replay()}><RotateCcw/><span>Replay opening</span></button>
+            {referenceReady && <button disabled={reduced} onClick={()=>void replay(true)}><Volume2/><span>Replay with clip audio</span></button>}
+          </>}
+        </div>
+      </>}
+    </footer>
+    {!opening && !compact && timing && <div className="reveal-timing">{timing}</div>}
+    {soundError&&<div className="reveal-sound-error" role="status">{soundError}</div>}
   </div>
 }
