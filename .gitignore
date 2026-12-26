@@ -1,0 +1,13 @@
+node_modules/
+dist/
+tmp/
+*.log
+__pycache__/
+.env*
+.venv/
+reports/
+resources/*.mp4
+
+resources/
+JARVIS_10_Phase_Plan.pdf
+*.json.bak

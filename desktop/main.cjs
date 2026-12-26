@@ -1,0 +1,102 @@
+const { app, BrowserWindow, dialog, ipcMain, session } = require('electron')
+const { spawn } = require('node:child_process')
+const { createInterface } = require('node:readline')
+const path = require('node:path')
+const fs = require('node:fs/promises')
+
+const smoke = process.argv.includes('--smoke')
+if (smoke) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+let backend, win, service, quitting = false
+const root = path.resolve(__dirname, '..')
+
+function startService() {
+  const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
+  backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
+    env: {...process.env, JARVIS_PARENT: String(process.pid)}, stdio: ['ignore','pipe','pipe'] })
+  backend.stderr.pipe(process.stderr)
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(Error('Local service timed out')), 45000)
+    backend.once('error', reject)
+    backend.on('exit', () => {
+      if (!quitting && win) fail(Error('The local service stopped. Please restart JARVIS.'))
+      reject(Error('Could not start the Python service. Run Setup.cmd.'))
+    })
+    createInterface({ input: backend.stdout }).on('line', line => {
+      if (/^http:\/\/127\.0\.0\.1:\d+\/#[-\w]+$/.test(line)) {
+        clearTimeout(timeout)
+        resolve(line)
+      }
+    })
+  })
+}
+function fail(error) {
+  if (!smoke) dialog.showErrorBox('JARVIS', error.message)
+  else console.error(error)
+  process.exitCode = 1
+  app.quit()
+}
+
+async function start() {
+  const url = await startService()
+  service = new URL(url)
+  const origin = new URL(url).origin
+  const trusted = contents => contents && contents === win?.webContents &&
+    contents.getURL().startsWith(origin + '/')
+  const ses = session.defaultSession
+  ses.setPermissionRequestHandler((contents, permission, allow) =>
+    allow(trusted(contents) && permission === 'media'))
+  ses.setPermissionCheckHandler((contents, permission) => trusted(contents) && permission === 'media')
+  ses.webRequest.onHeadersReceived((details, done) => {
+    const policy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
+      "style-src 'self' 'unsafe-inline'; connect-src " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
+    done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
+  })
+  win = new BrowserWindow({
+    width: 1370, height: 960, minWidth: 980, minHeight: 680,
+    backgroundColor: '#080e16', autoHideMenuBar: true, title: 'JARVIS',
+    webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
+      contextIsolation: true, nodeIntegration: false }
+  })
+  win.removeMenu()
+  win.on('minimize', () => win.webContents.send('minimize'))
+  win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  ipcMain.handle('report', async (event, data) => {
+    if (!trusted(event.sender) || typeof data !== 'string') throw Error('Invalid report')
+    if (smoke) data = JSON.stringify({...JSON.parse(data), devices:'Simulated camera and microphone'},null,2)
+    const result = smoke ? {filePath:path.join(root,'tmp','smoke.json')} :
+      await dialog.showSaveDialog(win, {title:'Export comparison', defaultPath:
+        path.join(app.getPath('documents'), 'Jarvis-' + Date.now() + '.json'),
+        filters:[{name:'Benchmark report',extensions:['json']}]})
+    if (!result.filePath) return false
+    await fs.writeFile(result.filePath, data, 'utf8')
+    return true
+  })
+  if (smoke) {
+    win.webContents.on('console-message', (details) => console.log(details.message))
+    await fs.mkdir(path.join(root,'tmp'), {recursive:true})
+  }
+  await win.loadURL(url)
+  if (smoke) await require('../tests/smoke.cjs')(win, app, root)
+}
+
+app.on('before-quit', event => {
+  if (quitting || !service || backend.exitCode !== null) return
+  event.preventDefault()
+  quitting = true
+  const timer = setTimeout(() => app.exit(1), 10000)
+  backend.once('exit', () => {
+    clearTimeout(timer)
+    app.exit(process.exitCode || 0)
+  })
+  fetch(service.origin + '/shutdown', {
+    method: 'POST', headers: {Authorization: 'Bearer ' + service.hash.slice(1)}
+  }).catch(console.error)
+})
+app.on('window-all-closed', () => app.quit())
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {win?.restore();win?.focus()})
+  app.whenReady().then(start).catch(fail)
+}
+

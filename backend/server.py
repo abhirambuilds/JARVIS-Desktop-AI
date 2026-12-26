@@ -1,0 +1,177 @@
+import asyncio
+import contextlib
+import os
+import platform
+import secrets
+import socket
+import winreg
+from pathlib import Path
+
+import httpx
+import psutil
+import uvicorn
+from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+
+from workload import HOME, Inference, Speech, payload
+
+token = secrets.token_urlsafe(32)
+inference = Inference()
+speech = Speech()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+active = asyncio.Lock()
+
+
+def hardware():
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+        processor = winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+    return dict(cpu=processor, threads=psutil.cpu_count(), os=platform.platform(),
+                ramGiB=round(psutil.virtual_memory().total / 2**30, 1))
+
+
+def telemetry():
+    ram = psutil.virtual_memory()
+    battery = psutil.sensors_battery()
+    return dict(cpu=psutil.cpu_percent(), usedGiB=round((ram.total-ram.available) / 2**30, 2),
+                plugged=battery.power_plugged if battery else None)
+
+
+async def session(ws):
+    tasks = []
+    engine = None
+    prepared = False
+
+    async def send(kind, **data):
+        await ws.send_json(dict(type=kind, **data))
+
+    async def monitor():
+        psutil.cpu_percent()
+        while True:
+            await asyncio.sleep(1)
+            await send("system", **telemetry())
+
+    async def sample_voice():
+        while True:
+            await send("speech", ms=await asyncio.to_thread(speech.sample))
+            await asyncio.sleep(4)
+
+    async def sample_model():
+        while True:
+            await send("model", **await inference.generate(engine))
+
+    async def prepare():
+        nonlocal prepared
+        if inference.error:
+            raise RuntimeError(inference.error)
+        if engine == "Vulkan" and not inference.vulkan:
+            raise RuntimeError("Vulkan was not detected.")
+        warm, voice = await asyncio.gather(inference.generate(engine), asyncio.to_thread(speech.sample))
+        vram = await inference.verify(engine)
+        prepared = True
+        await send("ready", engine=engine, vramBytes=vram, warmup=warm, speechMs=voice)
+
+    async def guarded(job):
+        try:
+            await asyncio.wait_for(job(), 150 if job == prepare else None)
+        except (RuntimeError, ValueError, TimeoutError, OSError, httpx.HTTPError) as exc:
+            await send("error", message=f"{engine} · {str(exc) or 'Workload timeout'}")
+        except Exception as exc:
+            await send("error", message=f"Check local dependencies ({type(exc).__name__}).")
+
+    async def stop():
+        nonlocal prepared, engine
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        tasks.clear()
+        prepared = False
+        if engine:
+            engine = None
+            await inference.unload()
+
+    watcher = asyncio.create_task(monitor())
+    try:
+        model = inference.model or {}
+        await send("hello", **hardware(), vulkan=inference.vulkan, ollama=inference.version,
+                   digest=model.get("digest"), quant=model.get("details", {}).get("quantization_level"),
+                   error=inference.error, speech=(HOME / "reference.wav").exists() and
+                   (HOME / "tiny.en" / "model.bin").exists(), protocol={k:payload(k) for k in ("CPU","Vulkan")})
+        while True:
+            action = await ws.receive_text()
+            if action in ("CPU", "Vulkan") and not engine:
+                engine = action
+                tasks.append(asyncio.create_task(guarded(prepare)))
+            elif action == "run" and prepared:
+                prepared = False
+                tasks.extend(asyncio.create_task(guarded(fn)) for fn in (sample_voice, sample_model))
+            elif action == "stop":
+                await stop()
+                await send("idle")
+            else:
+                await send("error", message="Invalid benchmark sequence.")
+    finally:
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
+        await stop()
+
+
+@app.websocket("/metrics")
+async def metrics(ws: WebSocket):
+    if (ws.headers.get("origin") != origin or active.locked()
+            or not secrets.compare_digest(ws.query_params.get("key", ""), token)):
+        await ws.close()
+        return
+    async with active:
+        await ws.accept()
+        with contextlib.suppress(WebSocketDisconnect):
+            await session(ws)
+
+
+@app.post("/shutdown")
+async def shutdown(request: Request):
+    if not secrets.compare_digest(request.headers.get("authorization", ""), "Bearer " + token):
+        raise HTTPException(403)
+    request.app.state.server.should_exit = True
+    return {"stopping": True}
+
+
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "dist", html=True))
+
+
+async def main():
+    global origin
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="warning",
+                                                ws_max_size=128, timeout_graceful_shutdown=4))
+        app.state.server = server
+
+        async def watch_parent():
+            # Poll the Electron process directly, including when Python runs via the venv shim.
+            with contextlib.suppress(psutil.NoSuchProcess):
+                parent = psutil.Process(int(os.environ["JARVIS_PARENT"]))
+                while parent.is_running():
+                    await asyncio.sleep(.5)
+            server.should_exit = True
+
+        watcher = asyncio.create_task(watch_parent()) if "JARVIS_PARENT" in os.environ else None
+        try:
+            await inference.open()
+            if server.should_exit:
+                return
+            task = asyncio.create_task(server.serve(sockets=[sock]))
+            while not server.started and not task.done():
+                await asyncio.sleep(.025)
+            if server.started:
+                print(f"{origin}/#{token}", flush=True)
+            await task
+        finally:
+            if watcher:
+                watcher.cancel()
+            await inference.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
