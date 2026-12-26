@@ -37,6 +37,10 @@ export class Bench {
   private failed=false
   private onChange:(v:View)=>void
   private video:HTMLVideoElement
+  private visibility=()=>{
+    if(document.hidden && this.view.busy) this.stop('Window minimized. Keep JARVIS visible during testing.')
+  }
+  private unload=()=>this.release()
   constructor(canvas:HTMLCanvasElement,video:HTMLVideoElement,onChange:(v:View)=>void) {
     this.onChange=onChange
     this.video=video
@@ -51,14 +55,20 @@ export class Bench {
     }
     requestAnimationFrame(tick)
     canvas.addEventListener('webglcontextlost',()=>this.disconnect('Graphics context lost. Restart JARVIS.'))
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden && this.view.busy) this.stop('Window minimized. Keep JARVIS visible during testing.')
-    })
+    document.addEventListener('visibilitychange',this.visibility)
     this.ws=new WebSocket('ws://'+location.host+'/metrics?key='+location.hash.slice(1))
     this.ws.onmessage=e=>this.message(JSON.parse(e.data))
     this.ws.onclose=()=>this.disconnect('Local service disconnected. Restart JARVIS.')
     window.jarvis.onMinimize(()=>this.stop('Window minimized. Keep JARVIS visible during testing.'))
-    window.addEventListener('beforeunload',()=>this.release())
+    window.addEventListener('beforeunload',this.unload)
+  }
+  dispose(){
+    this.failed=true
+    this.release()
+    document.removeEventListener('visibilitychange',this.visibility)
+    window.removeEventListener('beforeunload',this.unload)
+    this.ws.onclose=null
+    this.ws.close()
   }
   patch(next:Partial<View>) {
     this.view={...this.view,...next}

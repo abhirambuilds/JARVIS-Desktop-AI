@@ -17,7 +17,7 @@
 
 ## Overview
 
-JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current release delivers the hardware performance lab. Voice commands, cinematic opening, agent tools and retrieval remain planned.
+JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab and an initial cinematic interface. Voice commands, agent tools and retrieval remain planned.
 
 The project targets free local workflows with optional cloud reasoning in a later phase. Each milestone includes a guided user test and explicit approval.
 
@@ -48,7 +48,7 @@ The renderer uses a 1280 × 720 drawing buffer. A local service measures system 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 01 | Laptop benchmarking and foundation | ✅ Approved |
-| 02 | Cinematic UI | Planned |
+| 02 | Cinematic UI | In progress |
 | 03 | Voice assistant | Planned |
 | 04 | Hybrid model routing | Planned |
 | 05 | Two-hand gesture workspace | Planned |
@@ -107,3 +107,4 @@ The smoke test uses simulated media devices and real local models. Close the des
 ---
 
 <div align="center">JARVIS · Built in ten measured phases</div>
+

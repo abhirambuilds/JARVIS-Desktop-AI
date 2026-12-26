@@ -61,6 +61,24 @@ async function start() {
   win.on('minimize', () => win.webContents.send('minimize'))
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
+  let previousBounds
+  ipcMain.handle('compact', (event, compact) => {
+    if (!trusted(event.sender) || typeof compact !== 'boolean') throw Error('Invalid request')
+    if (compact) {
+      previousBounds = win.getBounds()
+      win.setMinimumSize(480, 380)
+      win.setSize(620, 460)
+      win.setAlwaysOnTop(true)
+    } else {
+      win.setAlwaysOnTop(false)
+      win.setMinimumSize(980, 680)
+      if (previousBounds) win.setBounds(previousBounds)
+    }
+  })
+  ipcMain.handle('fullscreen', (event, enabled) => {
+    if (!trusted(event.sender) || typeof enabled !== 'boolean') throw Error('Invalid request')
+    win.setFullScreen(enabled)
+  })
   ipcMain.handle('report', async (event, data) => {
     if (!trusted(event.sender) || typeof data !== 'string') throw Error('Invalid report')
     if (smoke) data = JSON.stringify({...JSON.parse(data), devices:'Simulated camera and microphone'},null,2)

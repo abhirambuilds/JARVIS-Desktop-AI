@@ -8,8 +8,9 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './style.css'
 import {Bench, initial, clock, stages} from './bench'
 import type {Preset} from './metrics'
+import {Reveal} from './reveal'
 
-declare global { interface Window {jarvis:{save:(data:string)=>Promise<boolean>; onMinimize:(cb:()=>void)=>void}} }
+declare global { interface Window {jarvis:{save:(data:string)=>Promise<boolean>; onMinimize:(cb:()=>void)=>void; setCompact:(value:boolean)=>Promise<void>; setFullscreen:(value:boolean)=>Promise<void>}} }
 function Mark(){
   return <svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="3.2">
     <path d="M4 22 15 4h12L10 32zM17 34 32 9l5 10-9 15z"/>
@@ -21,7 +22,7 @@ function App(){
   const canvas=useRef<HTMLCanvasElement>(null)
   const video=useRef<HTMLVideoElement>(null)
   const app=useRef<Bench>(null)
-  useEffect(()=>{app.current=new Bench(canvas.current!,video.current!,set)},[])
+  useEffect(()=>{const bench=new Bench(canvas.current!,video.current!,set);app.current=bench;return ()=>bench.dispose()},[])
   const {machine:m,system,results,preset,busy,history}=v
   const stagesList=stages(v)
   const latest=history.at(-1)
@@ -129,4 +130,8 @@ function App(){
     </main>
   </>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+function Root(){
+  const [lab,setLab]=useState(false)
+  return lab ? <><button className="return-reveal" onClick={()=>setLab(false)}>← JARVIS interface</button><App/></> : <Reveal onLab={()=>setLab(true)}/>
+}
+createRoot(document.getElementById('root')!).render(<Root/>)

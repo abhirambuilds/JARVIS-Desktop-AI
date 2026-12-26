@@ -16,6 +16,25 @@ module.exports=async function(win,app,root) {
   }
   try {
     await wait(2000)
+    await shot('reveal')
+    await ui("document.querySelector('.skip').click()")
+    for (const state of ['Listening','Thinking','Speaking','Error','Standby']) {
+      await ui(`[...document.querySelectorAll('.mode-buttons button')].find(b=>b.innerText===${JSON.stringify(state)}).click()`)
+      assert.equal(await ui("document.querySelector('.reveal-caption h1').innerText"),state)
+    }
+    await ui("document.querySelector('.play-sample').click()")
+    await wait(400)
+    assert.equal(await ui("document.querySelector('.reveal-caption h1').innerText"),'Speaking')
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Compact overlay')).click()")
+    await wait(500)
+    assert.equal(await ui("document.querySelector('.reveal').classList.contains('compact')"),true)
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Restore window')).click()")
+    await wait(500)
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
+    assert.equal(await ui("document.querySelector('.reveal').classList.contains('reduced')"),true)
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Performance lab')).click()")
+    await wait(2000)
     console.log(await ui("document.visibilityState"))
     await shot('lab')
     console.log(await ui('document.body.innerText'))
