@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import './reveal.css'
+import {ParticleField} from './particles'
 
 type Mode = 'Standby'|'Listening'|'Thinking'|'Speaking'|'Error'
 const modes: Mode[] = ['Standby','Listening','Thinking','Speaking','Error']
@@ -14,10 +15,26 @@ export function Reveal({onLab}:{onLab:()=>void}) {
   const [level,setLevel]=useState(0)
   const audio=useRef<AudioContext|null>(null)
   const frame=useRef(0)
+  const [timing,setTiming]=useState<string>('')
   useEffect(()=>{
     if(!opening) return
-    const timer=window.setTimeout(()=>setOpening(false),10000)
-    return ()=>clearTimeout(timer)
+    let previous=0
+    let id=0
+    const samples:number[]=[]
+    const tick=(now:number)=>{
+      if(previous) samples.push(now-previous)
+      previous=now
+      id=requestAnimationFrame(tick)
+    }
+    id=requestAnimationFrame(tick)
+    const timer=window.setTimeout(()=>{
+      if(samples.length) {
+        const within=samples.filter(ms=>ms<=33).length
+        setTiming(`Opening · ${within}/${samples.length} frames ≤ 33 ms (${(100*within/samples.length).toFixed(1)}%)`)
+      }
+      setOpening(false)
+    },10000)
+    return ()=>{clearTimeout(timer);cancelAnimationFrame(id)}
   },[opening])
   useEffect(()=>()=>{ cancelAnimationFrame(frame.current); void audio.current?.close() },[])
   const sample=async()=>{
@@ -78,6 +95,7 @@ export function Reveal({onLab}:{onLab:()=>void}) {
       </div>
     </div>
     <div className="reveal-center">
+      <ParticleField reduced={reduced}/>
       <div className="orbit-outer"/>
       <div className="orbit-mid"/>
       <div className="eclipse"><div className="eclipse-disc"/><div className="eclipse-flare"/></div>
@@ -86,6 +104,7 @@ export function Reveal({onLab}:{onLab:()=>void}) {
     </div>
     <div className="reveal-caption"><span> SYSTEM STATUS / 0{modes.indexOf(mode)+1}</span><h1>{mode}</h1>
       <p>{opening?'Initializing visual systems':mode==='Standby'?'Awaiting your direction':mode==='Listening'?'Input channel active':mode==='Thinking'?'Processing request':mode==='Speaking'?'Output channel active':'Attention required'}</p>
+      {timing && <small className="reveal-timing">{timing}</small>}
     </div>
     {opening?<button className="skip" onClick={()=>setOpening(false)}>Skip opening →</button>:
       <div className="reveal-bottom">

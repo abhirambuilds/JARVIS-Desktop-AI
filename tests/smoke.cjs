@@ -15,9 +15,14 @@ module.exports=async function(win,app,root) {
     throw Error('Timeout: '+expression)
   }
   try {
-    await wait(2000)
+    await wait(11000)
     await shot('reveal')
-    await ui("document.querySelector('.skip').click()")
+    const timing=await ui("document.querySelector('.reveal-timing')?.innerText")
+    assert.match(timing,/frames ≤ 33 ms/)
+    console.log(timing)
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText==='Fullscreen').click()")
+    await wait(700)
+    assert.equal(win.isFullScreen(),true)
     for (const state of ['Listening','Thinking','Speaking','Error','Standby']) {
       await ui(`[...document.querySelectorAll('.mode-buttons button')].find(b=>b.innerText===${JSON.stringify(state)}).click()`)
       assert.equal(await ui("document.querySelector('.reveal-caption h1').innerText"),state)
@@ -29,9 +34,22 @@ module.exports=async function(win,app,root) {
     await wait(500)
     assert.equal(await ui("document.querySelector('.reveal').classList.contains('compact')"),true)
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Restore window')).click()")
-    await wait(500)
+    await wait(700)
+    assert.equal(win.isFullScreen(),true)
+    await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText==='Exit fullscreen').click()")
+    await wait(700)
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
     assert.equal(await ui("document.querySelector('.reveal').classList.contains('reduced')"),true)
+    if (process.env.JARVIS_REVEAL_ONLY) {
+      await win.reload()
+      await wait(2500)
+      assert.equal(await ui("document.querySelector('.reveal').classList.contains('reduced')"),true)
+      assert.equal(await ui("document.querySelector('.skip')===null"),true)
+      await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
+      console.log('Reveal checks passed')
+      app.quit()
+      return
+    }
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Reduced motion')).click()")
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText.includes('Performance lab')).click()")
     await wait(2000)
