@@ -364,6 +364,21 @@
 }
 .voice-options label { display: flex; align-items: center; gap: 6px; }
 .voice-options input { accent-color: #77d9f8; }
+.desktop-commands { display: grid; gap: 8px; border-bottom: 1px solid var(--hairline); padding-bottom: 10px; }
+.desktop-commands label:first-child { color:#a7c1df; font: 11px var(--mono); }
+.command-row { display:flex; gap:6px; }
+.command-row input {
+  min-width:0; flex:1; border:1px solid #7fc9ec4d; background:#030b17;
+  padding:7px 8px; color:#ecfaff; font-family:inherit; font-size:13px; border-radius:6px;
+}
+.command-row input:focus { outline:1px solid #7ce6ff; }
+.reveal .command-row button { color:#adf1ff; padding:5px 9px; border-color:#71c8ed63; }
+.desktop-commands summary { color:#8edfff; cursor:pointer; }
+.desktop-commands p { line-height:1.4; margin:7px 0; color:#afc0d6; }
+.command-options { display:flex; flex-wrap:wrap; gap:4px; }
+.reveal .command-options button { min-height:26px; padding:4px 7px; font-size:11px; }
+.reveal .voice-panel:has(details[open]) {top:50%;}
+@media(max-height:780px) { .reveal .voice-panel {top:50%;} }
 .voice-select select {
   flex: 1;
   padding: 4px 8px;

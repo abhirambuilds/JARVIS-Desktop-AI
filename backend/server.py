@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from workload import HOME, Inference, Speech, payload
 from voice import VOICES, VOICE_HOME, VoiceOutput
 from routing import RouteRequest, Router
+from desktop_actions import DesktopActions, TARGETS
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
@@ -26,6 +27,7 @@ speech = Speech()
 voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
 routing = Router(inference)
+desktop = DesktopActions()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 active = asyncio.Lock()
 speech_input_busy = asyncio.Lock()
@@ -171,6 +173,27 @@ async def read_local_body(request, limit):
             raise HTTPException(413, "Request too large.")
         data.extend(chunk)
     return data
+
+
+@app.post("/voice/command")
+async def desktop_command(request: Request):
+    require_local_token(request)
+    try:
+        data = json.loads(await read_local_body(request, 2400))
+        if (not isinstance(data, dict) or set(data) != {"text", "preview"}
+                or not isinstance(data["text"], str) or not 1 <= len(data["text"].strip()) <= 400
+                or type(data["preview"]) is not bool):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Enter a command of up to 400 characters.") from None
+    preview = data["preview"] or os.environ.get("JARVIS_ACTION_PREVIEW") == "1"
+    return await asyncio.to_thread(desktop.run, data["text"], preview)
+
+
+@app.post("/voice/targets")
+async def desktop_targets(request: Request):
+    require_local_token(request)
+    return [target.name for target in TARGETS]
 
 
 @app.post("/voice/ready")

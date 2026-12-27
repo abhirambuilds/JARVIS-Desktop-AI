@@ -19,6 +19,7 @@ declare global {
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
+      openStudyFile:()=>Promise<string>
       setReducedMotion:(value:boolean)=>Promise<void>
       onVoiceShortcut:(callback:()=>void)=>()=>void
     }

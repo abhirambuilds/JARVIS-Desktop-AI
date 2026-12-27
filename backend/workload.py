@@ -153,12 +153,19 @@ class Speech:
             signal = float(np.quantile(np.abs(audio), .94))
             gain = min(10., max(1., .12 / max(signal, .001)))
             audio = np.clip(audio * gain, -1., 1.)
-            segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
-                                                temperature=0, condition_on_previous_text=False,
-                                                no_speech_threshold=.48, log_prob_threshold=-.85,
-                                                hotwords="Jarvis, Friday, systems check, daily briefing")
-            return " ".join(segment.text.strip() for segment in segments
-                            if segment.no_speech_prob < .65).strip()
+            # Whisper can echo its entire vocabulary hint on a short name plus clap.
+            # Retry that clip without the hint before accepting a transcript.
+            hint = "Jarvis, Friday, systems check, daily briefing"
+            for vocabulary in (hint, None):
+                segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
+                                                    temperature=0, condition_on_previous_text=False,
+                                                    no_speech_threshold=.48, log_prob_threshold=-.85,
+                                                    hotwords=vocabulary)
+                text = " ".join(segment.text.strip() for segment in segments
+                                if segment.no_speech_prob < .65).strip()
+                if text.lower().rstrip(".!") != hint.lower():
+                    return text
+            return ""
 
     def sample(self):
         with self.lock:

@@ -17,11 +17,13 @@ export interface VoiceStatus {
   selectedInput: string
   inputs: {id: string; label: string}[]
   wakeStatus: string
+  previewActions: boolean
 }
 
 export const initialVoice: VoiceStatus = {
   stage: 'off', mic: false, clap: false, speaker: 'jarvis', heard: '', reply: '', error: '', output: true,
   inputDetected: false, deviceName: '', selectedInput: '', inputs: [], wakeStatus: '',
+  previewActions: false,
 }
 
 function localReply(words: string, status: VoiceStatus) {
@@ -41,7 +43,7 @@ function localReply(words: string, status: VoiceStatus) {
   if (/^(hello|hi|who are you|what s your name|what is your name)$/.test(words) || words === 'hello ' + speaker || words === 'hi ' + speaker)
     return speaker === 'jarvis' ? 'I am Jarvis. Standing by for your command.' : 'I am Friday. How can I help?'
   if (/^(help|what can you do)$/.test(words))
-    return name + ' here. Try ' + command + ', or ask for the time, date or system status. Say go to sleep to return to standby.'
+    return name + ' here. Try ' + command + ', open Calculator, open study material, or search Google for a topic. Say go to sleep to return to standby.'
   if (/^(what time is it|what is the time|time)$/.test(words)) return 'It is ' + time + '.'
   if (/^(what day is it|what is the date|today s date|date)$/.test(words)) return 'Today is ' + date + '.'
   if (/^(status|system status|how are you)$/.test(words))
@@ -318,14 +320,28 @@ export class VoiceController {
     }
   }
 
-  private async respond(words: string, text: string) {
+  setPreviewActions(enabled:boolean) {
+    this.patch({previewActions:enabled})
+  }
+
+  async targets(): Promise<string[]> {
+    return (await requestVoice('targets',null,'application/json')).json()
+  }
+
+  async runCommand(text:string) {
+    if (this.setup || this.status.stage==='processing' || !text.trim()) return
+    this.sleep()
+    await this.respond(normalizeSpeech(text), text.trim(), true)
+  }
+
+  private async respond(words: string, text: string, typed=false) {
     this.pending = []
     if (/^(go to sleep|sleep|standby|stand by|stop)$/.test(words)) {
       this.sleep()
       this.patch({reply:'Back in standby.'})
       return
     }
-    const reply = localReply(words, this.status)
+    const reply = typed ? null : localReply(words, this.status)
     if (reply) {
       this.patch({heard:text})
       await this.speak(reply)
@@ -334,8 +350,24 @@ export class VoiceController {
     clearTimeout(this.timer)
     const request = new AbortController()
     this.reasoning = request
-    this.patch({heard:text,stage:'processing',error:''})
+    this.patch({heard:text,stage:'processing',error:'',reply:''})
     try {
+      const response = await requestVoice('command',
+        JSON.stringify({text,preview:this.status.previewActions}), 'application/json', request.signal)
+      const action = await response.json() as {kind:string;message?:string}
+      if (request.signal.aborted) return
+      if (action.kind!=='question' || typed) {
+        const message = action.kind==='picker' ? await window.jarvis.openStudyFile() :
+          action.message ?? 'Try “Open Calculator” or “Search Google for Kirchhoff’s laws”.'
+        if (request.signal.aborted) return
+        this.reasoning = null
+        if (typed || action.kind==='picker') {
+          this.patch({stage:this.status.mic?'standby':'off',reply:message})
+        } else {
+          await this.speak(message.length<=240 ? message : 'Preview only. Review the search in the voice panel.')
+        }
+        return
+      }
       const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal,
         reply=>{if (!request.signal.aborted) this.patch({reply})})
       if (request.signal.aborted) return
@@ -349,7 +381,7 @@ export class VoiceController {
       await this.speak(fullReply)
     } catch(error) {
       if (!request.signal.aborted) this.patch({
-        stage:'standby',reply:'',error:error instanceof Error ? error.message : 'Local routing failed.',
+        stage:this.status.mic?'standby':'off',reply:'',error:error instanceof Error ? error.message : 'Local request failed.',
       })
     } finally {
       if (this.reasoning === request) this.reasoning=null

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, session } = require('electron')
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, '..')
 function startService() {
   const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
   backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
-    env: {...process.env, JARVIS_PARENT: String(process.pid)}, stdio: ['ignore','pipe','pipe'] })
+    env: {...process.env, JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
   backend.stderr.pipe(process.stderr)
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(Error('Local service timed out')), 45000)
@@ -85,6 +85,21 @@ async function start() {
     return save
   })
   let previousBounds
+  ipcMain.handle('study-file', async event => {
+    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
+      throw Error('Study picker unavailable')
+    const extensions = ['pdf','ppt','pptx']
+    const result = await dialog.showOpenDialog(win, {
+      title:'Open study material', properties:['openFile','dontAddToRecent'],
+      filters:[{name:'PDF and PowerPoint',extensions}],
+    })
+    if (result.canceled) return 'No file selected.'
+    const file = result.filePaths[0]
+    if (!file || !extensions.includes(path.extname(file).slice(1).toLowerCase()))
+      return 'Choose a PDF or a PowerPoint presentation.'
+    const error = await shell.openPath(file)
+    return error ? 'Windows could not open that document.' : 'Opening your study material.'
+  })
   ipcMain.handle('compact', (event, compact) => {
     if (!trusted(event.sender) || typeof compact !== 'boolean') throw Error('Invalid request')
     if (compact) {

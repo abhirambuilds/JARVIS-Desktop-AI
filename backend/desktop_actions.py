@@ -1,0 +1,222 @@
+"""Explicit launch/search commands only. Model output never enters this module."""
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import subprocess
+import threading
+import time
+from urllib.parse import urlencode
+
+import psutil
+import pythoncom
+import pywintypes
+import win32con
+import win32gui
+import win32process
+from win32com.shell import shell, shellcon
+
+from routing import PROTECTED
+
+
+@dataclass(frozen=True)
+class Target:
+    name: str
+    aliases: tuple[str, ...]
+    url: str = ""
+    package: str = ""
+    program: str = ""
+
+
+TARGETS = (
+    Target("Google", ("google", "google search"), "https://www.google.com/"),
+    Target("Chrome", ("chrome", "google chrome", "browser"), program="chrome"),
+    Target("ChatGPT", ("chatgpt", "chat gpt", "chat g p t", "chatgpt classic"),
+           "https://chatgpt.com/", "OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!ChatGPT"),
+    Target("ChatGPT web", ("chatgpt web", "chat gpt web", "chatgpt.com"), "https://chatgpt.com/"),
+    Target("Claude", ("claude",), "https://claude.ai/", "Claude_pzs8sxrjxfjjc!Claude"),
+    Target("WhatsApp", ("whatsapp", "whats app", "what's app"), "https://web.whatsapp.com/",
+           "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"),
+    Target("Gmail", ("mail", "gmail", "g mail", "google mail", "email"), "https://mail.google.com/"),
+    Target("YouTube", ("youtube", "you tube"), "https://www.youtube.com/"),
+    Target("Google Calendar", ("calendar", "google calendar"), "https://calendar.google.com/"),
+    Target("Chess.com", ("chess", "chess.com", "chess dot com", "chess com"), "https://www.chess.com/"),
+    Target("File Explorer", ("explorer", "file explorer", "files", "windows explorer"), program="explorer"),
+    Target("VS Code", ("vs code", "v s code", "visual studio code", "vscode"), program="code"),
+    Target("Calculator", ("calculator", "calc"), program="calculator"),
+    Target("Notepad", ("notepad", "note pad"), program="notepad"),
+    Target("PowerPoint", ("powerpoint", "power point", "microsoft powerpoint"), program="powerpoint"),
+    Target("Study material", ("study material", "lecture notes", "lecture slides", "pdf", "ppt", "slides"),
+           program="picker"),
+)
+ALIASES = {name: target for target in TARGETS for name in target.aliases}
+GOOGLE = ALIASES["google"]
+SEARCH = re.compile(
+    r"(?i)^(?:(?:open|launch|go to) (?:google(?: chrome)?|chrome)(?:[, ]+and)?[, ]+)?"
+    r"(?:search(?: (?:on )?google)?(?: for)?|google(?: search)?(?: for)?)(?:[\s,:]+(.+))?$")
+LAUNCH = re.compile(r"(?i)^(?:open(?: up)?|launch|start|go to|switch (?:back )?to|bring up|focus)(?: (.+))?$")
+
+
+@dataclass(frozen=True)
+class Command:
+    target: Target | None = None
+    query: str = ""
+    clarification: str = ""
+
+
+def parse_command(text):
+    clean = " ".join(text.split()).strip(" .!?")
+    clean = re.sub(r"(?i)^(?:(?:can|could|would) you )?(?:please[, ]+)?", "", clean)
+    clean = re.sub(r"(?i)[, ]+please$", "", clean)
+    search = SEARCH.fullmatch(clean)
+    if search:
+        query = (search[1] or "").strip()
+        if not query or query.lower() in {"for", "google", "on google"}:
+            return Command(clarification="What should I search for? Say search Google for, followed by the topic.")
+        if PROTECTED.search(query):
+            return Command(clarification="That search looks sensitive. Remove private details before searching.")
+        return Command(GOOGLE, query)
+    launch = LAUNCH.fullmatch(clean)
+    if not launch:
+        return None
+    name = re.sub(r"^(?:the |my |a )", "", (launch[1] or "").lower()).removesuffix(" app")
+    if name in {"code", "studio", "chat", "messages", "google apps", ""}:
+        return Command(clarification="Which app? Try ChatGPT, VS Code, Gmail or WhatsApp.")
+    target = ALIASES.get(name)
+    if not target:
+        return Command(clarification="I don't recognize that destination. Try a name from the app list.")
+    return Command(target)
+
+
+def destination(command):
+    if command.query:
+        return "https://www.google.com/search?" + urlencode({"q": command.query})
+    return command.target.url
+
+
+def program_paths():
+    windows = Path(os.environ["SystemRoot"])
+    programs = [Path(os.environ[name]) for name in ("ProgramFiles","ProgramFiles(x86)") if name in os.environ]
+    local = Path(os.environ["LOCALAPPDATA"])
+    return {
+        "chrome": [p / "Google/Chrome/Application/chrome.exe" for p in [*programs, local]],
+        "code": [p / "Microsoft VS Code/Code.exe" for p in [local / "Programs", *programs]],
+        "powerpoint": [p / "Microsoft Office/root/Office16/POWERPNT.EXE" for p in programs],
+        "calculator": [windows / "System32/calc.exe"],
+        "notepad": [windows / "System32/notepad.exe"],
+        "explorer": [windows / "explorer.exe"],
+    }
+
+
+def executable(program):
+    return next((p for p in program_paths()[program] if p.is_file()), None)
+
+
+def focus_window(program):
+    matches = []
+    def owns_calculator(child, parent):
+        try:
+            pid = win32process.GetWindowThreadProcessId(child)[1]
+            if psutil.Process(pid).name().lower() in {"calculatorapp.exe", "calculator.exe"}:
+                matches.append(parent)
+        except (psutil.Error, pywintypes.error):
+            return
+
+    def inspect(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowTextLength(hwnd):
+            return
+        if program == "explorer" and win32gui.GetClassName(hwnd) != "CabinetWClass":
+            return
+        try:
+            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+            process = psutil.Process(pid).name().lower()
+            if process in {"calculatorapp.exe", "calculator.exe"} and program == "calculator":
+                matches.append(hwnd)
+            elif program == "calculator" and process == "applicationframehost.exe":
+                win32gui.EnumChildWindows(hwnd, owns_calculator, hwnd)
+            elif process == executable_name:
+                matches.append(hwnd)
+        except (psutil.Error, pywintypes.error):
+            return
+    executable_name = program_paths()[program][0].name.lower()
+    win32gui.EnumWindows(inspect, None)
+    if not matches:
+        return False
+    hwnd = matches[0]
+    if win32gui.IsIconic(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+    try:
+        win32gui.SetForegroundWindow(hwnd)
+    except pywintypes.error:
+        pass
+    if win32gui.GetForegroundWindow() != hwnd:
+        raise OSError("Windows did not grant focus.")
+    return True
+
+
+def open_package(app_id):
+    pythoncom.CoInitialize()
+    try:
+        try:
+            pidl, _ = shell.SHParseDisplayName("shell:AppsFolder\\" + app_id, 0)
+        except pythoncom.com_error:
+            return False
+        shell.ShellExecuteEx(fMask=shellcon.SEE_MASK_IDLIST, lpIDList=pidl, nShow=win32con.SW_SHOWNORMAL)
+        return True
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def launch(command):
+    target = command.target
+    if target.package and open_package(target.package):
+        return "Opening " + target.name + "."
+    url = destination(command)
+    program = "chrome" if url else target.program
+    if not url and focus_window(program):
+        return target.name + " is in front."
+    path = executable(program)
+    env = {name:value for name,value in os.environ.items() if name.upper() not in {"GROQ_API_KEY", "JARVIS_PARENT"}}
+    if path:
+        subprocess.Popen([str(path), *([url] if url else [])], shell=False, env=env,
+                         cwd=str(path.parent), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif url:
+        os.startfile(url)
+    else:
+        raise FileNotFoundError
+    return "Searching Google." if command.query else "Opening " + target.name + "."
+
+
+class DesktopActions:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.last = None
+        self.completed = 0.
+
+    def run(self, text, preview=False):
+        command = parse_command(text)
+        if command is None:
+            return {"kind":"question"}
+        if command.clarification:
+            return {"kind":"clarify", "message":command.clarification}
+        name = command.target.name
+        if preview:
+            detail = "Search Google for “" + command.query + "”" if command.query else "Open " + name
+            return {"kind":"preview","message":"Preview only. " + detail + "."}
+        if command.target.program == "picker":
+            return {"kind":"picker"}
+        with self.lock:
+            # Remember only a process-local hash for immediate duplicate suppression.
+            fingerprint = hash(command)
+            if self.last == fingerprint and time.monotonic() - self.completed < 2:
+                return {"kind":"duplicate", "message":"I just requested that."}
+            try:
+                message = launch(command)
+            except FileNotFoundError:
+                return {"kind":"error","message":name + " was not found on this computer."}
+            except (OSError, pywintypes.error, pythoncom.com_error):
+                return {"kind":"error","message":"Windows could not open or focus " + name + ". Check the taskbar."}
+            self.last, self.completed = fingerprint, time.monotonic()
+            return {"kind":"launch","message":message}

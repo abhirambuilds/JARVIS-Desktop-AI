@@ -34,7 +34,8 @@ export function address(text: string, listening = false) {
   const command = match[3].trim()
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
-  if (!match[1] && !signature && !(listening && command)) return null
+  const desktop = /^(?:please )?(?:open|launch|switch (?:back )?to|search google for|go to)\s/i.test(command)
+  if (!match[1] && !signature && !desktop && !(listening && command)) return null
   return {speaker, command}
 }
 
