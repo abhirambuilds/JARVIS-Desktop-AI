@@ -1,7 +1,7 @@
 const frameMs = 20
-const silenceFrames = 22
+const silenceFrames = 29
 const maxFrames = 294
-const preRollFrames = 7
+const preRollFrames = 13
 
 export interface Utterance {
   pcm: ArrayBuffer
@@ -12,8 +12,13 @@ export function normalizeSpeech(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim().replace(/\s+/g, ' ')
 }
 
-export function detectsWake(text: string) {
-  return normalizeSpeech(text) === 'wake up jarvis'
+export function wakeCommand(text: string) {
+  const phrase = /^(?:hey )?wake up (?:jarvis|jervis|jarves)(?: (.+))?$/.exec(normalizeSpeech(text))
+  return phrase ? (phrase[1] ?? '') : null
+}
+
+export function isAssistantName(text: string) {
+  return /^(jarvis|jervis|jarves)$/.test(normalizeSpeech(text))
 }
 
 export function isClapAfterName(clappedAt: number, nameEndedAt: number) {
@@ -29,6 +34,7 @@ export class VoiceGate {
   private silence = 0
   private lastVoiceAt = 0
   private clapCandidate: {at: number; frames: number} | null = null
+  private transientUntil = -Infinity
 
   reset() {
     this.history = []
@@ -36,6 +42,13 @@ export class VoiceGate {
     this.voices = 0
     this.silence = 0
     this.clapCandidate = null
+    this.transientUntil = -Infinity
+  }
+
+  calibrate() {
+    this.reset()
+    this.floor = .0015
+    this.previousRms = 0
   }
 
   constructor(private onSpeech: (clip: Utterance) => void, private onClap: (at: number) => void) {}
@@ -52,12 +65,15 @@ export class VoiceGate {
       previous = sample
     }
     const rms = Math.sqrt(sum / frame.length)
-    const threshold = Math.max(.006, this.floor * 3.7)
+    const threshold = Math.max(.0019, this.floor * (this.speech.length ? 1.65 : 2.65))
     const clapThreshold = Math.max(.023, this.floor * 7)
     const transient = rms > clapThreshold && peak > .075 && peak > rms * 2.1 &&
-      high > sum * .46 && this.previousRms < rms * .29
+      high > sum * .46 && this.previousRms < rms * .48
     this.previousRms = rms
-    if (rms < threshold) this.floor = this.floor * .985 + rms * .015
+    if (rms < threshold) {
+      const rate = rms < this.floor ? .035 : .009
+      this.floor += (rms - this.floor) * rate
+    }
 
     if (this.clapCandidate) {
       this.clapCandidate.frames++
@@ -69,9 +85,11 @@ export class VoiceGate {
       }
     } else if (transient) {
       this.clapCandidate = {at: now, frames: 0}
+      this.transientUntil = now + 75
     }
 
-    const voiced = rms > threshold && !transient
+    // A clap's short tail must not extend the spoken name's end timestamp.
+    const voiced = rms > threshold && now > this.transientUntil
     if (!this.speech.length) {
       if (voiced) {
         this.speech = [...this.history, frame]
@@ -107,5 +125,6 @@ export class VoiceGate {
     }
     this.history.push(frame)
     if (this.history.length > preRollFrames) this.history.shift()
+    return {rms, voiced}
   }
 }

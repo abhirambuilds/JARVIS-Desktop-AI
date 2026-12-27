@@ -127,13 +127,15 @@ class Inference:
 
 
 class Speech:
-    def __init__(self):
+    def __init__(self, model_path=HOME / "tiny.en", cpu_threads=2):
         self.model = None
         self.lock = threading.Lock()
+        self.model_path = model_path
+        self.cpu_threads = cpu_threads
 
     def _load(self):
         if self.model is None:
-            self.model = WhisperModel(str(HOME / "tiny.en"), device="cpu", cpu_threads=2,
+            self.model = WhisperModel(str(self.model_path), device="cpu", cpu_threads=self.cpu_threads,
                                       compute_type="int8", local_files_only=True)
 
     def warm(self):
@@ -147,7 +149,10 @@ class Speech:
             self._load()
             # Short windows already have voice activity detection on the capture side.
             audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
-            segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
+            signal = float(np.quantile(np.abs(audio), .94))
+            gain = min(10., max(1., .12 / max(signal, .001)))
+            audio = np.clip(audio * gain, -1., 1.)
+            segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
                                                 temperature=0, condition_on_previous_text=False,
                                                 no_speech_threshold=.48, log_prob_threshold=-.85,
                                                 hotwords="Jarvis" if name_hint else None)

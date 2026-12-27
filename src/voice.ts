@@ -1,6 +1,6 @@
-import {detectsWake, isClapAfterName, normalizeSpeech, VoiceGate, type Utterance} from './voice-gate'
+import {isAssistantName, isClapAfterName, normalizeSpeech, VoiceGate, wakeCommand, type Utterance} from './voice-gate'
 
-export type Speaker = 'michael' | 'george'
+export type Speaker = 'command' | 'command_uk' | 'michael' | 'george'
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
 export interface VoiceStatus {
   stage: VoiceStage
@@ -11,10 +11,16 @@ export interface VoiceStatus {
   reply: string
   error: string
   output: boolean
+  inputDetected: boolean
+  deviceName: string
+  selectedInput: string
+  inputs: {id: string; label: string}[]
+  wakeStatus: string
 }
 
 export const initialVoice: VoiceStatus = {
-  stage: 'off', mic: false, clap: false, speaker: 'michael', heard: '', reply: '', error: '', output: true,
+  stage: 'off', mic: false, clap: false, speaker: 'command', heard: '', reply: '', error: '', output: true,
+  inputDetected: false, deviceName: '', selectedInput: '', inputs: [], wakeStatus: '',
 }
 
 function localReply(words: string) {
@@ -31,7 +37,7 @@ function localReply(words: string) {
   return 'Try asking for the time, the date, or system status.'
 }
 
-async function faceService(path: string, body: BodyInit | null, type: string, signal?: AbortSignal) {
+async function requestVoice(path: string, body: BodyInit | null, type: string, signal?: AbortSignal) {
   const result = await fetch('/voice/' + path, {
     method: 'POST', body, signal,
     headers: {Authorization: 'Bearer ' + location.hash.slice(1), 'Content-Type': type},
@@ -57,9 +63,11 @@ export class VoiceController {
   private nameEndedAt = -Infinity
   private lastClapAt = -Infinity
   private stopped = false
+  private pendingWake: Utterance | null = null
   private gate = new VoiceGate(clip => { void this.onSpeech(clip) }, at => this.onClap(at))
 
-  constructor(private changed: (status: VoiceStatus) => void) {}
+  constructor(private changed: (status: VoiceStatus) => void,
+              private signal: (level: number, voiced: boolean) => void = () => {}) {}
 
   private patch(change: Partial<VoiceStatus>) {
     this.status = {...this.status, ...change}
@@ -71,10 +79,16 @@ export class VoiceController {
     this.sleep()
     const request = new AbortController()
     this.setup = request
-    this.patch({stage:'starting', error:'', heard:'', reply:''})
+    this.pendingWake = null
+    this.gate.calibrate()
+    this.patch({stage:'starting', error:'', heard:'', reply:'', inputDetected:false, wakeStatus:''})
     try {
+      const selection = this.status.selectedInput
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: true},
+        audio: {
+          channelCount: 1, echoCancellation: true, noiseSuppression: !this.status.clap, autoGainControl: true,
+          ...(selection ? {deviceId:{exact:selection}} : {}),
+        },
         video: false,
       })
       if (request.signal.aborted) {
@@ -82,13 +96,17 @@ export class VoiceController {
         return
       }
       this.stream = stream
-      this.patch({mic:true})
+      this.patch({mic:true, deviceName:stream.getAudioTracks()[0]?.label || 'Default microphone'})
       for (const track of stream.getAudioTracks()) {
         track.onended = () => {this.mute(); this.patch({error:'The microphone disconnected.'})}
       }
-      const response = await faceService('ready', null, 'application/json', request.signal)
-      const data = await response.json()
-      if (request.signal.aborted) return
+      void navigator.mediaDevices.enumerateDevices().then(devices=>{
+        if (!request.signal.aborted && this.stream===stream) {
+          const inputs=devices.filter(device=>device.kind==='audioinput' && device.deviceId && device.deviceId!=='default')
+            .map((device,index)=>({id:device.deviceId,label:device.label||'Microphone '+(index+1)}))
+          this.patch({inputs})
+        }
+      }).catch(()=>{})
       const capture = new AudioContext({sampleRate:16000})
       this.capture = capture
       await capture.audioWorklet.addModule('/voice-capture.js')
@@ -97,11 +115,23 @@ export class VoiceController {
       const node = new AudioWorkletNode(capture, 'jarvis-capture')
       this.node = node
       node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        this.gate.push(event.data, performance.now())
+        const {rms,voiced}=this.gate.push(event.data, performance.now())
+        if (!this.status.inputDetected && rms >= .002)
+          this.patch({inputDetected:true})
+        const level=Math.min(1,Math.sqrt(Math.max(0,rms-.0008))*3.5)
+        this.signal(level,voiced)
       }
       source.connect(node).connect(capture.destination)
       await capture.resume()
-      if (!request.signal.aborted) this.patch({stage:'standby', output:Boolean(data.output)})
+      if (request.signal.aborted) return
+      const response = await requestVoice('ready', null, 'application/json', request.signal)
+      const data = await response.json()
+      if (request.signal.aborted) return
+      this.setup = null
+      this.patch({stage:'standby', output:Boolean(data.output)})
+      const earlyWake = this.pendingWake
+      this.pendingWake = null
+      if (earlyWake) void this.onSpeech(earlyWake)
     } catch (error) {
       if (!request.signal.aborted) {
         this.mute()
@@ -131,16 +161,28 @@ export class VoiceController {
     this.capture = null
     clearTimeout(this.timer)
     this.gate.reset()
-    this.patch({stage:'off', mic:false, heard:'', reply:'', error:''})
+    this.pendingWake = null
+    this.signal(0,false)
+    this.patch({stage:'off', mic:false, heard:'', reply:'', error:'', inputDetected:false, wakeStatus:''})
   }
 
   setClap(enabled: boolean) {
     this.nameEndedAt = this.lastClapAt = -Infinity
     this.patch({clap:enabled})
+    for (const track of this.stream?.getAudioTracks() ?? []) {
+      void track.applyConstraints?.({noiseSuppression:!enabled}).catch(()=>{})
+    }
   }
 
   setSpeaker(speaker: Speaker) {
     this.patch({speaker})
+  }
+
+  selectInput(id: string) {
+    const restart = this.status.mic || this.setup !== null
+    if (restart) this.mute()
+    this.patch({selectedInput:id})
+    if (restart) void this.enable()
   }
 
   listen() {
@@ -150,7 +192,7 @@ export class VoiceController {
     this.nameEndedAt = -Infinity
     clearTimeout(this.timer)
     this.gate.reset()
-    this.patch({stage:'listening', heard:'', reply:'', error:''})
+    this.patch({stage:'listening', heard:'', reply:'', error:'', wakeStatus:''})
     this.timer = window.setTimeout(() => this.sleep(), 11000)
   }
 
@@ -160,37 +202,49 @@ export class VoiceController {
     this.nameEndedAt = this.lastClapAt = -Infinity
     clearTimeout(this.timer)
     this.gate.reset()
-    this.patch({stage:this.status.mic ? 'standby' : 'off', heard:'', reply:'', error:''})
+    this.patch({stage:this.status.mic ? 'standby' : 'off', heard:'', reply:'', error:'', wakeStatus:''})
   }
 
   private onClap(now: number) {
-    if (!this.status.clap || this.status.stage !== 'standby') return
+    if (!this.status.clap || !['standby','starting'].includes(this.status.stage)) return
     this.lastClapAt = now
     if (isClapAfterName(now, this.nameEndedAt)) this.listen()
   }
 
   private async onSpeech(clip: Utterance) {
-    if (this.recognition || this.setup || !this.status.mic) return
+    if (this.recognition || !this.status.mic) return
+    if (this.setup) {
+      this.pendingWake = clip
+      return
+    }
     const stage = this.status.stage
     if (stage !== 'standby' && stage !== 'listening' && stage !== 'speaking') return
     const request = new AbortController()
     this.recognition = request
+    if (stage === 'standby') this.patch({wakeStatus:'Checking wake phrase…'})
     if (stage === 'listening') {
       clearTimeout(this.timer)
       this.patch({stage:'processing'})
     }
     try {
       const path = stage === 'listening' ? 'recognize' : 'recognize?hint=name'
-      const response = await faceService(path, clip.pcm, 'application/octet-stream', request.signal)
+      const response = await requestVoice(path, clip.pcm, 'application/octet-stream', request.signal)
       const {text} = await response.json() as {text:string}
       if (request.signal.aborted || this.recognition !== request) return
       this.recognition = null
       const words = normalizeSpeech(text)
       if (stage === 'standby' && this.status.stage === 'standby') {
-        if (detectsWake(text)) this.listen()
-        else if (this.status.clap && words === 'jarvis') {
+        const command = wakeCommand(text)
+        if (command !== null) {
+          this.listen()
+          if (command) await this.respond(command, command)
+        } else if (this.status.clap && isAssistantName(text)) {
           this.nameEndedAt = clip.endedAt
           if (isClapAfterName(this.lastClapAt, this.nameEndedAt)) this.listen()
+          else this.patch({wakeStatus:'Name heard. Clap once to wake.'})
+        } else {
+          this.patch({wakeStatus:words ? 'Wake phrase not matched. Try again or press Talk.' :
+            'Sound detected, but the words were unclear. Try moving closer to the mic.'})
         }
       }
       if (stage === 'speaking' && this.status.stage === 'speaking' && /^(stop|stop speaking|jarvis stop)$/.test(words)) {
@@ -202,17 +256,12 @@ export class VoiceController {
           this.patch({error:'No clear words detected. Try the command again.'})
           return
         }
-        if (/^(go to sleep|sleep|standby)$/.test(words)) {
-          this.sleep()
-          this.patch({reply:'Back in standby.'})
-          return
-        }
-        this.patch({heard:text})
-        await this.speak(localReply(words))
+        await this.respond(words, text)
       }
     } catch (error) {
       if (!request.signal.aborted) this.patch({
         stage:this.status.stage === 'processing' ? 'standby' : this.status.stage,
+        wakeStatus:'',
         error:error instanceof Error ? error.message : 'Recognition failed.',
       })
     } finally {
@@ -220,10 +269,20 @@ export class VoiceController {
     }
   }
 
+  private async respond(words: string, text: string) {
+    if (/^(go to sleep|sleep|standby)$/.test(words)) {
+      this.sleep()
+      this.patch({reply:'Back in standby.'})
+      return
+    }
+    this.patch({heard:text})
+    await this.speak(localReply(words))
+  }
+
   async preview() {
     if (this.setup) return
     this.sleep()
-    await this.speak('Hello. I am Jarvis. Local voice is ready.')
+    await this.speak('Jarvis online. Systems are ready. Standing by for your command.')
   }
 
   private async speak(text: string) {
@@ -239,7 +298,7 @@ export class VoiceController {
     this.synthesis = request
     this.patch({stage:'processing'})
     try {
-      const response = await faceService('speak', JSON.stringify({voice:this.status.speaker,text}), 'application/json', request.signal)
+      const response = await requestVoice('speak', JSON.stringify({voice:this.status.speaker,text}), 'application/json', request.signal)
       const blob = await response.blob()
       if (request.signal.aborted) return
       this.audioUrl = URL.createObjectURL(blob)

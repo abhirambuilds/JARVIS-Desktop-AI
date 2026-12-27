@@ -47,7 +47,7 @@ export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShort
   const opening=started!==null
   const workspaceVisible=showWorkspace&&!compact&&(!opening||elapsed>=10650)
   const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)!
-  const sceneInput=useRef<CoreInput>({openingAt:started,level:0,mode:0})
+  const sceneInput=useRef<CoreInput>({openingAt:started,level:0,mode:0,voiceWaves:[]})
   const shell=useRef<HTMLDivElement>(null)
   const priorFullscreen=useRef(false)
   const audio=useRef<AudioContext|null>(null)
@@ -55,13 +55,24 @@ export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShort
   const animation=useRef(0)
   const windowChanging=useRef(false)
   useEffect(()=>{
-    const controller = new VoiceController(setVoiceStatus)
+    const controller = new VoiceController(setVoiceStatus,(level,voiced)=>{
+      shell.current?.style.setProperty('--mic-level', String(level))
+      const waves=sceneInput.current.voiceWaves
+      const now=performance.now()
+      if (voiced && now-(waves[0]?.at ?? -Infinity)>145) {
+        waves.unshift({at:now, strength:Math.min(1,level*1.65)})
+        if (waves.length>4) waves.pop()
+      }
+    })
     voice.current = controller
     return ()=>{controller.dispose();voice.current=null}
   },[])
   useEffect(()=>{
     sceneInput.current.mode=voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode
   },[mode,voiceOpen,voiceMode,voiceStatus.error,voiceStatus.mic])
+  useEffect(()=>{
+    if (!voiceStatus.mic) sceneInput.current.voiceWaves.length=0
+  },[voiceStatus.mic])
   useEffect(()=>{
     if (!voiceShortcut) return
     finishOpening()
@@ -241,7 +252,7 @@ export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShort
   }
 
   return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
-    reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':''].join(' ')}>
+    reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':'',voiceOpen?'voice-open':''].join(' ')}>
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/><i/></div>

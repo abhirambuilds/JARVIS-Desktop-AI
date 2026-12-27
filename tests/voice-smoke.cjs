@@ -29,10 +29,12 @@ module.exports = async function voiceSmoke(win, app, root) {
       const context = new AudioContext({sampleRate:16000})
       await context.resume()
       const target = context.createMediaStreamDestination()
-      const play = (buffer) => {
+      const play = (buffer,volume=1) => {
         const sound = context.createBufferSource()
         sound.buffer = buffer
-        sound.connect(target)
+        const gain=context.createGain()
+        gain.gain.value=volume
+        sound.connect(gain).connect(target)
         sound.start()
         return new Promise(resolve=>{sound.onended=resolve})
       }
@@ -42,12 +44,12 @@ module.exports = async function voiceSmoke(win, app, root) {
         window.testInput = stream.getAudioTracks()[0]
         return Promise.resolve(stream)
       }
-      window.sayForJarvis = async (text,voice) => {
+      window.sayForJarvis = async (text,voice,volume) => {
         const response = await fetch('/voice/speak', {method:'POST', headers:{
           Authorization:'Bearer '+location.hash.slice(1), 'Content-Type':'application/json',
         }, body:JSON.stringify({text,voice:voice||'michael'})})
         if (!response.ok) throw Error('Fixture voice could not render')
-        await play(await context.decodeAudioData(await response.arrayBuffer()))
+        await play(await context.decodeAudioData(await response.arrayBuffer()),volume)
       }
       window.clapForJarvis = async () => {
         const clip = context.createBuffer(1,960,16000)
@@ -59,15 +61,25 @@ module.exports = async function voiceSmoke(win, app, root) {
         }
         await play(clip)
       }
+      window.waveForJarvis = async () => {
+        const clip=context.createBuffer(1,22400,16000)
+        const data=clip.getChannelData(0)
+        for(let i=0;i<data.length;i++){
+          const t=i/16000
+          data[i]=.095*Math.sin(t*960)*(.7+.3*Math.sin(t*21))*Math.min(1,t*26,(1.4-t)*24)
+        }
+        await play(clip)
+      }
     })()`)
     win.webContents.send('voice-shortcut')
     await stage('Microphone off')
     assert.equal(await ui("window.testInput===undefined"),true)
+    assert.equal(await ui("document.querySelector('.voice-select select').value"),'command')
     await click('Preview')
     await stage('Speaking')
     await click('Stop reply')
     await stage('Microphone off')
-    await ui("const select=document.querySelector('.voice-select select'); select.value='george'; select.dispatchEvent(new Event('change',{bubbles:true}))")
+    await ui("const select=document.querySelector('[aria-label=\"English voice\"]'); select.value='command_uk'; select.dispatchEvent(new Event('change',{bubbles:true}))")
     await click('Preview')
     await stage('Speaking')
     await click('Stop reply')
@@ -82,7 +94,9 @@ module.exports = async function voiceSmoke(win, app, root) {
     await ui("window.sayForJarvis('Wake up Justin.','george')")
     await wait(1100)
     assert.match(await ui("document.querySelector('.voice-status').innerText"),/Standby/)
-    await ui("window.sayForJarvis('Wake up Jarvis.','george')")
+    await ui("window.quietWake=window.sayForJarvis('Wake up Jarvis.','george',.06); true")
+    await until("Number(document.querySelector('.reveal').style.getPropertyValue('--mic-level')) > .075")
+    await ui("window.quietWake")
     await stage('Listening for a command')
     await say('What time is it?')
     await stage('Speaking')
@@ -99,9 +113,18 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Speaking')
     await say('Stop speaking.')
     await stage('Listening for a command')
+    // Let Chromium composite the GPU scene while checking the live visual.
+    win.showInactive()
+    await wait(450)
+    await ui("window.waveCheck=window.waveForJarvis(); true")
+    await until("Number(document.querySelector('.reveal').style.getPropertyValue('--mic-level'))>.30")
+    await wait(370)
+    await shot('voice-waves')
+    await ui("window.waveCheck")
     await click('Mute mic')
     await stage('Microphone off')
     assert.equal(await ui("window.testInput.readyState"),'ended')
+    assert.equal(await ui("document.querySelector('.reveal').style.getPropertyValue('--mic-level')"),'0')
     win.webContents.send('voice-shortcut')
     await stage('Microphone off')
     assert.equal(await ui("window.testInput.readyState"),'ended')

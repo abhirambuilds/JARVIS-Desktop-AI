@@ -24,7 +24,12 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       {labels[status.stage]}
       {status.mic && <small>Mic on</small>}
     </div>
+    {status.mic && <div className="mic-feedback">
+      <div className="mic-level" aria-hidden="true"><i/></div>
+      <small>{status.inputDetected?'Microphone signal detected':'Waiting for microphone signal'}</small>
+    </div>}
     {status.stage==='standby' && <p className="voice-hint">Say “Wake up Jarvis.”{status.clap && ' Or say “Jarvis” and clap once.'}</p>}
+    {status.stage==='standby' && status.wakeStatus && <p className="voice-hint" role="status">{status.wakeStatus}</p>}
     {status.stage==='listening' && <p className="voice-hint">Ask for the time, date or system status.</p>}
     {status.heard && <p className="voice-transcript"><b>You</b> {status.heard}</p>}
     {status.reply && <p className="voice-transcript" role="status"><b>JARVIS</b> {status.reply}</p>}
@@ -38,9 +43,19 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       <button disabled={!status.mic || status.stage==='starting'} onClick={()=>voice.sleep()}><Moon/>Sleep</button>
     </div>
     <div className="voice-options">
+      {status.inputs.length>0 && <label className="voice-select voice-input">
+        <span>Input</span>
+        <select aria-label="Microphone input" value={status.selectedInput} onChange={event=>voice.selectInput(event.target.value)}>
+          <option value="">System default</option>
+          {status.inputs.map(input=><option key={input.id} value={input.id}>{input.label}</option>)}
+        </select>
+      </label>}
+      {status.mic && <small className="voice-device" title={status.deviceName}>{status.deviceName}</small>}
       <label><input type="checkbox" checked={status.clap} onChange={event=>voice.setClap(event.target.checked)}/> Clap after “Jarvis”</label>
       <div className="voice-select">
         <select aria-label="English voice" value={status.speaker} onChange={event=>voice.setSpeaker(event.target.value as Speaker)}>
+          <option value="command">Command · US</option>
+          <option value="command_uk">Command · UK</option>
           <option value="michael">Michael · US</option>
           <option value="george">George · UK</option>
         </select>

@@ -1,6 +1,6 @@
 import {Canvas, useFrame, useThree} from '@react-three/fiber'
 import {Component, useEffect, useMemo, useRef, type ReactNode, type RefObject} from 'react'
-import {AdditiveBlending, Color, DataTexture, TextureLoader, Vector2, type Group, type ShaderMaterial} from 'three'
+import {AdditiveBlending, Color, DataTexture, TextureLoader, Vector2, Vector4, type Group, type ShaderMaterial} from 'three'
 import {coreFragment, coreVertex} from './core-shader'
 import earthMapUrl from './assets/blue-marble.webp'
 import nightMapUrl from './assets/black-marble.webp'
@@ -9,6 +9,7 @@ export type CoreInput = {
   openingAt: number | null
   level: number
   mode: number
+  voiceWaves: {at: number; strength: number}[]
 }
 const colors = ['#65d9ff','#66ffd0','#9b9aff','#53caff','#ff8a63']
 
@@ -29,6 +30,7 @@ function Core({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;m
   const initialUniforms=useMemo(()=>({
     resolution:{value:new Vector2()}, time:{value:0}, assembly:{value:1},
     signal:{value:0}, mode:{value:0}, bootTime:{value:12},
+    voiceAge:{value:new Vector4(2,2,2,2)}, voiceStrength:{value:new Vector4()},
     accent:{value:new Color().setStyle(colors[0], 'srgb-linear')},
     earthMap:{value:placeholder},
     nightMap:{value:dark},
@@ -75,6 +77,12 @@ function Core({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;m
     uniforms.signal.value=reduced?0:data.level
     uniforms.mode.value=data.mode
     uniforms.bootTime.value=reduced?12:elapsed
+    const now=performance.now()
+    for(let index=0; index<4; index++){
+      const wave=data.voiceWaves[index]
+      uniforms.voiceAge.value.setComponent(index,wave?(now-wave.at)/1000:2)
+      uniforms.voiceStrength.value.setComponent(index,reduced?0:wave?.strength??0)
+    }
     uniforms.accent.value.setStyle(colors[data.mode], 'srgb-linear')
     if(!reduced) uniforms.time.value+=dt*(data.mode===2?1.8:1)
     if(orbit.current) {

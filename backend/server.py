@@ -16,11 +16,12 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from workload import HOME, Inference, Speech, payload
-from voice import VOICES, VoiceOutput
+from voice import VOICES, VOICE_HOME, VoiceOutput
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
 speech = Speech()
+voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 active = asyncio.Lock()
@@ -159,11 +160,11 @@ async def read_voice_body(request, limit):
 @app.post("/voice/ready")
 async def voice_ready(request: Request):
     require_voice_token(request)
-    if not (HOME / "tiny.en" / "model.bin").is_file():
+    if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
     async with speech_input_busy:
-        await asyncio.to_thread(speech.warm)
-    return {"output": voice_output.installed}
+        await asyncio.to_thread(voice_input.warm)
+    return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
 
 @app.post("/voice/recognize")
@@ -177,7 +178,7 @@ async def voice_recognize(request: Request):
     if speech_input_busy.locked():
         raise HTTPException(429, "Recognition is busy.")
     async with speech_input_busy:
-        text = await asyncio.to_thread(speech.recognize, pcm, request.query_params.get("hint") == "name")
+        text = await asyncio.to_thread(voice_input.recognize, pcm, request.query_params.get("hint") == "name")
     return {"text": text}
 
 

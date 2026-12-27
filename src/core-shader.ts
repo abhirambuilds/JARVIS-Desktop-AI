@@ -11,6 +11,8 @@ uniform vec2 resolution;
 uniform float time;
 uniform float assembly;
 uniform float signal;
+uniform vec4 voiceAge;
+uniform vec4 voiceStrength;
 uniform float mode;
 uniform float bootTime;
 uniform vec3 accent;
@@ -110,6 +112,29 @@ vec3 moon(vec2 p,vec3 sunlight,float t,float reveal) {
   float maria=smoothstep(.30,.51,noise(local*4.+vec2(1.4,.7)));
   vec3 surface=mix(vec3(.23,.27,.31),vec3(.72,.70,.64),rocky)*(1.-maria*.39);
   return surface*(.10+.90*light)*reveal*(1.-smoothstep(.965,1.,edge));
+}
+
+vec3 microphoneWaves(vec2 p) {
+  // Project off-axis wavefronts beyond Earth's limb along the console's two signal paths.
+  vec2 field=rotate(p,-.57);
+  float distance=length(field*vec2(.78,1.48));
+  float bearing=atan(field.y*1.48,field.x*.78);
+  float lanes=pow(.5+.5*cos(bearing*2.),4.);
+  vec3 light=vec3(0);
+  for(int i=0;i<4;i++) {
+    float strength=voiceStrength[i], age=voiceAge[i];
+    if(strength<=.01||age>1.12) continue;
+    float front=.46+age*1.28;
+    float waviness=sin(bearing*42.-age*19.)*.009*strength;
+    float edge=distance-front-waviness;
+    float ridge=band(edge,.0045+strength*.008);
+    float halo=exp(-abs(edge)*48.)*.39;
+    float echo=band(edge+.052,.003)*.35+band(edge+.10,.0018)*.14;
+    float spread=smoothstep(0.,.08,age)*(1.-smoothstep(.48,1.12,age));
+    vec3 tint=mix(vec3(.11,.43,1.),vec3(.27,1.,.82),.48+.28*cos(float(i)*1.5));
+    light+=tint*(ridge+halo+echo)*spread*lanes*(.49+strength*1.34);
+  }
+  return light;
 }
 
 void main() {
@@ -216,6 +241,7 @@ void main() {
     color+=accent*broken*(.38+.22*sin(time*4.));
   }
   color*=1.-smoothstep(.91,1.27,r)*.84;
+  color+=microphoneWaves(frame)*(1.-inside);
   float globe=smoothstep(3.61,4.56,bootTime);
   float split=smoothstep(7.55,8.9,bootTime)*(1.-smoothstep(9.36,10.65,bootTime));
   if(globe<1.) color=mix(tunnel(frame,bootTime),color,globe);
