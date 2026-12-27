@@ -70,7 +70,8 @@ class Inference:
         self.process = subprocess.Popen(
             [binary, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW,
-            env={**os.environ, "OLLAMA_HOST": host, "OLLAMA_VULKAN": "1",
+            env={**{key: value for key, value in os.environ.items() if key.upper() != "GROQ_API_KEY"},
+                 "OLLAMA_HOST": host, "OLLAMA_VULKAN": "1",
                  "OLLAMA_IGPU_ENABLE": "1", "OLLAMA_NO_CLOUD": "1", "OLLAMA_NOPRUNE": "1",
                  "OLLAMA_MAX_LOADED_MODELS": "1"})
         threading.Thread(target=self._logs, args=(self.process.stderr,), daemon=True).start()

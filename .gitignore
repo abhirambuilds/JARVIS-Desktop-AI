@@ -12,3 +12,4 @@ resources/
 /public/local-media/
 JARVIS_10_Phase_Plan.pdf
 *.json.bak
+groq-key.txt

@@ -9,6 +9,7 @@ import './style.css'
 import {Bench, initial, clock, stages} from './bench'
 import type {Preset} from './metrics'
 import {Reveal} from './reveal'
+import {RoutingPanel} from './routing-panel'
 
 declare global {
   interface Window {
@@ -143,7 +144,7 @@ function App(){
   </>
 }
 function Root(){
-  const [lab,setLab]=useState(false)
+  const [screen,setScreen]=useState<'reveal'|'lab'|'routing'>('reveal')
   const [reduced,setReduced]=useState<boolean|null>(null)
   const [voiceShortcut,setVoiceShortcut]=useState(0)
   useEffect(()=>{
@@ -152,12 +153,13 @@ function Root(){
       .catch(()=>setReduced(systemPreference()))
   },[])
   useEffect(()=>window.jarvis.onVoiceShortcut(()=>{
-    setLab(false)
+    setScreen('reveal')
     setVoiceShortcut(value=>value+1)
   }),[])
   if(reduced===null) return null
-  return lab ? <><button className="return-reveal" onClick={()=>setLab(false)}>← JARVIS interface</button><App/></> :
-    <Reveal onLab={()=>setLab(true)} reduced={reduced} voiceShortcut={voiceShortcut}
+  if(screen==='lab') return <><button className="return-reveal" onClick={()=>setScreen('reveal')}>← JARVIS interface</button><App/></>
+  if(screen==='routing') return <RoutingPanel onBack={()=>setScreen('reveal')}/>
+  return <Reveal onLab={()=>setScreen('lab')} onRouting={()=>setScreen('routing')} reduced={reduced} voiceShortcut={voiceShortcut}
       onVoiceShortcutHandled={()=>setVoiceShortcut(0)} onReducedChange={value=>{
       setReduced(value)
       void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))

@@ -14,19 +14,23 @@ import uvicorn
 from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from workload import HOME, Inference, Speech, payload
 from voice import VOICES, VOICE_HOME, VoiceOutput
+from routing import RouteRequest, Router
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
 speech = Speech()
 voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
+routing = Router(inference)
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 active = asyncio.Lock()
 speech_input_busy = asyncio.Lock()
 speech_output_busy = asyncio.Lock()
+routing_busy = asyncio.Lock()
 
 
 def hardware():
@@ -106,6 +110,9 @@ async def session(ws):
         while True:
             action = await ws.receive_text()
             if action in ("CPU", "Vulkan") and not engine:
+                if routing_busy.locked():
+                    await send("error", message="Wait for the current model request before benchmarking.")
+                    continue
                 engine = action
                 tasks.append(asyncio.create_task(guarded(prepare)))
             elif action == "run" and prepared:
@@ -142,24 +149,24 @@ async def shutdown(request: Request):
     return {"stopping": True}
 
 
-def require_voice_token(request):
+def require_local_token(request):
     if (request.headers.get("origin") != origin
             or not secrets.compare_digest(request.headers.get("authorization", ""), "Bearer " + token)):
         raise HTTPException(403)
 
 
-async def read_voice_body(request, limit):
+async def read_local_body(request, limit):
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > limit:
-            raise HTTPException(413, "Voice request too large.")
+            raise HTTPException(413, "Request too large.")
         data.extend(chunk)
     return data
 
 
 @app.post("/voice/ready")
 async def voice_ready(request: Request):
-    require_voice_token(request)
+    require_local_token(request)
     if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
     async with speech_input_busy:
@@ -169,10 +176,10 @@ async def voice_ready(request: Request):
 
 @app.post("/voice/recognize")
 async def voice_recognize(request: Request):
-    require_voice_token(request)
+    require_local_token(request)
     if request.headers.get("content-type") != "application/octet-stream":
         raise HTTPException(415)
-    pcm = await read_voice_body(request, 16000 * 2 * 7)
+    pcm = await read_local_body(request, 16000 * 2 * 7)
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
     async with speech_input_busy:
@@ -182,9 +189,9 @@ async def voice_recognize(request: Request):
 
 @app.post("/voice/speak")
 async def voice_speak(request: Request):
-    require_voice_token(request)
+    require_local_token(request)
     try:
-        args = json.loads(await read_voice_body(request, 1024))
+        args = json.loads(await read_local_body(request, 1400))
         message, speaker = args["text"], args["voice"]
         if not isinstance(message, str) or not 1 <= len(message.strip()) <= 240 or speaker not in VOICES:
             raise ValueError
@@ -195,6 +202,39 @@ async def voice_speak(request: Request):
     async with speech_output_busy:
         audio = await asyncio.to_thread(voice_output.render, message, speaker)
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+async def read_route_request(request):
+    require_local_token(request)
+    try:
+        return RouteRequest.model_validate_json(await read_local_body(request, 14000))
+    except ValidationError:
+        raise HTTPException(422, "Check the routing mode and prompt length.") from None
+
+
+@app.post("/routing/status")
+async def routing_status(request: Request):
+    require_local_token(request)
+    return routing.snapshot()
+
+
+@app.post("/routing/inspect")
+async def routing_inspect(request: Request):
+    item = await read_route_request(request)
+    route, reason = routing.inspect(item)
+    return {"route": route, "reason": reason}
+
+
+@app.post("/routing/run")
+async def routing_run(request: Request):
+    item = await read_route_request(request)
+    route, _ = routing.inspect(item)
+    if route == "direct":
+        return await routing.run(item)
+    if active.locked() or routing_busy.locked():
+        raise HTTPException(409, "The model is busy. Close the Performance lab or wait for your current request.")
+    async with routing_busy:
+        return await routing.run(item)
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "dist", html=True))

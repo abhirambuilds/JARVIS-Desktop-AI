@@ -14,7 +14,7 @@ After the initial setup, run this sequence with Wi-Fi off. Open **Start JARVIS.c
 5. Say “Go to sleep” and check for **Standby**. Select **Mute mic** and confirm the Windows microphone indicator turns off. Try the wake phrase, a clap, and the shortcut while muted. The shortcut can open the panel. Select **Enable mic** to resume capture.
 6. Close the voice panel and confirm capture stops. Return to the Phase 02 intro and try the opening and compact overlay.
 
-Audio is processed in memory on this device using faster-whisper and Kokoro. The voice panel prefers the offline small.en recognizer after setup. The performance benchmark keeps its tiny.en model. Hybrid model routing is planned for Phase 04.
+Audio is processed in memory on this device using faster-whisper and Kokoro. The voice panel prefers the offline small.en recognizer after setup. The performance benchmark keeps its tiny.en model. Phase 04 adds local Qwen3 responses for open questions. Voice requests stay on the device.
 
 Report wake successes out of five, clap successes out of five, false wakes, your preferred voice, and interruption results.
 

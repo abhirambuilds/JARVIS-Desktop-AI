@@ -1,0 +1,147 @@
+import json
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from pydantic import ValidationError
+
+from routing import Answer, LocalAction, RouteRequest, Router, decide
+
+PUBLIC = "Plan a short beginner workshop on data visualization."
+PRIVATE = "Private project note: the timeline for Zebra Workshop is under review."
+EXCERPT = "What are common accessibility checks for charts?"
+
+
+class RouteDecisionTests(unittest.TestCase):
+    def test_twenty_cases(self):
+        cases = [
+            ("time", {}, True, "direct"),
+            ("What is the date?", {}, True, "direct"),
+            ("System status", {"offline": True}, True, "direct"),
+            ("Hello, Jarvis.", {"mode": "public", "cloud_consent": True}, True, "direct"),
+            ("Help", {"mode": "mixed"}, True, "direct"),
+            (PRIVATE, {}, True, "local"),
+            ("Summarize this private diary entry.", {}, True, "local"),
+            ("Explain how a solar eclipse happens.", {}, False, "local"),
+            ("Propose steps for improving a local test suite.", {}, True, "local"),
+            (PUBLIC, {"mode": "public"}, True, "local"),
+            (PUBLIC, {"mode": "public", "cloud_consent": True, "offline": True}, True, "local"),
+            (PUBLIC, {"mode": "public", "cloud_consent": True}, False, "local"),
+            (PUBLIC, {"mode": "public", "cloud_consent": True}, True, "cloud"),
+            ("Draft a public explanation of Newton's laws.", {"mode": "public", "cloud_consent": True}, True, "cloud"),
+            ("Explain the example API key: placeholder-secret", {"mode": "public", "cloud_consent": True}, True, "local"),
+            ("Format the public example person@example.com", {"mode": "public", "cloud_consent": True}, True, "local"),
+            (PRIVATE, {"mode": "mixed", "public_excerpt": EXCERPT, "cloud_consent": True}, True, "mixed"),
+            (PRIVATE, {"mode": "mixed", "public_excerpt": EXCERPT}, True, "local"),
+            (PRIVATE, {"mode": "mixed", "cloud_consent": True}, True, "local"),
+            (PRIVATE, {"mode": "mixed", "public_excerpt": "Password: fake-example", "cloud_consent": True}, True, "local"),
+        ]
+        self.assertEqual(len(cases), 20)
+        for prompt, fields, available, expected in cases:
+            with self.subTest(prompt=prompt, fields=fields):
+                self.assertEqual(decide(RouteRequest(text=prompt, **fields), available)[0], expected)
+
+    def test_action_rejects_every_extra_argument_and_unknown_tools(self):
+        with self.assertRaises(ValidationError):
+            LocalAction.model_validate({"tool": "time", "arguments": {"shell": "whoami"}})
+        with self.assertRaises(ValidationError):
+            LocalAction.model_validate({"tool": "open_file", "arguments": {}})
+        with self.assertRaises(ValidationError):
+            Answer.read('{"answer":"ok","steps":[],"tool":"delete_file"}')
+        with self.assertRaises(ValidationError):
+            RouteRequest.model_validate({"text": PUBLIC, "cloud_consent": "true"})
+
+
+class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    def router(self, client=None):
+        router = Router(SimpleNamespace(model={}, client=None), key="test-only", cloud_client=client)
+        router.local = AsyncMock(return_value=Answer(answer="Local answer", steps=[]))
+        return router
+
+    async def test_only_approved_public_excerpt_leaves_for_mixed_route(self):
+        seen = []
+        def provider(req):
+            seen.append(json.loads(req.content))
+            return httpx.Response(200, json={"choices":[{"message":{"content":'{"answer":"Public advice","steps":[]}'}}],
+                                             "usage":{"total_tokens":24}},
+                                  headers={"x-ratelimit-remaining-requests":"7"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as cloud:
+            router = self.router(cloud)
+            response = await router.run(RouteRequest(text=PRIVATE, mode="mixed",
+                                                     public_excerpt=EXCERPT, cloud_consent=True))
+            self.assertEqual(response["attempts"], ["cloud", "local"])
+            self.assertEqual(seen[0]["messages"][-1]["content"], EXCERPT)
+            self.assertNotIn(PRIVATE, json.dumps(seen))
+            self.assertEqual(seen[0]["response_format"]["type"], "json_schema")
+            router.local.assert_awaited_once()
+            self.assertIn(PRIVATE, router.local.await_args.args[0])
+            self.assertNotIn(PRIVATE, json.dumps(response["usage"]))
+            self.assertEqual(response["usage"]["cloudCalls"], 1)
+            self.assertEqual(response["usage"]["cloudTokens"], 24)
+            self.assertEqual(response["usage"]["cloudRemaining"], 7)
+
+    async def test_quota_and_network_fall_back_once(self):
+        for failure in ("quota", "network", "invalid"):
+            with self.subTest(failure=failure):
+                def provider(req):
+                    if failure == "network":
+                        raise httpx.ConnectError("offline", request=req)
+                    if failure == "quota":
+                        return httpx.Response(429, headers={"Retry-After":"30"})
+                    return httpx.Response(200, json={"choices":[{"message":{"content":'{"tool":"run_cmd"}'}}]})
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as cloud:
+                    router = self.router(cloud)
+                    with patch("routing.run_action") as tool:
+                        result = await router.run(RouteRequest(text=PUBLIC,mode="public",cloud_consent=True))
+                        self.assertEqual(result["route"], "local")
+                        self.assertEqual(result["attempts"], ["cloud", "local"])
+                        self.assertEqual(result["usage"]["cloudCalls"], 1)
+                        self.assertTrue(result["ok"])
+                        router.local.assert_awaited_once_with(PUBLIC)
+                        tool.assert_not_called()
+                        if failure == "quota":
+                            await router.run(RouteRequest(text=PUBLIC,mode="public",cloud_consent=True))
+                            self.assertEqual(router.cloud_calls, 1)
+                            self.assertEqual(router.inspect(RouteRequest(text=PUBLIC,mode="public",cloud_consent=True))[0], "local")
+
+    async def test_direct_action_never_calls_providers(self):
+        router = self.router()
+        router.cloud = AsyncMock()
+        with patch("routing.run_action", return_value="A time") as action:
+            outcome = await router.run(RouteRequest(text="time",mode="public",cloud_consent=True))
+        action.assert_called_once()
+        router.local.assert_not_called()
+        router.cloud.assert_not_called()
+        self.assertEqual(outcome["attempts"], ["direct"])
+
+    async def test_offline_and_missing_share_do_not_touch_cloud(self):
+        router = self.router()
+        router.cloud = AsyncMock()
+        for request in (RouteRequest(text=PUBLIC,mode="public",cloud_consent=True,offline=True),
+                        RouteRequest(text=PRIVATE,mode="mixed",public_excerpt=EXCERPT)):
+            outcome = await router.run(request)
+            self.assertEqual(outcome["route"], "local")
+        router.cloud.assert_not_called()
+
+    async def test_voice_identity_and_private_prompts_are_local(self):
+        seen = []
+        def local(req):
+            seen.append(json.loads(req.content))
+            return httpx.Response(200, json={"message":{"content":'{"answer":"Local answer","steps":[]}'}})
+
+        async with httpx.AsyncClient(base_url="http://localhost",transport=httpx.MockTransport(local)) as client:
+            router = Router(SimpleNamespace(model={}, client=client),key="test-only")
+            router.cloud = AsyncMock()
+            for name in ("jarvis", "friday"):
+                result = await router.run(RouteRequest(text=PUBLIC, voice=name, mode="public",cloud_consent=True))
+                self.assertEqual(result["attempts"], ["local"])
+                self.assertIn(name.upper(),seen[-1]["messages"][0]["content"])
+                self.assertNotIn(name, json.dumps(result["usage"]).lower())
+            for text in ("Summarize my private notes", "Read my emails", "Keep this local"):
+                self.assertEqual(router.inspect(RouteRequest(text=text,mode="public",cloud_consent=True))[0], "local")
+            router.cloud.assert_not_called()
+        with self.assertRaises(ValidationError):
+            RouteRequest(text=PUBLIC,voice="unknown")

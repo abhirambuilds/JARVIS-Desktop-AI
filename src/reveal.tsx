@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
-  Focus, Gauge, Layers3, Maximize, Mic, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
+  Focus, Gauge, GitBranch, Layers3, Maximize, Mic, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
 import {ParticleField, type CoreInput} from './particles'
 import openingEffects from './assets/opening-effects.ogg'
 import {initialVoice, VoiceController} from './voice'
@@ -25,8 +25,8 @@ const chapters = [
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
-  onLab:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
+export function Reveal({onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+  onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
   voiceShortcut:number;onVoiceShortcutHandled:()=>void;
 }) {
   const [started,setStarted]=useState<number|null>(()=>reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
@@ -260,6 +260,7 @@ export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShort
       <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Visual systems</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
+        <button onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>
         <button className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
         <button className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
         <button className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>

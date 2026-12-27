@@ -36,7 +36,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
     </div>}
     {['off','standby'].includes(status.stage) && <p className="voice-hint">Say “Wake up {agent.name}” or “{agent.name}, {agent.command.toLowerCase()}.”</p>}
     {status.stage==='standby' && status.wakeStatus && <p className="voice-hint" role="status">{status.wakeStatus}</p>}
-    {status.stage==='listening' && <p className="voice-hint">Try “{agent.command}” or “What time is it?”</p>}
+    {status.stage==='listening' && <p className="voice-hint">Ask a local question or say “{agent.command}.”</p>}
     {status.heard && <p className="voice-transcript"><b>You</b> {status.heard}</p>}
     {status.reply && <p className="voice-transcript" role="status"><b>{status.speaker.toUpperCase()}</b> {status.reply}</p>}
     {status.error && <p className="voice-error" role="status">{status.error}</p>}

@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phase_03-Approved-2ea44f)
+![Phase](https://img.shields.io/badge/Phase_04-In_progress-1680bb)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
@@ -19,7 +19,7 @@
 
 JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. Choose **JARVIS** for a spoken systems check or **FRIDAY** for a daily briefing. Both have offline voice previews, individual wake phrases and optional clap activation. See the [Phase 03 voice review](docs/PHASE-03.md).
 
-The project targets free local workflows with optional cloud reasoning in a later phase. Each milestone includes a guided user test and explicit approval.
+Phase 04 adds local Qwen3 answers and optional Groq planning for explicitly approved public text. See the [routing review path](docs/PHASE-04.md). Each milestone includes a guided user test and explicit approval.
 
 ## Interface
 
@@ -35,6 +35,7 @@ flowchart LR
   API --> SYS["System telemetry"]
   API --> STT["Faster Whisper · CPU"]
   API --> LLM["Ollama · Qwen3 4B"]
+  API -->|"Approved public text"| GROQ["Optional Groq · GPT-OSS 20B"]
   LLM --> CPU["CPU"]
   LLM --> VK["Vulkan when detected"]
 ```
@@ -46,7 +47,7 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | Desktop | Electron, React, TypeScript, Vite |
 | Rendering | WebGL 2, GLSL |
 | Backend | Python, FastAPI, WebSockets, psutil |
-| Speech | faster-whisper tiny.en, Kokoro ONNX and microphone voice activity detection |
+| Speech | faster-whisper, Kokoro ONNX and microphone voice activity detection |
 | Local inference | Ollama, Qwen3 4B Q4_K_M |
 
 ## Roadmap
@@ -82,8 +83,9 @@ Requirements include Windows 11, Python 3.13, Node.js 24, Ollama and Windows Eng
 
 1. Run **Setup.cmd** with internet access to install dependencies and download local models.
 2. Open **Start JARVIS.cmd**.
-3. Select a graphics preset and start a benchmark. Camera access begins during combined load.
-4. Export the JSON report for comparison.
+3. Open **Voice** to preview JARVIS or FRIDAY. Select **Enable mic** when ready.
+4. Open **Routing** to preview a request or run Qwen3 locally. Review the [Phase 04 results and cloud setup](docs/PHASE-04.md).
+5. For performance tests, open the lab, select a graphics preset and start a benchmark. Camera access begins during combined load. Export the JSON report for comparison.
 
 See [Testing guide](docs/TESTING.md) for the full guided test and measurement definitions. Local models require several GB of disk space. Camera and microphone data stay on the device.
 

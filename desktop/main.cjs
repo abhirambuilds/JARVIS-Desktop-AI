@@ -104,10 +104,11 @@ async function start() {
   })
   ipcMain.handle('report', async (event, data) => {
     if (!trusted(event.sender) || typeof data !== 'string') throw Error('Invalid report')
-    if (smoke) data = JSON.stringify({...JSON.parse(data), devices:'Simulated camera and microphone'},null,2)
-    const result = smoke ? {filePath:path.join(root,'tmp','smoke.json')} :
+    const routingReport = JSON.parse(data).phase === 4
+    if (smoke && !routingReport) data = JSON.stringify({...JSON.parse(data), devices:'Simulated camera and microphone'},null,2)
+    const result = smoke ? {filePath:path.join(root,'tmp',routingReport?'routing-smoke.json':'smoke.json')} :
       await dialog.showSaveDialog(win, {title:'Export comparison', defaultPath:
-        path.join(app.getPath('documents'), 'Jarvis-' + Date.now() + '.json'),
+        path.join(app.getPath('documents'), (routingReport?'Jarvis-routing-':'Jarvis-') + Date.now() + '.json'),
         filters:[{name:'Benchmark report',extensions:['json']}]})
     if (!result.filePath) return false
     await fs.writeFile(result.filePath, data, 'utf8')
@@ -127,7 +128,8 @@ async function start() {
     if (!registered) console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' : '../tests/smoke.cjs'
+    const test = process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
+      process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)
   }
 }

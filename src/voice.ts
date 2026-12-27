@@ -1,5 +1,6 @@
 import {address, agents, assistantName, isClapAfterName, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
+import {localRequest, routingApi, type RouteResult} from './routing'
 
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
 export interface VoiceStatus {
@@ -45,7 +46,7 @@ function localReply(words: string, status: VoiceStatus) {
   if (/^(what day is it|what is the date|today s date|date)$/.test(words)) return 'Today is ' + date + '.'
   if (/^(status|system status|how are you)$/.test(words))
     return 'Local voice services are running. Your microphone audio stays on this device.'
-  return 'Try ' + command + ', or ask for the time, date or system status.'
+  return null
 }
 
 async function requestVoice(path: string, body: BodyInit | null, type: string, signal?: AbortSignal) {
@@ -68,6 +69,7 @@ export class VoiceController {
   private setup: AbortController | null = null
   private recognition: AbortController | null = null
   private synthesis: AbortController | null = null
+  private reasoning: AbortController | null = null
   private player: HTMLAudioElement | null = null
   private audioUrl: string | null = null
   private timer = 0
@@ -323,8 +325,34 @@ export class VoiceController {
       this.patch({reply:'Back in standby.'})
       return
     }
-    this.patch({heard:text})
-    await this.speak(localReply(words, this.status))
+    const reply = localReply(words, this.status)
+    if (reply) {
+      this.patch({heard:text})
+      await this.speak(reply)
+      return
+    }
+    clearTimeout(this.timer)
+    const request = new AbortController()
+    this.reasoning = request
+    this.patch({heard:text,stage:'processing',error:''})
+    try {
+      const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal)
+      if (request.signal.aborted) return
+      this.reasoning = null
+      if (!outcome.result) {
+        this.patch({stage:'standby',error:outcome.reason})
+        return
+      }
+      const {answer,steps}=outcome.result
+      const fullReply=steps.length ? [answer,...steps].join(' ') : answer
+      await this.speak(fullReply)
+    } catch(error) {
+      if (!request.signal.aborted) this.patch({
+        stage:'standby',error:error instanceof Error ? error.message : 'Local routing failed.',
+      })
+    } finally {
+      if (this.reasoning === request) this.reasoning=null
+    }
   }
 
   async preview() {
@@ -346,7 +374,9 @@ export class VoiceController {
     this.synthesis = request
     this.patch({stage:'processing'})
     try {
-      const response = await requestVoice('speak', JSON.stringify({voice:this.status.speaker,text}), 'application/json', request.signal)
+      const spoken = text.length <= 240 ? text :
+        text.slice(0,198).replace(/\s+\S*$/,'') + '. The full reply is in the voice panel.'
+      const response = await requestVoice('speak', JSON.stringify({voice:this.status.speaker,text:spoken}), 'application/json', request.signal)
       const blob = await response.blob()
       if (request.signal.aborted) return
       this.audioUrl = URL.createObjectURL(blob)
@@ -377,6 +407,8 @@ export class VoiceController {
   private stopRecognition() {
     this.pending = []
     this.clearClap()
+    this.reasoning?.abort()
+    this.reasoning = null
     this.recognition?.abort()
     this.recognition = null
   }

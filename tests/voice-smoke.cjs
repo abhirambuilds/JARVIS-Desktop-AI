@@ -149,6 +149,11 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Speaking')
     await say('Friday, stop.')
     await stage('Listening for a command')
+    await say('Why does the moon have phases?')
+    await until("document.querySelector('.voice-status')?.innerText.includes('Speaking')", 85000)
+    assert.match(await reply(), /FRIDAY.*(moon|sun|illuminat)/is)
+    await click('Stop reply')
+    await stage('Listening for a command')
     // Let Chromium composite the GPU scene while checking the live visual.
     win.showInactive()
     await wait(450)
@@ -165,7 +170,7 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Microphone off')
     assert.equal(await ui("window.testInput.readyState"),'ended')
     await shot('voice-review')
-    console.log('Voice smoke passed: both agents, switch during preview, wake phrases, clap gates, signature commands, named interruption, sleep, mute and shortcut.')
+    console.log('Voice smoke passed: both agents, switch during preview, wake phrases, clap gates, signature commands, named interruption, live FRIDAY local answer, sleep, mute and shortcut.')
     app.quit()
   } catch (error) {
     await shot('voice-failure')

@@ -1,0 +1,96 @@
+.routing-screen {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 70% 0%,#142e4b 0,#080f1e 43%,#050a13 76%);
+  color: #edf5ff;
+}
+.routing-nav {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px max(4vw,20px);
+  border-bottom: 1px solid #8abaff33;
+  background: #060d19d9;
+}
+.routing-product,.routing-engines span,.routing-caption,.routing-route,.routing-share>span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.routing-product svg,.routing-route svg,.routing-share svg,.routing-engines svg {color: #82dafa;}
+.routing-caption {margin-left:auto;color:#a5bbd7;font:11px var(--mono);}
+.routing-main {width:min(92%,1160px);padding:42px 0 52px;}
+.routing-summary,.routing-card-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+}
+.routing-summary {margin-bottom:25px;}
+.routing-summary h1 {margin:0;font-size:clamp(26px,3.3vw,47px);letter-spacing:-.05em;}
+.routing-summary p {margin-top:6px;color:#abbed7;font-size:14px;}
+.routing-engines {display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;}
+.routing-engines span {padding:7px 10px;border:1px solid #8cbcff3b;border-radius:6px;font-size:12px;background:#14253a;}
+.routing-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.93fr);gap:18px;}
+.routing-card {
+  border:1px solid #80adf139;
+  border-radius:14px;
+  padding:22px;
+  background:linear-gradient(145deg,#121f34e8,#0a1220ec);
+  box-shadow:0 8px 45px #02071378;
+}
+.routing-screen button {
+  min-height:34px;
+  border:1px solid #8cbcff41;
+  border-radius:6px;
+  padding:6px 11px;
+  background:#101e31;
+  font-size:13px;
+}
+.routing-screen button:hover:enabled {background:#203a56;}
+.routing-screen button:disabled {opacity:.45;}
+.routing-field {display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
+.routing-field label {font-weight:600;}
+.routing-field p,.routing-tip,.routing-usage small {color:#a3b9d6;font-size:13px;line-height:1.5;}
+.routing-field select,.routing-field textarea {
+  border:1px solid #95c5ff3f;
+  border-radius:7px;
+  padding:9px 10px;
+  background:#070e19;
+  color:#eef7ff;
+  font:inherit;
+}
+.routing-field textarea {resize:vertical;min-height:4em;}
+.routing-field textarea:focus,.routing-field select:focus-visible {outline:2px solid #82dafa;}
+.routing-check {display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0;}
+.routing-check input {accent-color:#88dffd;}
+.routing-share {padding:11px;border:1px solid #5e92ad66;border-radius:8px;background:#091929;}
+.routing-share pre {max-height:145px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;color:#bad4ea;font:12px/1.5 var(--mono);}
+.routing-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:15px;}
+.routing-screen .routing-run {background:#8cdcff;color:#061628;font-weight:700;}
+.routing-screen .routing-run:hover:enabled {background:#c4edff;color:#061628;}
+.routing-card-heading h2 {font-size:20px;}
+.routing-answer {display:flex;flex-direction:column;gap:11px;}
+.routing-route {color:#c4edff;font-size:15px;}
+.routing-response {line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;}
+.routing-response ol {padding-left:1.4em;margin:9px 0;}
+.routing-response li {padding:2px 0;}
+.routing-error {font-size:13px;color:#ffc8b2;}
+.routing-usage {display:grid;gap:4px;border-top:1px solid #92b8f035;padding-top:12px;margin-top:auto;}
+.routing-usage h3 {font:600 13px 'Space Grotesk',sans-serif;margin:0;}
+.routing-usage span {font:12px var(--mono);color:#93d5f7;}
+.routing-history {margin-top:18px;}
+.routing-history table {width:100%;margin-top:12px;border-collapse:collapse;font-size:13px;text-align:left;}
+.routing-history th,.routing-history td {padding:8px 10px;border-bottom:1px solid #82b7e029;}
+.routing-history th {color:#a8c0df;}
+@media(max-width:800px) {
+  .routing-summary {align-items:flex-start;flex-direction:column;}
+  .routing-grid {grid-template-columns:1fr;}
+}
+.routing-comparison {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.routing-comparison h3 {font-size:14px;color:#93d5f7;margin:0;}
+.routing-comparison .routing-tip {margin:6px 0 12px;}
+.routing-comparison .routing-response {font-size:14px;}
+.routing-answer:has(.routing-comparison) {grid-column:1/-1;}
+.routing-grid:has(.routing-comparison) {grid-template-columns:1fr;}
+@media(max-width:650px) {.routing-comparison {grid-template-columns:1fr;}}
