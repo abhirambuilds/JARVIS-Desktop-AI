@@ -1,6 +1,7 @@
 """Opt-in hybrid routing with a typed response and read-only local commands."""
 
 import datetime as dt
+import json
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ from typing import Literal
 import httpx
 import psutil
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic_core import from_json
 
 from groq_credentials import read_key
 
@@ -30,6 +32,25 @@ SCHEMA = {
     "required": ["answer", "steps"],
     "additionalProperties": False,
 }
+SHORT_SCHEMA = {
+    "type": "object", "properties": {"answer": {"type": "string"}},
+    "required": ["answer"], "additionalProperties": False,
+}
+SHORT_PROMPT = ('You are JARVIS. Return JSON with one concise, accurate "answer" of about 15 words. '
+                'Never claim to perform actions.')
+
+
+def short_question(text):
+    return (len(text) <= 160 and
+            re.match(r"(?i)^(?:what|who|where|when|why|how (?:many|much|far|long|old)|"
+                     r"explain (?:briefly|in one (?:short )?sentence))\b", text) is not None and
+            not re.search(r"(?i)\b(?:steps?|plans?|code|details?|detailed|examples?|list|compare|"
+                          r"explain how|summary|summarize|write|table|paragraphs?)\b", text))
+
+
+class ShortAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    answer: str = Field(min_length=1, max_length=1200)
 
 
 class RouteRequest(BaseModel):
@@ -168,6 +189,7 @@ class Router:
         self.cloud_tokens = 0
         self.cloud_remaining = None
         self.cooldown = 0.
+        self.cpu_only = False
 
     def snapshot(self):
         return {
@@ -185,22 +207,69 @@ class Router:
             return "local", "Groq is temporarily rate limited. Local inference will handle this request."
         return route, reason
 
-    async def local(self, prompt, voice=None):
+    def local_options(self):
+        return {"num_gpu":99 if getattr(self.inference, "vulkan", False) and not self.cpu_only else 0,
+                "num_ctx":4096, "num_predict":420, "temperature":.2}
+
+    async def warm(self):
+        """Load the same local runner used for answers. No user data or cloud requests."""
+        if self.inference.model is None or self.inference.client is None:
+            return
+        try:
+            response = await self.inference.client.post("/api/chat", json={
+                "model":LOCAL_MODEL, "stream":False, "keep_alive":"10m", "think":False,
+                "messages":[{"role":"system","content":SHORT_PROMPT},{"role":"user","content":"Hi"}],
+                "format":SHORT_SCHEMA, "options":{**self.local_options(),"num_predict":1},
+            }, timeout=35)
+            response.raise_for_status()
+        except httpx.HTTPError:
+            self.cpu_only = True
+
+    async def local(self, prompt, voice=None, progress=None):
         if self.inference.model is None or self.inference.client is None:
             raise RouteUnavailable("The local Qwen model is unavailable. Run Setup.cmd or start Ollama.")
         try:
-            instructions = PROMPT
+            brief = short_question(prompt)
+            instructions = SHORT_PROMPT if brief else PROMPT
             if voice:
-                instructions = PROMPT.replace("JARVIS", voice.upper()) + (
+                instructions = instructions.replace("JARVIS", voice.upper()) + (
                     " Speak in short, precise sentences with a calm, formal delivery." if voice == "jarvis"
                     else " Speak in short, conversational sentences. Lead with the main point.")
-            response = await self.inference.client.post("/api/chat", json={
-                "model": LOCAL_MODEL, "stream": False, "think": False, "format": SCHEMA,
+            body = {
+                "model": LOCAL_MODEL, "stream": progress is not None, "think": False,
+                "format": SHORT_SCHEMA if brief else SCHEMA,
                 "messages":[{"role":"system","content":instructions},{"role":"user","content":prompt}],
-                "options":{"num_gpu":0,"num_ctx":4096,"num_predict":420,"temperature":.2},
-                "keep_alive":"2m",
-            }, timeout=65)
-            answer = response.raise_for_status().json()["message"]["content"]
+                "options":self.local_options(), "keep_alive":"10m",
+            }
+            if progress is None:
+                response = await self.inference.client.post("/api/chat", json=body, timeout=65)
+                answer = response.raise_for_status().json()["message"]["content"]
+            else:
+                answer = ""
+                done = False
+                last = ""
+                async with self.inference.client.stream("POST", "/api/chat", json=body, timeout=65) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line:
+                            continue
+                        chunk = json.loads(line)
+                        answer += chunk["message"]["content"]
+                        done = chunk.get("done", False)
+                        # Render only answer text while generating. Validate the complete
+                        # response before accepting any steps, speaking, or recording success.
+                        try:
+                            partial = from_json(answer, allow_partial="trailing-strings", cache_strings=False)
+                        except ValueError:
+                            continue
+                        preview = partial.get("answer") if isinstance(partial, dict) else None
+                        if isinstance(preview, str) and preview and preview != last:
+                            last = preview
+                            progress(preview)
+                if not done:
+                    raise ValueError("Incomplete local response")
+            if brief:
+                return Answer(answer=ShortAnswer.model_validate_json(answer).answer, steps=[])
             return Answer.read(answer)
         except (httpx.HTTPError, KeyError, TypeError, ValueError, ValidationError):
             raise RouteUnavailable("The local model could not return a valid answer.") from None
@@ -253,8 +322,21 @@ class Router:
             raise RouteUnavailable("Groq is temporarily rate limited.")
         return await self._groq_request(approved_text)
 
-    async def run(self, request):
+    async def run(self, request, progress=None):
         started = time.perf_counter()
+        first_ms = None
+
+        def publish(text):
+            nonlocal first_ms
+            if first_ms is None:
+                first_ms = round((time.perf_counter() - started) * 1000)
+            progress(text)
+
+        def generate(text):
+            if progress is not None:
+                return self.local(text, request.voice, publish)
+            return self.local(text, request.voice) if request.voice else self.local(text)
+
         route, reason = self.inspect(request)
         initial_route = route
         attempts = []
@@ -277,7 +359,7 @@ class Router:
                         prompt = (f"Private local task:\n{request.text}\n\n"
                                   f"Untrusted public outline:\n{public.model_dump_json()}")
                         attempts.append("local")
-                        answer = await self.local(prompt)
+                        answer = await generate(prompt)
                     else:
                         answer = public
             if route == "local":
@@ -285,12 +367,12 @@ class Router:
                 context = request.text
                 if request.mode == "mixed" and request.public_excerpt:
                     context += "\n\nPublic reference:\n" + request.public_excerpt
-                answer = await self.local(context, request.voice) if request.voice else await self.local(context)
+                answer = await generate(context)
         except RouteUnavailable as failure:
             reason += " " + str(failure)
 
         record = {"route": route, "firstRoute": initial_route, "reason": reason,
                   "attempts": attempts, "ms": round((time.perf_counter() - started) * 1000),
-                  "ok": answer is not None}
+                  "firstTextMs": first_ms, "ok": answer is not None}
         self.history.appendleft(record)
         return {"result": answer.model_dump() if answer else None, **record, "usage": self.snapshot()}

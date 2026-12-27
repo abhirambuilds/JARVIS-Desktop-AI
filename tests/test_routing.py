@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 from pydantic import ValidationError
 
-from routing import Answer, LocalAction, RouteRequest, Router, decide
+from routing import Answer, LocalAction, RouteRequest, Router, decide, short_question
 
 PUBLIC = "Plan a short beginner workshop on data visualization."
 PRIVATE = "Private project note: the timeline for Zebra Workshop is under review."
@@ -14,6 +14,13 @@ EXCERPT = "What are common accessibility checks for charts?"
 
 
 class RouteDecisionTests(unittest.TestCase):
+    def test_short_answers_preserve_plans_and_detailed_requests(self):
+        self.assertTrue(short_question("Why is the sky blue?"))
+        self.assertTrue(short_question("What is the capital of India?"))
+        for text in ("Give me a plan", "How do I write a report?", "What are the steps?",
+                     "Why does this fail? Explain in detail.", "Private local task: Write a memo"):
+            self.assertFalse(short_question(text))
+
     def test_twenty_cases(self):
         cases = [
             ("time", {}, True, "direct"),
@@ -54,6 +61,40 @@ class RouteDecisionTests(unittest.TestCase):
 
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_streamed_answer_requires_a_valid_final_message(self):
+        for done, extra in ((True, False), (False, False), (True, True)):
+            with self.subTest(done=done, extra=extra):
+                def ollama(req):
+                    body = json.loads(req.content)
+                    self.assertTrue(body["stream"])
+                    self.assertEqual(body["options"]["num_gpu"],99)
+                    self.assertFalse(body["think"])
+                    parts = ['{"answer":"New', ' Delhi"', ',"tool":"run"}' if extra else '}']
+                    return httpx.Response(200,text="\n".join(
+                        json.dumps({"message":{"content":part},"done":done and i==2})
+                        for i,part in enumerate(parts)))
+
+                async with httpx.AsyncClient(base_url="http://localhost",transport=httpx.MockTransport(ollama)) as client:
+                    router = Router(SimpleNamespace(model={}, client=client, vulkan=True),key="")
+                    seen = []
+                    result = await router.run(RouteRequest(text="What is the capital of India?"),seen.append)
+                    self.assertEqual(seen,["New","New Delhi"])
+                    self.assertEqual(result["ok"],done and not extra)
+                    self.assertLessEqual(result["firstTextMs"],result["ms"])
+                    self.assertNotIn("Delhi",json.dumps(result["usage"]))
+                    if result["ok"]:
+                        self.assertEqual(result["result"],{"answer":"New Delhi","steps":[]})
+                    else:
+                        self.assertIsNone(result["result"])
+
+    async def test_failed_gpu_preload_defaults_to_cpu(self):
+        client = AsyncMock()
+        client.post.side_effect = httpx.ConnectError("not available")
+        router = Router(SimpleNamespace(model={}, client=client, vulkan=True),key="")
+        await router.warm()
+        self.assertEqual(router.local_options()["num_gpu"],0)
+        self.assertEqual(router.cloud_calls,0)
+
     def router(self, client=None):
         router = Router(SimpleNamespace(model={}, client=None), key="test-only", cloud_client=client)
         router.local = AsyncMock(return_value=Answer(answer="Local answer", steps=[]))

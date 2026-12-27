@@ -11,8 +11,8 @@ from pathlib import Path
 import httpx
 import psutil
 import uvicorn
-from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import Response
+from fastapi import BackgroundTasks, FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -31,6 +31,13 @@ active = asyncio.Lock()
 speech_input_busy = asyncio.Lock()
 speech_output_busy = asyncio.Lock()
 routing_busy = asyncio.Lock()
+warming = asyncio.Lock()
+
+
+async def warm_local():
+    if not (active.locked() or routing_busy.locked() or warming.locked()):
+        async with warming:
+            await routing.warm()
 
 
 def hardware():
@@ -72,6 +79,8 @@ async def session(ws):
 
     async def prepare():
         nonlocal prepared
+        async with warming:
+            pass  # Let a prior panel's preload finish before switching benchmark engines.
         if inference.error:
             raise RuntimeError(inference.error)
         if engine == "Vulkan" and not inference.vulkan:
@@ -165,12 +174,13 @@ async def read_local_body(request, limit):
 
 
 @app.post("/voice/ready")
-async def voice_ready(request: Request):
+async def voice_ready(request: Request, background: BackgroundTasks):
     require_local_token(request)
     if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
     async with speech_input_busy:
         await asyncio.to_thread(voice_input.warm)
+    background.add_task(warm_local)
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
 
@@ -213,8 +223,9 @@ async def read_route_request(request):
 
 
 @app.post("/routing/status")
-async def routing_status(request: Request):
+async def routing_status(request: Request, background: BackgroundTasks):
     require_local_token(request)
+    background.add_task(warm_local)
     return routing.snapshot()
 
 
@@ -225,6 +236,27 @@ async def routing_inspect(request: Request):
     return {"route": route, "reason": reason}
 
 
+async def stream_route(item):
+    events = asyncio.Queue()
+
+    async def generate():
+        try:
+            result = await routing.run(item, lambda text: events.put_nowait({"partial":text}))
+            events.put_nowait({"final":result})
+        finally:
+            events.put_nowait(None)
+
+    async with routing_busy:
+        task = asyncio.create_task(generate())
+        try:
+            while (event := await events.get()) is not None:
+                yield json.dumps(event) + "\n"
+            await task
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
 @app.post("/routing/run")
 async def routing_run(request: Request):
     item = await read_route_request(request)
@@ -233,6 +265,9 @@ async def routing_run(request: Request):
         return await routing.run(item)
     if active.locked() or routing_busy.locked():
         raise HTTPException(409, "The model is busy. Close the Performance lab or wait for your current request.")
+    if request.headers.get("accept") == "application/x-ndjson":
+        return StreamingResponse(stream_route(item), media_type="application/x-ndjson",
+                                 headers={"Cache-Control":"no-store"})
     async with routing_busy:
         return await routing.run(item)
 
@@ -258,10 +293,13 @@ async def main():
             server.should_exit = True
 
         watcher = asyncio.create_task(watch_parent()) if "JARVIS_PARENT" in os.environ else None
+        preload = None
         try:
             await inference.open()
             if server.should_exit:
                 return
+            # Launch the window immediately and overlap cold model loading with the intro.
+            preload = asyncio.create_task(warm_local())
             task = asyncio.create_task(server.serve(sockets=[sock]))
             while not server.started and not task.done():
                 await asyncio.sleep(.025)
@@ -269,6 +307,9 @@ async def main():
                 print(f"{origin}/#{token}", flush=True)
             await task
         finally:
+            if preload:
+                preload.cancel()
+                await asyncio.gather(preload, return_exceptions=True)
             if watcher:
                 watcher.cancel()
             await inference.close()

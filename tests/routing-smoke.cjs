@@ -23,6 +23,8 @@ module.exports = async function routingSmoke(win, app, root) {
   }`)
 
   await until("document.querySelector('.reveal-controls')!==null")
+  // A normal launch spends 11.8 seconds in the intro while Qwen preloads.
+  await until("!document.querySelector('.reveal.opening')",25000)
   await click('Routing')
   await until("document.querySelector('.routing-engines')?.innerText.includes('Qwen3 ready')")
   await type('#routing-task','What time is it?')
@@ -34,7 +36,8 @@ module.exports = async function routingSmoke(win, app, root) {
   await click('Preview route')
   await until("document.querySelector('.routing-route')?.innerText.includes('Local')")
   await click('Run request')
-  await until("document.querySelector('.routing-response')?.innerText.length>10",70000)
+  await until("document.querySelector('.routing-partial p')?.innerText.length>0",70000)
+  await until("document.querySelector('.routing-response:not(.routing-partial)')?.innerText.length>10",70000)
   const answer=await ui("document.querySelector('.routing-response').innerText")
   console.log('Live local answer:',answer)
   assert.match(answer,/moon/i)
@@ -46,8 +49,16 @@ module.exports = async function routingSmoke(win, app, root) {
   assert.equal(data.cloudCalls,0)
   assert(data.events.some(row=>row.route==='direct'&&row.ok))
   assert(data.events.some(row=>row.route==='local'&&row.ok))
+  const first=data.events.find(row=>row.route==='local')
+  assert(first.firstTextMs>0 && first.firstTextMs<first.ms)
+  console.log('First text and completed response (ms):',first.firstTextMs,first.ms)
   assert(!JSON.stringify(data).includes('Moon has phases'))
-  await fs.writeFile(path.join(root,'tmp','routing-review.png'),(await win.webContents.capturePage()).toPNG())
+  try {
+    await fs.writeFile(path.join(root,'tmp','routing-review.png'),(await win.webContents.capturePage()).toPNG())
+  } catch (error) {
+    if (!error.message.includes('display surface not available')) throw error
+    console.warn('Display unavailable for the optional routing screenshot.')
+  }
   if (process.env.JARVIS_LIVE_GROQ === '1') {
     // Explicit opt-in. Only these two fixed public samples are approved for Groq.
     const choose = mode => ui(`{

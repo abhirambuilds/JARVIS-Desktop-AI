@@ -23,6 +23,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
   const [preview,setPreview]=useState<RouteDecision>()
   const [outcome,setOutcome]=useState<RouteResult>()
   const [comparison,setComparison]=useState<RouteResult>()
+  const [partial,setPartial]=useState('')
   const [error,setError]=useState('')
   const [task,setTask]=useState<'run'|'inspect'|'compare'|null>(null)
   const [exportResult,setExportResult]=useState('')
@@ -69,13 +70,14 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
       } else {
         setRequest(old=>({...old,cloud_consent:false}))
         setPreview(undefined)
-        const answer=await routingApi<RouteResult>('run',reviewed,controller.signal)
+        const answer=await routingApi<RouteResult>('run',reviewed,controller.signal,setPartial)
         if (controller.signal.aborted) return
+        setPartial('')
         setOutcome(answer)
         setUsage(answer.usage)
         // A fallback or direct action has already run locally. Never repeat it.
         if (action==='compare' && answer.route==='cloud' && answer.ok) {
-          const baseline=await routingApi<RouteResult>('run',localRequest(reviewed.text),controller.signal)
+          const baseline=await routingApi<RouteResult>('run',localRequest(reviewed.text),controller.signal,setPartial)
           if (controller.signal.aborted) return
           setComparison(baseline)
           setUsage(baseline.usage)
@@ -86,6 +88,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
     } finally {
       if (pending.current===controller) {
         pending.current=null
+        setPartial('')
         setTask(null)
       }
     }
@@ -184,9 +187,12 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
           </div> : decision ? <>
             <p className="routing-route"><GitBranch/> {routeNames[decision.route]}</p>
             <p className="routing-tip">{decision.reason}</p>
-          </>: !error && <p className="routing-tip">{task?'Waiting for the routing service.':'Preview a route or run a request to see its result.'}</p>}
+          </>: !error && !partial && <p className="routing-tip">{task?'Waiting for the routing service.':'Preview a route or run a request to see its result.'}</p>}
           {outcome && !comparison && <ResponseText outcome={outcome}/>}
           {task==='compare' && outcome && <p className="routing-tip" role="status">Running the same prompt locally…</p>}
+          {partial && <div className="routing-response routing-partial" aria-busy="true">
+            <small className="routing-tip">Qwen3 · Generating…</small><p>{partial}</p>
+          </div>}
           <div className="routing-usage">
             <h3>Cloud usage this session</h3>
             <span>{usage?.cloudCalls??0} {usage?.cloudCalls===1?'call':'calls'} · {usage?.cloudTokens??0} tokens</span>
@@ -197,9 +203,11 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
       {!!usage?.localHistory.length && <section className="routing-card routing-history">
         <div className="routing-card-heading"><h2>Recent routes</h2>
           <button onClick={()=>void exportHistory()}><Download/> {exportResult||'Export timings'}</button></div>
-        <table><thead><tr><th>Route</th><th>Reason</th><th>Time</th><th>Outcome</th></tr></thead>
+        <table><thead><tr><th>Route</th><th>Reason</th><th>First text</th><th>Total</th><th>Outcome</th></tr></thead>
           <tbody>{usage.localHistory.map((row,index)=><tr key={index}>
-            <td>{routeNames[row.route]}</td><td>{row.reason}</td><td>{row.ms.toLocaleString()} ms</td><td>{row.ok?'Done':'Unavailable'}</td>
+            <td>{routeNames[row.route]}</td><td>{row.reason}</td>
+            <td>{row.firstTextMs==null?'—':row.firstTextMs.toLocaleString()+' ms'}</td>
+            <td>{row.ms.toLocaleString()} ms</td><td>{row.ok?'Done':'Unavailable'}</td>
           </tr>)}</tbody>
         </table>
       </section>}

@@ -336,11 +336,12 @@ export class VoiceController {
     this.reasoning = request
     this.patch({heard:text,stage:'processing',error:''})
     try {
-      const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal)
+      const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal,
+        reply=>{if (!request.signal.aborted) this.patch({reply})})
       if (request.signal.aborted) return
       this.reasoning = null
       if (!outcome.result) {
-        this.patch({stage:'standby',error:outcome.reason})
+        this.patch({stage:'standby',reply:'',error:outcome.reason})
         return
       }
       const {answer,steps}=outcome.result
@@ -348,7 +349,7 @@ export class VoiceController {
       await this.speak(fullReply)
     } catch(error) {
       if (!request.signal.aborted) this.patch({
-        stage:'standby',error:error instanceof Error ? error.message : 'Local routing failed.',
+        stage:'standby',reply:'',error:error instanceof Error ? error.message : 'Local routing failed.',
       })
     } finally {
       if (this.reasoning === request) this.reasoning=null

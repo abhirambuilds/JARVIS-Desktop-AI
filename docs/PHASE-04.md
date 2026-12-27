@@ -21,15 +21,30 @@ Open **Routing** in JARVIS. The panel lets you preview the route, run one reques
 
 ![Local Qwen3 response and route history](assets/routing.png)
 
+## Local response speed
+
+Qwen3 4B now loads in the background during startup. The app requests Vulkan when Ollama detects it and defaults to CPU if acceleration is unavailable or the preload fails. Ollama keeps the model in memory for ten minutes after use. Skipping the introduction or returning after a long idle period can expose the loading delay. The preload took about six seconds on the test laptop.
+
+To repeat the desktop check, let the opening finish. In **Routing**, leave **On this device** selected and ask “Explain in one short sentence why the Moon has phases.” Watch the answer appear, then check **Recent routes**. **First text** measures when the backend had the first readable fragment. **Total** includes generation and validation. The timing excludes microphone recognition and speech synthesis. Both agents display the live text and speak only the validated answer.
+
+| Prompt | First text | Total |
+| --- | ---: | ---: |
+| Moon phases, one sentence, desktop test | 531 ms | 1,640 ms |
+| Why is the sky blue? | 476 ms | 1,237 ms |
+| What is the capital of India? | 447 ms | 648 ms |
+| Two-step Moon lesson from the comparison example | 563 ms | 3,750 ms |
+
+These are single observations on the test laptop. The last three used a preloaded local backend directly. Short factual questions use a concise answer format. Planning requests still use the full answer and steps format. Local requests stay on the device.
+
 ## Automated review
 
 | Check | Result |
 | --- | --- |
 | Route selection | 20/20 expected routes across direct, local, public and mixed requests. No provider calls are needed for this pack. |
-| Live desktop run pictured above | 1/1 direct and 1/1 local answers returned. The clock lookup rounded to 0 ms and the Qwen3 4B answer took 6,033 ms. These are individual observations. |
+| Original desktop run pictured above, before optimization | 1/1 direct and 1/1 local answers returned. The clock lookup rounded to 0 ms and the Qwen3 4B answer took 6,033 ms. |
 | Voice question | FRIDAY answered a simulated microphone question using the live local model and offline speech output. |
 | Cloud simulation | Mock responses covered one-time consent, the same prompt sent to both models for comparison, mixed request isolation, quota cooldown, lost connection and malformed answers. |
-| Live cloud comparison | The same public Moon lesson prompt returned a two-step plan from Groq GPT-OSS 20B in 807 ms and local Qwen3 4B in 5,249 ms. One run per model, with the local model already warm. |
+| Original live comparison, before optimization | The same public Moon lesson prompt returned a two-step plan from Groq GPT-OSS 20B in 807 ms and local Qwen3 4B in 5,249 ms. One run per model, with the local model already warm. |
 | Live mixed request | Groq suggested demonstration materials from a public excerpt. Qwen3 adapted the plan to a fictional class named Bluebird and a ten-minute limit in the private input. End-to-end time was 8,995 ms. |
 | Live export | Five successful records across four routes. Two Groq calls consumed 591 tokens in total. The report excluded the lesson prompt, class name, answers and key. |
 
