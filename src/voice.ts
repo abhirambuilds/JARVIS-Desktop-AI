@@ -1,5 +1,6 @@
 import {address, agents, assistantName, isClapAfterName, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
+import {deskAction, type DeskAction} from './desk-commands'
 import {localRequest, routingApi, type RouteResult} from './routing'
 
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
@@ -18,6 +19,7 @@ export interface VoiceStatus {
   inputs: {id: string; label: string}[]
   wakeStatus: string
   previewActions: boolean
+  latency?: number
 }
 
 export const initialVoice: VoiceStatus = {
@@ -70,6 +72,8 @@ export class VoiceController {
   private node: AudioWorkletNode | null = null
   private setup: AbortController | null = null
   private recognition: AbortController | null = null
+  private interrupt: AbortController | null = null
+  private endedAt = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
   private player: HTMLAudioElement | null = null
@@ -84,7 +88,35 @@ export class VoiceController {
   private gate = new VoiceGate(clip => { void this.onSpeech(clip) }, at => this.onClap(at))
 
   constructor(private changed: (status: VoiceStatus) => void,
-              private signal: (level: number, voiced: boolean) => void = () => {}) {}
+              private signal: (level: number, voiced: boolean) => void = () => {},
+              private ui: (action:DeskAction|'wake'|'sleep')=>void = ()=>{}) {}
+
+  continuous = false
+
+  private timing() {
+    if (!this.endedAt) return
+    this.patch({latency:Math.round(performance.now()-this.endedAt)})
+    this.endedAt=0
+  }
+
+  private async checkStop(clip:Utterance) {
+    if (this.interrupt) return
+    const request = new AbortController()
+    this.interrupt=request
+    try {
+      const res=await requestVoice('recognize?hint=stop',clip.pcm,'application/octet-stream',request.signal)
+      const {text}=await res.json()
+      if (!request.signal.aborted && stopCommand(text,this.status.speaker)) {
+        this.listen()
+        this.endedAt=clip.endedAt
+        this.timing()
+      }
+    } catch {
+      // Don't interrupt a working reply on a failed barge-in check.
+    } finally {
+      if (this.interrupt===request) this.interrupt=null
+    }
+  }
 
   private patch(change: Partial<VoiceStatus>) {
     this.status = {...this.status, ...change}
@@ -131,7 +163,7 @@ export class VoiceController {
       const node = new AudioWorkletNode(capture, 'jarvis-capture')
       this.node = node
       node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        const {rms,voiced}=this.gate.push(event.data, performance.now())
+        const {rms,voiced}=this.gate.push(event.data, performance.now(),this.status.stage==='processing'||this.status.stage==='speaking')
         if (!this.status.inputDetected && rms >= .002)
           this.patch({inputDetected:true})
         const level=Math.min(1,Math.sqrt(Math.max(0,rms-.0008))*3.5)
@@ -210,7 +242,7 @@ export class VoiceController {
     this.clearClap()
     clearTimeout(this.timer)
     this.patch({stage:'listening', heard:'', reply:'', error:'', wakeStatus:''})
-    this.timer = window.setTimeout(() => this.sleep(), 11000)
+    if (!this.continuous) this.timer = window.setTimeout(() => this.sleep(), 20000)
   }
 
   sleep() {
@@ -231,6 +263,7 @@ export class VoiceController {
     if (!this.status.clap || !['standby','starting'].includes(this.status.stage)) return
     this.lastClapAt = now
     if (this.clapSpeaker && isClapAfterName(now, this.nameEndedAt)) {
+      this.ui('wake')
       this.patch({speaker:this.clapSpeaker})
       this.listen(true)
     }
@@ -245,6 +278,10 @@ export class VoiceController {
 
   private async onSpeech(clip: Utterance) {
     if (!this.status.mic) return
+    if (this.status.stage==='speaking' || this.status.stage==='processing') {
+      await this.checkStop(clip)
+      return
+    }
     if (this.setup || this.recognition) {
       // A command can finish while the recognizer is still checking the wake phrase.
       if (this.setup || this.status.stage === 'standby') {
@@ -254,7 +291,7 @@ export class VoiceController {
       return
     }
     const stage = this.status.stage
-    if (stage !== 'standby' && stage !== 'listening' && stage !== 'speaking') return
+    if (stage !== 'standby' && stage !== 'listening') return
     const request = new AbortController()
     this.recognition = request
     if (stage === 'standby') this.patch({wakeStatus:'Checking wake phrase…'})
@@ -269,12 +306,15 @@ export class VoiceController {
       if (request.signal.aborted || this.recognition !== request) return
       this.recognition = null
       const words = normalizeSpeech(text)
+      this.endedAt=clip.endedAt
       if (stage === 'standby' && this.status.stage === 'standby') {
         const wake = address(text)
         const name = assistantName(text)
         if (wake) {
+          this.ui('wake')
           this.patch({speaker:wake.speaker})
           this.listen(true)
+          if (!wake.command) this.timing()
           if (wake.command) await this.respond(normalizeSpeech(wake.command), wake.command)
         } else if (this.status.clap && name) {
           this.nameEndedAt = clip.endedAt
@@ -294,9 +334,6 @@ export class VoiceController {
             'Sound detected, but the words were unclear. Try moving closer to the mic.'})
         }
       }
-      if (stage === 'speaking' && this.status.stage === 'speaking' && stopCommand(text, this.status.speaker)) {
-        this.listen()
-      }
       if (stage === 'listening') {
         const named = address(text, true)
         if (named) this.patch({speaker:named.speaker})
@@ -310,7 +347,7 @@ export class VoiceController {
       }
     } catch (error) {
       if (!request.signal.aborted) this.patch({
-        stage:this.status.stage === 'processing' ? 'standby' : this.status.stage,
+        stage:stage === 'listening' ? 'standby' : this.status.stage,
         wakeStatus:'',
         error:error instanceof Error ? error.message : 'Recognition failed.',
       })
@@ -331,12 +368,32 @@ export class VoiceController {
   async runCommand(text:string) {
     if (this.setup || this.status.stage==='processing' || !text.trim()) return
     this.sleep()
+    this.endedAt=0
     await this.respond(normalizeSpeech(text), text.trim(), true)
   }
 
   private async respond(words: string, text: string, typed=false) {
     this.pending = []
-    if (/^(go to sleep|sleep|standby|stand by|stop)$/.test(words)) {
+    if (stopCommand(words,this.status.speaker)) {
+      this.listen()
+      this.timing()
+      return
+    }
+    const action = deskAction(words)
+    if (action) {
+      if (this.status.previewActions && !['guide','dismiss'].includes(action)) {
+        this.patch({stage:this.status.mic?'standby':'off', reply:'Preview only. '+text})
+        return
+      }
+      this.ui(action)
+      if (action==='mute') this.mute()
+      else if (action==='hide') this.sleep()
+      else this.listen(true)
+      this.timing()
+      return
+    }
+    if (/^(go to sleep|sleep|standby|stand by)$/.test(words)) {
+      this.ui('sleep')
       this.sleep()
       this.patch({reply:'Back in standby.'})
       return
@@ -361,6 +418,7 @@ export class VoiceController {
           action.message ?? 'Try “Open Calculator” or “Search Google for Kirchhoff’s laws”.'
         if (request.signal.aborted) return
         this.reasoning = null
+        this.timing()
         if (typed || action.kind==='picker') {
           this.patch({stage:this.status.mic?'standby':'off',reply:message})
         } else {
@@ -369,7 +427,7 @@ export class VoiceController {
         return
       }
       const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal,
-        reply=>{if (!request.signal.aborted) this.patch({reply})})
+        reply=>{if (!request.signal.aborted && reply) {this.patch({reply});this.timing()}})
       if (request.signal.aborted) return
       this.reasoning = null
       if (!outcome.result) {
@@ -399,6 +457,7 @@ export class VoiceController {
     this.stopPlayback()
     this.gate.reset()
     this.patch({reply:text, error:''})
+    this.timing()
     if (!this.status.output) {
       this.patch({stage:this.status.mic ? 'standby' : 'off', error:'Offline voices are missing. Run Setup.cmd.'})
       return
@@ -419,7 +478,10 @@ export class VoiceController {
         if (this.player !== player) return
         this.stopPlayback()
         this.gate.reset()
-        this.patch({stage:this.status.mic ? 'standby' : 'off'})
+        if (this.status.mic) {
+          this.patch({stage:'listening'})
+          if (!this.continuous) this.timer=window.setTimeout(()=>this.sleep(),20000)
+        } else this.patch({stage:'off'})
       }
       player.onerror = () => {
         if (this.player !== player) return
@@ -440,6 +502,8 @@ export class VoiceController {
   private stopRecognition() {
     this.pending = []
     this.clearClap()
+    this.interrupt?.abort()
+    this.interrupt=null
     this.reasoning?.abort()
     this.reasoning = null
     this.recognition?.abort()

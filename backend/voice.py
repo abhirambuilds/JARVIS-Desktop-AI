@@ -47,6 +47,7 @@ class VoiceOutput:
     def __init__(self):
         self.lock = threading.Lock()
         self.engine = None
+        self.cues = {}
 
     @property
     def installed(self):
@@ -60,6 +61,8 @@ class VoiceOutput:
 
         speaker, language, speed = VOICES[voice]
         with self.lock:
+            if (voice, text) in self.cues:
+                return self.cues[voice, text]
             if self.engine is None:
                 options = SessionOptions()
                 options.intra_op_num_threads = 4
@@ -75,4 +78,10 @@ class VoiceOutput:
         with wave.open(audio, "wb") as stream:
             stream.setparams((1, 2, rate, 0, "NONE", "not compressed"))
             stream.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
-        return audio.getvalue()
+        result = audio.getvalue()
+        # Only fixed cues are cached. Never retain questions or search text.
+        if text in ("Opening WhatsApp.", "Opening ChatGPT.", "Opening Gmail.",
+                    "Opening Google.", "Searching Google.", "Opening Calculator."):
+            with self.lock:
+                self.cues[voice, text] = result
+        return result

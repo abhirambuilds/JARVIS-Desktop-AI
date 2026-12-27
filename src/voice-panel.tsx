@@ -37,7 +37,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
     <div className="voice-status" aria-live="polite">
       <span className={status.mic ? 'voice-lamp live' : 'voice-lamp'}/>
       {labels[status.stage]}
-      {status.mic && <small>Mic on</small>}
+      {status.mic && <small>{status.latency ? status.latency+' ms' : 'Mic on'}</small>}
     </div>
     {status.mic && <div className="mic-feedback">
       <div className="mic-level" aria-hidden="true"><i/></div>

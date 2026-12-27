@@ -7,6 +7,12 @@ from desktop_actions import ALIASES, DesktopActions, destination, launch, parse_
 
 
 class DesktopCommandTests(unittest.TestCase):
+    def test_whatsapp_transcriptions_only_as_launch_targets(self):
+        for name in ("Whats App", "what's app", "What app", "Whatsap", "What's up", "WhatsApp app"):
+            self.assertEqual(parse_command("Open " + name).target, ALIASES["whatsapp"])
+            self.assertIsNone(parse_command(name))
+        self.assertEqual(parse_command("Search Google for what's up").query, "what's up")
+
     def test_twenty_intended_destinations(self):
         cases = {
             "Open Chat GPT.": "ChatGPT",

@@ -9,10 +9,13 @@ test('only two agents, with independent wake and signature commands', () => {
     assert.deepEqual(address(name + ', ' + command), {speaker, command})
     assert.equal(assistantName(name + '.'), speaker)
     assert.equal(address(name), null)
+    assert.deepEqual(address(name + ', wake up!'), {speaker, command:''})
+    assert.deepEqual(address(name + ', wake up, open WhatsApp.'), {speaker, command:'open WhatsApp.'})
+    assert.equal(stopCommand('Do not stop.', speaker), false)
     assert.equal(stopCommand(name + ', stop.', speaker), true)
   }
-  assert.equal(stopCommand('Friday, stop.', 'jarvis'), false)
-  assert.equal(stopCommand('Jarvis, stop.', 'friday'), false)
+  assert.equal(stopCommand('Friday, stop.', 'jarvis'), true)
+  assert.equal(stopCommand('Jarvis, stop.', 'friday'), true)
   assert.equal(stopCommand('Stop speaking.', 'friday'), true)
 })
 

@@ -1,5 +1,5 @@
 const frameMs = 20
-const silenceFrames = 29
+const silenceFrames = 16
 const maxFrames = 294
 const preRollFrames = 13
 
@@ -20,7 +20,7 @@ export const agents = {
 }
 
 export function assistantName(text: string): Speaker | null {
-  const name = normalizeSpeech(text)
+  const name = normalizeSpeech(text).replace(/^(jarvis|friday)(?: \1){1,2}$/,'$1')
   if (/^(jarvis|jervis|jarves|jar vis)$/.test(name)) return 'jarvis'
   return /^(friday|fri day)$/.test(name) ? 'friday' : null
 }
@@ -31,18 +31,20 @@ export function address(text: string, listening = false) {
   if (!match) return null
   const speaker = assistantName(match[2])
   if (!speaker) return null
-  const command = match[3].trim()
+  const tail = match[3].trim()
+  const command = tail.replace(/^wake[\s-]+up\b[\s,.!?;:-]*/i,'')
+  if (tail !== command) return {speaker,command}
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
-  const desktop = /^(?:please )?(?:open|launch|switch (?:back )?to|search google for|go to)\s/i.test(command)
+  const desktop = /^(?:please )?(?:(?:just )?activate|show commands|normal mode|open|launch|switch (?:back )?to|search google for|go to)\s/i.test(command)
   if (!match[1] && !signature && !desktop && !(listening && command)) return null
   return {speaker, command}
 }
 
-export function stopCommand(text: string, speaker: Speaker) {
+export function stopCommand(text: string, _speaker: Speaker) {
   const words = normalizeSpeech(text)
   const named = address(words, true)
-  return (!named || named.speaker === speaker) && /^(stop|stop speaking|be quiet)$/.test(named?.command ?? words)
+  return /^(?:please )?(stop|stop speaking|be quiet)(?: please)?$/.test(named?.command ?? words)
 }
 
 export function isClapAfterName(clappedAt: number, nameEndedAt: number) {
@@ -83,7 +85,7 @@ export class VoiceGate {
     this.onClap = onClap
   }
 
-  push(frame: Float32Array, now: number) {
+  push(frame: Float32Array, now: number, interrupt = false) {
     let sum = 0
     let high = 0
     let peak = 0
@@ -136,7 +138,7 @@ export class VoiceGate {
       } else {
         this.silence++
       }
-      if (this.silence >= silenceFrames || this.speech.length >= maxFrames) {
+      if (this.silence >= (interrupt ? 10 : silenceFrames) || this.speech.length >= maxFrames) {
         const frames = this.speech
         const endedAt = this.lastVoiceAt
         const longEnough = this.voices * frameMs >= 100

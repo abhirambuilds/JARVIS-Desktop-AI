@@ -36,7 +36,8 @@ TARGETS = (
            "https://chatgpt.com/", "OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!ChatGPT"),
     Target("ChatGPT web", ("chatgpt web", "chat gpt web", "chatgpt.com"), "https://chatgpt.com/"),
     Target("Claude", ("claude",), "https://claude.ai/", "Claude_pzs8sxrjxfjjc!Claude"),
-    Target("WhatsApp", ("whatsapp", "whats app", "what's app"), "https://web.whatsapp.com/",
+    Target("WhatsApp", ("whatsapp", "whats app", "what's app", "what app", "whatsap", "what sap",
+                        "whats up", "what's up", "whats-app", "what’s app"), "https://web.whatsapp.com/",
            "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"),
     Target("Gmail", ("mail", "gmail", "g mail", "google mail", "email"), "https://mail.google.com/"),
     Target("YouTube", ("youtube", "you tube"), "https://www.youtube.com/"),
@@ -80,7 +81,9 @@ def parse_command(text):
     launch = LAUNCH.fullmatch(clean)
     if not launch:
         return None
-    name = re.sub(r"^(?:the |my |a )", "", (launch[1] or "").lower()).removesuffix(" app")
+    name = re.sub(r"^(?:the |my |a )", "", (launch[1] or "").lower())
+    if name not in ALIASES:
+        name = name.removesuffix(" app")
     if name in {"code", "studio", "chat", "messages", "google apps", ""}:
         return Command(clarification="Which app? Try ChatGPT, VS Code, Gmail or WhatsApp.")
     target = ALIASES.get(name)

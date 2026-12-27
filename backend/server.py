@@ -3,6 +3,7 @@ import contextlib
 import json
 import os
 import platform
+import re
 import secrets
 import socket
 import winreg
@@ -19,11 +20,12 @@ from pydantic import ValidationError
 from workload import HOME, Inference, Speech, payload
 from voice import VOICES, VOICE_HOME, VoiceOutput
 from routing import RouteRequest, Router
-from desktop_actions import DesktopActions, TARGETS
+from desktop_actions import DesktopActions, TARGETS, parse_command
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
 speech = Speech()
+quick_input = Speech(cpu_threads=4) if (HOME / "tiny.en" / "model.bin").is_file() else None
 voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
 routing = Router(inference)
@@ -202,9 +204,30 @@ async def voice_ready(request: Request, background: BackgroundTasks):
     if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
     async with speech_input_busy:
+        if quick_input:
+            await asyncio.to_thread(quick_input.warm)
         await asyncio.to_thread(voice_input.warm)
+    if voice_output.installed:
+        background.add_task(voice_output.render, "Opening WhatsApp.", "jarvis")
     background.add_task(warm_local)
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
+
+
+def quick_command(text):
+    # Only trust the lightweight decoder for a closed set. Dictation and
+    # searches retain the larger decoder, including punctuation and numbers.
+    words = re.sub(r"[^\w]+", " ", text.lower()).strip()
+    command = re.sub(r"^(?:hey )?(?:wake up )?(?:jarvis|friday)(?: |$)", "", words)
+    if not command:
+        return words.startswith(("wake up ", "hey "))
+    if re.fullmatch(r"wake up|(?:just )?(?:activate|open) (?:halo|holo) desk|"
+                    r"(?:show|hide|close) commands|normal mode|go to sleep|"
+                    r"stop(?: speaking)?|be quiet|systems? check|daily briefing|"
+                    r"reset view|zoom in|zoom out|next model|previous model|rotate (?:left|right)", command):
+        return True
+    tail = re.sub(r"(?i)^(?:hey[ ,]+)?(?:wake up[ ,]+)?(?:jarvis|friday)\b[\s,.!?-]*", "", text)
+    action = parse_command(tail)
+    return bool(action and action.target and not action.query)
 
 
 @app.post("/voice/recognize")
@@ -215,8 +238,13 @@ async def voice_recognize(request: Request):
     pcm = await read_local_body(request, 16000 * 2 * 7)
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
+    hint = request.query_params.get("hint")
+    if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
+        fast = await asyncio.to_thread(quick_input.recognize, pcm)
+        if hint == "stop" or quick_command(fast):
+            return {"text": fast}
     async with speech_input_busy:
-        text = await asyncio.to_thread(voice_input.recognize, pcm, request.query_params.get("hint") == "name")
+        text = await asyncio.to_thread(voice_input.recognize, pcm + bytes(8320), hint == "name")
     return {"text": text}
 
 
