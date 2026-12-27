@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phase_01-Approved-2ea44f)
+![Phase](https://img.shields.io/badge/Phase_02-Approved-2ea44f)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
@@ -54,8 +54,8 @@ The renderer uses a 1280 × 720 drawing buffer. A local service measures system 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 01 | Laptop benchmarking and foundation | ✅ Approved |
-| 02 | Cinematic UI | Ready for review |
-| 03 | Voice assistant | Planned |
+| 02 | Cinematic UI | ✅ Approved |
+| 03 | Voice assistant | In progress |
 | 04 | Hybrid model routing | Planned |
 | 05 | Two-hand gesture workspace | Planned |
 | 06 | Custom gesture ML training | Planned |
