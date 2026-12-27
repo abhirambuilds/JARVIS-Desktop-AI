@@ -1,6 +1,6 @@
 import {isAssistantName, isClapAfterName, normalizeSpeech, VoiceGate, wakeCommand, type Utterance} from './voice-gate'
 
-export type Speaker = 'command' | 'command_uk' | 'michael' | 'george'
+export type Speaker = 'command' | 'aura' | 'command_uk' | 'michael' | 'george'
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
 export interface VoiceStatus {
   stage: VoiceStage
@@ -282,7 +282,8 @@ export class VoiceController {
   async preview() {
     if (this.setup) return
     this.sleep()
-    await this.speak('Jarvis online. Systems are ready. Standing by for your command.')
+    const name=this.status.speaker==='aura'?'Aura':'Jarvis'
+    await this.speak(name + ' online. All systems ready. Standing by for your command.')
   }
 
   private async speak(text: string) {

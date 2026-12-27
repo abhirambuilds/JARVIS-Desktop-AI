@@ -79,7 +79,7 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Speaking')
     await click('Stop reply')
     await stage('Microphone off')
-    await ui("const select=document.querySelector('[aria-label=\"English voice\"]'); select.value='command_uk'; select.dispatchEvent(new Event('change',{bubbles:true}))")
+    await ui("const select=document.querySelector('[aria-label=\"English voice\"]'); select.value='aura'; select.dispatchEvent(new Event('change',{bubbles:true}))")
     await click('Preview')
     await stage('Speaking')
     await click('Stop reply')

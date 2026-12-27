@@ -54,7 +54,8 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       <label><input type="checkbox" checked={status.clap} onChange={event=>voice.setClap(event.target.checked)}/> Clap after “Jarvis”</label>
       <div className="voice-select">
         <select aria-label="English voice" value={status.speaker} onChange={event=>voice.setSpeaker(event.target.value as Speaker)}>
-          <option value="command">Command · US</option>
+          <option value="command">Sentinel · Male AI</option>
+          <option value="aura">Aura · Female AI</option>
           <option value="command_uk">Command · UK</option>
           <option value="michael">Michael · US</option>
           <option value="george">George · UK</option>
