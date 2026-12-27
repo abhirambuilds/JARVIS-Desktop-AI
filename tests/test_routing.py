@@ -95,6 +95,15 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(router.local_options()["num_gpu"],0)
         self.assertEqual(router.cloud_calls,0)
 
+    async def test_study_stays_local_even_with_consent_or_a_command(self):
+        router = self.router()
+        router.cloud = AsyncMock()
+        for text in ("time", "Explain a line from my notes"):
+            response = await router.run(RouteRequest(text=text,mode="study",cloud_consent=True))
+            self.assertEqual(response["attempts"],["local"])
+            self.assertTrue(router.local.await_args.kwargs["study"])
+        router.cloud.assert_not_called()
+
     def router(self, client=None):
         router = Router(SimpleNamespace(model={}, client=None), key="test-only", cloud_client=client)
         router.local = AsyncMock(return_value=Answer(answer="Local answer", steps=[]))

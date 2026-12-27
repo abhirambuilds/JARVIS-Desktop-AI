@@ -1,8 +1,8 @@
 # JARVIS · 15-phase plan
 
-[Download the illustrated plan](JARVIS_15_Phase_Plan.pdf) · [Project overview](../README.md)
+[Download the illustrated plan](JARVIS_15_Phase_Plan.pdf) · [Study plan and model table](STUDY-PLAN.md) · [Project overview](../README.md)
 
-**4 completed · 11 planned · Phase 05 has not started**
+**4 completed · [Phase 05 in review](PHASE-05.md) · 10 planned**
 
 Build a personal Windows assistant that listens, understands the active screen and carries out familiar tasks. JARVIS and FRIDAY handle the conversation. You choose which app or AI service does the work. Start with about ten daily apps and measure success on specific tasks in each one.
 
@@ -17,7 +17,7 @@ Build a personal Windows assistant that listens, understands the active screen a
 
 ### 05 · Open apps and search by voice
 
-Launch or focus approved Windows apps and browser tabs. Recognize aliases like “mail” and “WhatsApp.” Open Chrome for Google searches and named sites. Use a direct command for familiar actions so they can skip model generation.
+Launch approved apps, focus existing native windows and open sites and searches in Chrome. “Open study material” brings up a local PDF or PowerPoint picker. In Routing, choose “Study a line” to ask about a pasted excerpt locally. Preview commands before trying them live.
 
 **Try it** — “Open ChatGPT.” Then “Open Google and search for beginner React projects.” Then “Open Chess.com.”
 
@@ -31,11 +31,11 @@ Keep the current task active across turns. Ask one useful question at a time. Ha
 
 **Pass when** — Only one current, unchanged action can use an approval. A correction, timeout, cancellation or switch of context invalidates it. Test silence, unrelated speech, playback and duplicate confirmations with simulated actions.
 
-### 07 · Understand the active screen
+### 07 · Screen understanding and problem selection
 
-Read the active window, selected item and accessible controls first. Use browser page structure where available, then local OCR on the relevant region and a vision model only if needed. Refresh after changes. Show which control the agent intends to use. Keep screen content local by default.
+Read selected text and accessible controls first. Let the student box a problem, formula or diagram on screen. Show the exact selection and context. Use local OCR and vision where needed. Verify uncertain symbols and keep the screen local by default.
 
-**Try it** — “What’s on my screen?” Then “Which file is selected?” Move the window, change zoom and open a dialog.
+**Try it** — Highlight one equation and ask “Why is this term zero?” Change zoom or cover a symbol. Check that the assistant requests clarification when necessary.
 
 **Pass when** — The agent locates the right target in at least 18 of 20 test scenes and pauses on uncertainty. It treats text in messages and web pages as content, never as permission to act.
 
@@ -63,11 +63,11 @@ Build a small library of named workflows for tasks that are unreliable when impr
 
 **Pass when** — Each chosen app has at least two tested routines. Skip completed steps, pause at unexpected screens and explain what needs attention. A saved routine never counts as permission to send a future message.
 
-### 11 · Personal memory and document search
+### 11 · Engineering study, exam practice and memory
 
-Remember approved preferences, app aliases and project folders. Separate saved preferences from temporary conversation context. Index selected notes and PDFs locally using keyword and semantic search. Cite the file and page and support “show,” “correct” and “forget.”
+Index selected notes, PDFs and slides locally. Explain a highlighted line using nearby definitions, figures and preceding steps. Cite the exact page or slide. Offer hints, worked solutions, unit checks, flashcards and timed revision. Let the student inspect and forget saved preferences.
 
-**Try it** — “Remember my project folder.” Restart, ask a question about a selected PDF, open its citation and delete the saved preference.
+**Try it** — “Explain just this step.” Open its citation, ask for a similar problem and check your solution. Restart, recall an approved preference and delete it.
 
 **Pass when** — Find supporting passages in the top five for at least 12 of 15 answerable questions. Acknowledge missing evidence on at least four of five unanswerable ones. Forgotten information stays removed after restart.
 

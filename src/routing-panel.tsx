@@ -6,6 +6,7 @@ import './routing.css'
 
 const descriptions = {
   local: 'Read-only commands run directly. Other requests use Qwen3 on this device.',
+  study: 'Paste the exact line or problem from your notes. Qwen3 sees only what you enter here.',
   public: 'Groq can receive the public prompt shown below if you approve it.',
   mixed: 'Groq receives only the approved public excerpt. Qwen3 uses the private task on this device.',
 }
@@ -30,7 +31,10 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
   const pending=useRef<AbortController|null>(null)
   const resultPanel=useRef<HTMLElement|null>(null)
   const publicText=request.mode==='mixed'?request.public_excerpt:request.text
-  const cloudAllowed=request.mode!=='local' && !request.offline && !!usage?.cloudConfigured
+  const [lesson,setLesson]=useState({line:'',notes:'',question:'',style:'Explain this line'})
+  const study=request.mode==='study'
+  const canSubmit=!!(study?lesson.line:request.text).trim() && !task
+  const cloudAllowed=(request.mode==='public'||request.mode==='mixed') && !request.offline && !!usage?.cloudConfigured
 
   useEffect(()=>{
     if (comparison) resultPanel.current?.scrollIntoView({block:'nearest'})
@@ -54,7 +58,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
   }
 
   async function submit(action:NonNullable<typeof task>) {
-    if (pending.current || !request.text.trim()) return
+    if (pending.current || !canSubmit) return
     const controller=new AbortController()
     pending.current=controller
     setTask(action)
@@ -63,7 +67,11 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
     setComparison(undefined)
     setExportResult('')
     try {
-      const reviewed={...request,cloud_consent:cloudAllowed&&request.cloud_consent}
+      const reviewed:RoutingRequest=study ? {
+        ...localRequest(['Study style: '+lesson.style, 'Selected line or problem: '+lesson.line,
+          'Surrounding notes: '+lesson.notes, 'Student question: '+lesson.question].join('\n')),
+        mode:'study',offline:true,
+      } : {...request,cloud_consent:cloudAllowed&&request.cloud_consent}
       if (action==='inspect') {
         const decision=await routingApi<RouteDecision>(action,reviewed,controller.signal)
         if (!controller.signal.aborted) setPreview(decision)
@@ -115,13 +123,13 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
     <header className="routing-nav">
       <button onClick={onBack}><ArrowLeft/> JARVIS</button>
       <span className="routing-product"><GitBranch/> Model routing</span>
-      <span className="routing-caption">Phase 04</span>
+      <span className="routing-caption">{study?'Study · Local only':'Phase 04'}</span>
     </header>
     <main className="routing-main">
       <div className="routing-summary">
-        <div><h1>Model routing</h1><p>Run a command, ask a local question or review a public request.</p></div>
+        <div><h1>{study?'Study a line':'Model routing'}</h1><p>{study?'Keep the equation and its context together.':'Run a command, ask a local question or review a public request.'}</p></div>
         <div className="routing-engines"><span><Cpu/> {usage?.localReady?'Qwen3 ready':usage?'Local model unavailable':'Checking local model'}</span>
-          <span><Cloud/> {usage?.cloudConfigured?'Groq configured':'Cloud off'}</span></div>
+          {study?<span><Shield/> Local only</span>:<span><Cloud/> {usage?.cloudConfigured?'Groq configured':'Cloud off'}</span>}</div>
       </div>
       <div className="routing-grid">
         <section className="routing-card">
@@ -131,12 +139,43 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
               <select id="routing-mode" value={request.mode} disabled={!!task}
                 onChange={event=>change({mode:event.target.value as RoutingMode})}>
                 <option value="local">On this device</option>
+                <option value="study">Study a line · local only</option>
                 <option value="public">Public planning</option>
                 <option value="mixed">Private task with a public excerpt</option>
               </select>
               <p>{descriptions[request.mode]}</p>
             </div>
-            <div className="routing-field">
+            {study ? <>
+              <div className="routing-field">
+                <div className="routing-card-heading">
+                  <label htmlFor="study-line">Line or problem</label>
+                  <button className="routing-example" type="button" disabled={!!task} onClick={()=>{
+                    change({})
+                    setLesson(lesson.line || lesson.notes || lesson.question ?
+                      {line:'',notes:'',question:'',style:lesson.style} :
+                      {line:'i = C · dV/dt = 0 A',notes:'An ideal 10 μF capacitor holds a constant 5 V under steady DC.',
+                        question:'Why is the current zero if the voltage is 5 V?',style:'Explain this line'})
+                  }}>{lesson.line || lesson.notes || lesson.question?'Clear example or notes':'Try a circuits example'}</button>
+                </div>
+                <textarea id="study-line" disabled={!!task} rows={2} maxLength={650} value={lesson.line}
+                  onChange={e=>{change({});setLesson({...lesson,line:e.target.value})}} placeholder="Paste one equation or question"/>
+              </div>
+              <div className="routing-field">
+                <label htmlFor="study-notes">Surrounding notes</label>
+                <textarea id="study-notes" disabled={!!task} rows={3} maxLength={1050} value={lesson.notes}
+                  onChange={e=>{change({});setLesson({...lesson,notes:e.target.value})}} placeholder="Add the previous step, assumptions and given values"/>
+              </div>
+              <div className="routing-field">
+                <label htmlFor="study-style">How should I help?</label>
+                <select id="study-style" value={lesson.style} disabled={!!task}
+                  onChange={e=>{change({});setLesson({...lesson,style:e.target.value})}}>
+                  {['Explain this line','Give a hint only','Solve step by step','Check my answer','Give me a similar problem'].map(s=><option key={s}>{s}</option>)}
+                </select>
+                <textarea aria-label="Your study question" disabled={!!task} rows={2} maxLength={300}
+                  value={lesson.question} onChange={e=>{change({});setLesson({...lesson,question:e.target.value})}}
+                  placeholder="Optional question or your attempt"/>
+              </div>
+            </> : <div className="routing-field">
               <div className="routing-card-heading">
                 <label htmlFor="routing-task">{request.mode==='mixed'?'Private task':'Prompt'}</label>
                 {usage?.cloudConfigured && !request.offline && !request.text && !request.public_excerpt &&
@@ -147,26 +186,26 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
               </div>
               <textarea id="routing-task" rows={5} maxLength={2200} value={request.text} disabled={!!task}
                 onChange={event=>change({text:event.target.value})} placeholder="Try “What time is it?” or ask for a short plan."/>
-            </div>
+            </div>}
             {request.mode==='mixed' && <div className="routing-field">
               <label htmlFor="routing-excerpt">Public excerpt</label>
               <textarea id="routing-excerpt" rows={3} maxLength={800} value={request.public_excerpt} disabled={!!task}
                 onChange={event=>change({public_excerpt:event.target.value})} placeholder="Enter only the public material for cloud reasoning."/>
             </div>}
-            <label className="routing-check"><input type="checkbox" checked={request.offline} disabled={!!task}
-              onChange={event=>change({offline:event.target.checked})}/> Force offline for this request</label>
+            {!study && <label className="routing-check"><input type="checkbox" checked={request.offline} disabled={!!task}
+              onChange={event=>change({offline:event.target.checked})}/> Force offline for this request</label>}
             {cloudAllowed && <div className="routing-share">
               <span><Shield/> Text to share with Groq</span>
               <pre>{publicText.trim() || 'Enter public text to review it here.'}</pre>
               <label className="routing-check"><input type="checkbox" checked={request.cloud_consent} disabled={!!task||!publicText.trim()}
                 onChange={event=>change({cloud_consent:event.target.checked})}/> Approve sharing this text once</label>
             </div>}
-            {!usage?.cloudConfigured && request.mode!=='local' &&
+            {!study && !usage?.cloudConfigured && request.mode!=='local' &&
               <p className="routing-tip">A Groq key is needed for cloud requests. JARVIS will use the local model.</p>}
             <div className="routing-actions">
-              <button type="button" disabled={!!task||!request.text.trim()} onClick={()=>void submit('inspect')}>Preview route</button>
-              <button type="submit" className="routing-run" disabled={!!task||!request.text.trim()}>
-                {task?'Working…':'Run request'} <ArrowRight/>
+              {!study && <button type="button" disabled={!canSubmit} onClick={()=>void submit('inspect')}>Preview route</button>}
+              <button type="submit" className="routing-run" disabled={!canSubmit}>
+                {task?'Working…':study?'Ask tutor':'Run request'} <ArrowRight/>
               </button>
               {request.mode==='public' && cloudAllowed && <button type="button"
                 disabled={!!task||!request.cloud_consent||!request.text.trim()||!usage?.localReady}
@@ -187,7 +226,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
           </div> : decision ? <>
             <p className="routing-route"><GitBranch/> {routeNames[decision.route]}</p>
             <p className="routing-tip">{decision.reason}</p>
-          </>: !error && !partial && <p className="routing-tip">{task?'Waiting for the routing service.':'Preview a route or run a request to see its result.'}</p>}
+          </>: !error && !partial && <p className="routing-tip">{task?'Waiting for the routing service.':study?'Try the example or paste your own question. Verify formulas and numerical results against your notes.':'Preview a route or run a request to see its result.'}</p>}
           {outcome && !comparison && <ResponseText outcome={outcome}/>}
           {task==='compare' && outcome && <p className="routing-tip" role="status">Running the same prompt locally…</p>}
           {partial && <div className="routing-response routing-partial" aria-busy="true">

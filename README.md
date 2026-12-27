@@ -52,9 +52,11 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 
 ## Roadmap
 
-[Read the 15-phase plan](docs/ROADMAP.md) · [Download the illustrated PDF](docs/JARVIS_15_Phase_Plan.pdf)
+[Read the 15-phase plan](docs/ROADMAP.md) · [Illustrated PDF](docs/JARVIS_15_Phase_Plan.pdf) · [Model guide and engineering study plan](docs/STUDY-PLAN.md)
 
-The next milestone focuses on voice commands for daily apps and Google searches. Later phases add screen understanding, spoken confirmation, visible Gmail and WhatsApp workflows, AI handoffs, personal routines and offline games.
+**Phase 05 is ready to try.** Open **Voice** and type “Open Calculator” or say “Jarvis, open study material” after enabling the microphone. Use **Preview only** to check a destination without opening it. [See the supported commands and review steps](docs/PHASE-05.md).
+
+**Try the local tutor.** Open **Routing → Handling → Study a line · local only** and choose **Try a circuits example → Ask tutor**. Or open a PDF or PowerPoint presentation and paste the exact line, surrounding notes and your question. Automatic screen selection, source links and verified calculation checks are planned.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -62,13 +64,13 @@ The next milestone focuses on voice commands for daily apps and Google searches.
 | 02 | Cinematic desktop | ✅ Complete |
 | 03 | JARVIS and FRIDAY | ✅ Complete |
 | 04 | Local and cloud routing | ✅ Complete |
-| 05 | Open apps and search by voice | Next |
+| 05 | Open apps and search by voice | In review |
 | 06 | Natural conversation and spoken approval | Planned |
-| 07 | Understand the active screen | Planned |
+| 07 | Screen understanding and problem selection | Planned |
 | 08 | Gmail and WhatsApp conversations | Planned |
 | 09 | Delegate work to other AI tools | Planned |
 | 10 | Repeatable routines for ten daily apps | Planned |
-| 11 | Personal memory and document search | Planned |
+| 11 | Engineering study, exam practice and memory | Planned |
 | 12 | Game room and offline opponents | Planned |
 | 13 | Two-hand gestures and gesture training | Planned |
 | 14 | Complete tasks across apps and recover | Planned |

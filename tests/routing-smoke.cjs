@@ -113,6 +113,26 @@ module.exports = async function routingSmoke(win, app, root) {
     app.quit()
     return
   }
+  await ui(`{
+    const field=document.querySelector('#routing-mode')
+    field.value='study'
+    field.dispatchEvent(new Event('change',{bubbles:true}))
+  }`)
+  await click('Try a circuits example')
+  assert.equal(await ui("document.querySelector('.routing-share')===null"),true)
+  await click('Ask tutor')
+  await until("document.querySelector('.routing-response:not(.routing-partial)')?.innerText.length>10",70000)
+  const explanation=await ui("document.querySelector('.routing-response').innerText")
+  console.log('Local study answer:',explanation)
+  assert.match(explanation,/constant|steady|unchanged|does not change/i)
+  assert.match(explanation,/zero|0 A/i)
+  assert.match(await ui("document.querySelector('.routing-usage').innerText"),/0 calls/)
+  await ui(`{
+    const field=document.querySelector('#routing-mode')
+    field.value='public'
+    field.dispatchEvent(new Event('change',{bubbles:true}))
+  }`)
+  assert.equal(await ui("document.querySelector('#routing-task').value.includes('capacitor')"),false)
   // Simulate only the provider-facing results for a UI consent and comparison test.
   await click('JARVIS')
   await until("document.querySelector('.reveal-controls')!==null")

@@ -1,6 +1,6 @@
 import type {Speaker} from './voice-gate'
 
-export type RoutingMode = 'local' | 'public' | 'mixed'
+export type RoutingMode = 'local' | 'public' | 'mixed' | 'study'
 export type Route = 'direct' | 'local' | 'cloud' | 'mixed'
 
 export interface RoutingRequest {
