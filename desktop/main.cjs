@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, session } = require('electron')
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, session } = require('electron')
 const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
@@ -54,11 +54,12 @@ async function start() {
   ses.setPermissionCheckHandler((contents, permission) => trusted(contents) && permission === 'media')
   ses.webRequest.onHeadersReceived((details, done) => {
     const policy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
-      "style-src 'self' 'unsafe-inline'; connect-src " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
+      "style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin.replace('http:', 'ws:') + "; img-src 'self' data:; media-src 'self' blob:"
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
   win = new BrowserWindow({
     width: 1370, height: 960, minWidth: 980, minHeight: 680,
+    show: !(smoke && process.env.JARVIS_VOICE_ONLY),
     backgroundColor: '#080e16', autoHideMenuBar: true, title: 'JARVIS',
     webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
       contextIsolation: true, nodeIntegration: false }
@@ -117,7 +118,18 @@ async function start() {
     await fs.mkdir(path.join(root,'tmp'), {recursive:true})
   }
   await win.loadURL(url)
-  if (smoke) await require('../tests/smoke.cjs')(win, app, root)
+  if (!smoke) {
+    const registered = globalShortcut.register('Ctrl+Shift+J', () => {
+      if (win.isMinimized()) win.restore()
+      win.focus()
+      win.webContents.send('voice-shortcut')
+    })
+    if (!registered) console.warn('JARVIS could not register Ctrl+Shift+J.')
+  }
+  if (smoke) {
+    const test = process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' : '../tests/smoke.cjs'
+    await require(test)(win, app, root)
+  }
 }
 
 app.on('before-quit', event => {
@@ -134,6 +146,7 @@ app.on('before-quit', event => {
   }).catch(console.error)
 })
 app.on('window-all-closed', () => app.quit())
+app.on('will-quit', () => globalShortcut.unregisterAll())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => {win?.restore();win?.focus()})

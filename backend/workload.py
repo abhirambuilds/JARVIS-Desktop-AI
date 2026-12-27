@@ -131,16 +131,37 @@ class Speech:
         self.model = None
         self.lock = threading.Lock()
 
+    def _load(self):
+        if self.model is None:
+            self.model = WhisperModel(str(HOME / "tiny.en"), device="cpu", cpu_threads=2,
+                                      compute_type="int8", local_files_only=True)
+
+    def warm(self):
+        with self.lock:
+            self._load()
+            segments, _ = self.model.transcribe(np.zeros(1600, np.float32), language="en", beam_size=1)
+            list(segments)
+
+    def recognize(self, pcm, name_hint=False):
+        with self.lock:
+            self._load()
+            # Short windows already have voice activity detection on the capture side.
+            audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
+            segments, _ = self.model.transcribe(audio, language="en", beam_size=1,
+                                                temperature=0, condition_on_previous_text=False,
+                                                no_speech_threshold=.48, log_prob_threshold=-.85,
+                                                hotwords="Jarvis" if name_hint else None)
+            return " ".join(segment.text.strip() for segment in segments
+                            if segment.no_speech_prob < .65).strip()
+
     def sample(self):
         with self.lock:
-            if self.model is None:
-                import wave
-                with wave.open(str(HOME / "reference.wav")) as audio:
-                    self.pcm = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").astype("float32") / 32768
-                self.model = WhisperModel(str(HOME / "tiny.en"), device="cpu", cpu_threads=2,
-                                          compute_type="int8", local_files_only=True)
+            import wave
+            self._load()
+            with wave.open(str(HOME / "reference.wav")) as audio:
+                pcm = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").astype("float32") / 32768
             start = time.perf_counter()
-            segments, _ = self.model.transcribe(self.pcm, language="en", beam_size=1)
+            segments, _ = self.model.transcribe(pcm, language="en", beam_size=1)
             words = " ".join(segment.text for segment in segments).lower()
             if "system" not in words or "report" not in words:
                 raise RuntimeError("Speech sample did not match the reference.")

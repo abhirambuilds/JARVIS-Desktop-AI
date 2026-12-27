@@ -5,5 +5,10 @@ contextBridge.exposeInMainWorld('jarvis', {
   setFullscreen: value => ipcRenderer.invoke('fullscreen', value),
   getReducedMotion: () => ipcRenderer.invoke('read-reduced-motion'),
   setReducedMotion: value => ipcRenderer.invoke('write-reduced-motion', value),
+  onVoiceShortcut: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('voice-shortcut', listener)
+    return () => ipcRenderer.removeListener('voice-shortcut', listener)
+  },
   save: data => ipcRenderer.invoke('report', data)
 })

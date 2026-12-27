@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import json
 import os
 import platform
 import secrets
@@ -11,15 +12,20 @@ import httpx
 import psutil
 import uvicorn
 from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from workload import HOME, Inference, Speech, payload
+from voice import VOICES, VoiceOutput
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
 speech = Speech()
+voice_output = VoiceOutput()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 active = asyncio.Lock()
+speech_input_busy = asyncio.Lock()
+speech_output_busy = asyncio.Lock()
 
 
 def hardware():
@@ -133,6 +139,65 @@ async def shutdown(request: Request):
         raise HTTPException(403)
     request.app.state.server.should_exit = True
     return {"stopping": True}
+
+
+def require_voice_token(request):
+    if (request.headers.get("origin") != origin
+            or not secrets.compare_digest(request.headers.get("authorization", ""), "Bearer " + token)):
+        raise HTTPException(403)
+
+
+async def read_voice_body(request, limit):
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > limit:
+            raise HTTPException(413, "Voice request too large.")
+        data.extend(chunk)
+    return data
+
+
+@app.post("/voice/ready")
+async def voice_ready(request: Request):
+    require_voice_token(request)
+    if not (HOME / "tiny.en" / "model.bin").is_file():
+        raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
+    async with speech_input_busy:
+        await asyncio.to_thread(speech.warm)
+    return {"output": voice_output.installed}
+
+
+@app.post("/voice/recognize")
+async def voice_recognize(request: Request):
+    require_voice_token(request)
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415)
+    pcm = await read_voice_body(request, 16000 * 2 * 7)
+    if len(pcm) < 1600 or len(pcm) % 2:
+        raise HTTPException(422, "Expected 16 kHz mono PCM16.")
+    if speech_input_busy.locked():
+        raise HTTPException(429, "Recognition is busy.")
+    async with speech_input_busy:
+        text = await asyncio.to_thread(speech.recognize, pcm, request.query_params.get("hint") == "name")
+    return {"text": text}
+
+
+@app.post("/voice/speak")
+async def voice_speak(request: Request):
+    require_voice_token(request)
+    try:
+        args = json.loads(await read_voice_body(request, 1024))
+        message, speaker = args["text"], args["voice"]
+        if not isinstance(message, str) or not 1 <= len(message.strip()) <= 240 or speaker not in VOICES:
+            raise ValueError
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(422, "Select a local voice and enter up to 240 characters.") from None
+    if not voice_output.installed:
+        raise HTTPException(503, "Offline voices are missing. Run Setup.cmd.")
+    if speech_output_busy.locked():
+        raise HTTPException(429, "Speech output is busy.")
+    async with speech_output_busy:
+        audio = await asyncio.to_thread(voice_output.render, message, speaker)
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "dist", html=True))

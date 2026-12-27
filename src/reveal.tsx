@@ -1,8 +1,10 @@
 import {useEffect, useRef, useState} from 'react'
 import {Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
-  Focus, Gauge, Layers3, Maximize, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
+  Focus, Gauge, Layers3, Maximize, Mic, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
 import {ParticleField, type CoreInput} from './particles'
 import openingEffects from './assets/opening-effects.ogg'
+import {initialVoice, VoiceController} from './voice'
+import {VoicePanel} from './voice-panel'
 import './reveal.css'
 
 const openingMs = 11800
@@ -23,7 +25,10 @@ const chapters = [
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void}) {
+export function Reveal({onLab,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+  onLab:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
+  voiceShortcut:number;onVoiceShortcutHandled:()=>void;
+}) {
   const [started,setStarted]=useState<number|null>(()=>reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
   const [elapsed,setElapsed]=useState(0)
   const [mode,setMode]=useState(0)
@@ -34,7 +39,11 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
   const [openingAudible,setOpeningAudible]=useState(true)
   const [playing,setPlaying]=useState(false)
   const [soundError,setSoundError]=useState('')
-  const current = modes[mode]
+  const [voiceOpen,setVoiceOpen]=useState(false)
+  const [voiceStatus,setVoiceStatus]=useState(initialVoice)
+  const voice=useRef<VoiceController|null>(null)
+  const voiceMode = {off:0, starting:2, standby:0, listening:1, processing:2, speaking:3}[voiceStatus.stage]
+  const current = modes[voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode]
   const opening=started!==null
   const workspaceVisible=showWorkspace&&!compact&&(!opening||elapsed>=10650)
   const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)!
@@ -45,6 +54,38 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
   const openingSound=useRef<HTMLAudioElement>(null)
   const animation=useRef(0)
   const windowChanging=useRef(false)
+  useEffect(()=>{
+    const controller = new VoiceController(setVoiceStatus)
+    voice.current = controller
+    return ()=>{controller.dispose();voice.current=null}
+  },[])
+  useEffect(()=>{
+    sceneInput.current.mode=voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode
+  },[mode,voiceOpen,voiceMode,voiceStatus.error,voiceStatus.mic])
+  useEffect(()=>{
+    if (!voiceShortcut) return
+    finishOpening()
+    stopTone()
+    setPlaying(false)
+    setVoiceOpen(true)
+    voice.current?.listen()
+    onVoiceShortcutHandled()
+  },[voiceShortcut])
+
+  function closeVoice() {
+    voice.current?.mute()
+    setVoiceOpen(false)
+  }
+
+  function toggleVoice() {
+    if(voiceOpen) closeVoice()
+    else {
+      finishOpening()
+      stopTone()
+      setPlaying(false)
+      setVoiceOpen(true)
+    }
+  }
 
   function stopTone() {
     cancelAnimationFrame(animation.current)
@@ -117,6 +158,7 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
 
   function replay(withAudio:boolean) {
     if(reduced) return
+    closeVoice()
     selectMode(0)
     setSoundError('')
     setOpeningAudible(withAudio)
@@ -206,6 +248,7 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
     <header className="reveal-top">
       <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Visual systems</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
+        <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
         <button className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
         <button className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>
@@ -214,7 +257,7 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
     </header>
 
     <div className="reveal-stage">
-      <div className="reveal-center" aria-hidden="true"><ParticleField input={sceneInput} reduced={reduced} mode={mode}/></div>
+      <div className="reveal-center" aria-hidden="true"><ParticleField input={sceneInput} reduced={reduced} mode={modes.indexOf(current)}/></div>
       <div className="stage-reticle" aria-hidden="true"/>
       {workspaceVisible && <div className={`workspace ${opening?'deploying':''}`} aria-label="Workspace" inert={opening}>
         <section className="workspace-panel workspace-left">
@@ -224,23 +267,24 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
           <button onClick={onLab}>Open lab <ArrowUpRight/></button>
           <div className="workspace-foot"><div className="status-dot"/> On this device</div>
         </section>
-        <section className="workspace-panel workspace-right">
+        {!voiceOpen && <section className="workspace-panel workspace-right">
           <div className="panel-icon"><AudioWaveform/></div>
           <h2>Audio response</h2>
           <div className="signal-bars" aria-hidden="true">{bars.map((height,i)=><i key={i} style={{height:`${height}%`}}/>)}</div>
           <button onClick={playSample}><span>{playing?'Replay sample':'Play sample'}</span><Play/></button>
           <div className="workspace-foot">{playing?'Playing test signal':'Ready for playback'}</div>
-        </section>
+        </section>}
       </div>}
+      {voiceOpen && voice.current && <VoicePanel voice={voice.current} status={voiceStatus} close={closeVoice}/>}
       <div className="reveal-caption" aria-live={opening?'off':'polite'}>
         {opening ? <>
           <p>System startup</p>
           <h1>{chapter.title}</h1>
           <progress aria-label="Opening progress" max={openingMs} value={elapsed}/>
         </> : <>
-          <p><current.Icon/> Core preview</p>
+          <p><current.Icon/> {voiceOpen?'Voice assistant':'Core preview'}</p>
           <h1>{current.name}</h1>
-          <span>{current.description}</span>
+          {!voiceOpen && <span>{current.description}</span>}
         </>}
       </div>
     </div>
@@ -256,9 +300,9 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
         </div>
       </> : <>
         <div className="mode-buttons" aria-label="Interface states">{modes.map(({name,Icon},index)=>
-          <button key={name} onClick={()=>selectMode(index)} aria-pressed={mode===index}><Icon/><span>{name}</span></button>)}</div>
+          <button key={name} disabled={voiceOpen} onClick={()=>selectMode(index)} aria-pressed={!voiceOpen&&mode===index}><Icon/><span>{name}</span></button>)}</div>
         <div className="reveal-actions">
-          {(!workspaceVisible || compact) && <button className="play-sample" onClick={playSample}><Play/><span>Play sample</span></button>}
+          {(!workspaceVisible || compact) && !voiceOpen && <button className="play-sample" onClick={playSample}><Play/><span>Play sample</span></button>}
           {(!workspaceVisible && !compact) && <button onClick={onLab}><Gauge/><span>Performance lab</span></button>}
           {!compact && <>
             <button disabled={reduced} onClick={()=>replay(false)}><RotateCcw/><span>Replay silently</span></button>

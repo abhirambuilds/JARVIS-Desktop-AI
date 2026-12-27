@@ -6,6 +6,7 @@ where ollama >nul 2>&1 || goto fail
 if not exist "%VENV%\Scripts\python.exe" py -3.13 -m venv "%VENV%"
 "%VENV%\Scripts\python.exe" -m pip install -r requirements.lock || goto fail
 "%VENV%\Scripts\python.exe" scripts\prepare_speech.py || goto fail
+"%VENV%\Scripts\python.exe" scripts\prepare_voice.py || goto fail
 ollama pull qwen3:4b || goto fail
 call npm.cmd ci --no-audit --no-fund || goto fail
 node -e "require('electron')" || goto fail

@@ -17,7 +17,7 @@
 
 ## Overview
 
-JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab and a real-time cinematic interface. Voice commands, agent tools and retrieval remain planned.
+JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. The voice console supports a wake phrase, an optional clap, Kokoro voice previews and built-in status, date and time commands. See the [Phase 03 voice review](docs/PHASE-03.md).
 
 The project targets free local workflows with optional cloud reasoning in a later phase. Each milestone includes a guided user test and explicit approval.
 
@@ -39,14 +39,14 @@ flowchart LR
   LLM --> VK["Vulkan when detected"]
 ```
 
-The renderer uses a 1280 × 720 drawing buffer. A local service measures system load and runs fixed speech and inference samples. Electron handles report saving and restricts renderer access.
+The benchmark renderer uses a 1280 × 720 drawing buffer. The local service measures system load, recognizes speech and generates voice replies. Electron handles report saving and restricts renderer access.
 
 | Component | Technology |
 | --- | --- |
 | Desktop | Electron, React, TypeScript, Vite |
 | Rendering | WebGL 2, GLSL |
 | Backend | Python, FastAPI, WebSockets, psutil |
-| Speech benchmark | faster-whisper tiny.en, CPU int8 |
+| Speech | faster-whisper tiny.en, Kokoro ONNX and microphone voice activity detection |
 | Local inference | Ollama, Qwen3 4B Q4_K_M |
 
 ## Roadmap
@@ -55,7 +55,7 @@ The renderer uses a 1280 × 720 drawing buffer. A local service measures system 
 | --- | --- | --- |
 | 01 | Laptop benchmarking and foundation | ✅ Approved |
 | 02 | Cinematic UI | ✅ Approved |
-| 03 | Voice assistant | In progress |
+| 03 | Voice assistant | Ready for microphone review |
 | 04 | Hybrid model routing | Planned |
 | 05 | Two-hand gesture workspace | Planned |
 | 06 | Custom gesture ML training | Planned |

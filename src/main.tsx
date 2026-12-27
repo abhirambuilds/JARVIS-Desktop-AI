@@ -19,6 +19,7 @@ declare global {
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
       setReducedMotion:(value:boolean)=>Promise<void>
+      onVoiceShortcut:(callback:()=>void)=>()=>void
     }
   }
 }
@@ -144,14 +145,20 @@ function App(){
 function Root(){
   const [lab,setLab]=useState(false)
   const [reduced,setReduced]=useState<boolean|null>(null)
+  const [voiceShortcut,setVoiceShortcut]=useState(0)
   useEffect(()=>{
     const systemPreference=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
     window.jarvis.getReducedMotion().then(value=>setReduced(value??systemPreference()))
       .catch(()=>setReduced(systemPreference()))
   },[])
+  useEffect(()=>window.jarvis.onVoiceShortcut(()=>{
+    setLab(false)
+    setVoiceShortcut(value=>value+1)
+  }),[])
   if(reduced===null) return null
   return lab ? <><button className="return-reveal" onClick={()=>setLab(false)}>← JARVIS interface</button><App/></> :
-    <Reveal onLab={()=>setLab(true)} reduced={reduced} onReducedChange={value=>{
+    <Reveal onLab={()=>setLab(true)} reduced={reduced} voiceShortcut={voiceShortcut}
+      onVoiceShortcutHandled={()=>setVoiceShortcut(0)} onReducedChange={value=>{
       setReduced(value)
       void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))
     }}/>
