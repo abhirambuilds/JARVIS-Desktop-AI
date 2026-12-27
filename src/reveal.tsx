@@ -14,11 +14,12 @@ const modes = [
   {name:'Error', description:'Interrupted signal', Icon:CircleAlert},
 ]
 const chapters = [
-  {from:0, title:'Acquire signal'},
-  {from:1050, title:'Align orbital tracks'},
-  {from:3800, title:'Acquire Earth'},
-  {from:7650, title:'Separate orbital layers'},
-  {from:10350, title:'Deploy workspace'},
+  {from:0, title:'Acquire signal', id:'acquire'},
+  {from:1050, title:'Align orbital tracks', id:'transit'},
+  {from:3800, title:'Acquire Earth', id:'earth'},
+  {from:5400, title:'Scan night side', id:'night'},
+  {from:7650, title:'Separate orbital layers', id:'separate'},
+  {from:10550, title:'Deploy workspace', id:'dock'},
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
@@ -197,11 +198,11 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
     } finally {windowChanging.current=false}
   }
 
-  return <div ref={shell} className={['reveal',current.name.toLowerCase(),
+  return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
     reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':''].join(' ')}>
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
-    <div className="flight-deck" aria-hidden="true"><div/></div>
+    <div className="flight-deck" aria-hidden="true"><div/><i/></div>
     <header className="reveal-top">
       <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Visual systems</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">

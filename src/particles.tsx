@@ -3,6 +3,7 @@ import {Component, useEffect, useMemo, useRef, type ReactNode, type RefObject} f
 import {AdditiveBlending, Color, DataTexture, TextureLoader, Vector2, type Group, type ShaderMaterial} from 'three'
 import {coreFragment, coreVertex} from './core-shader'
 import earthMapUrl from './assets/blue-marble.webp'
+import nightMapUrl from './assets/black-marble.webp'
 
 export type CoreInput = {
   openingAt: number | null
@@ -20,21 +21,34 @@ function Core({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;m
     texture.needsUpdate=true
     return texture
   },[])
+  const dark=useMemo(()=>{
+    const texture=new DataTexture(new Uint8Array([0,0,0,255]),1,1)
+    texture.needsUpdate=true
+    return texture
+  },[])
   const initialUniforms=useMemo(()=>({
     resolution:{value:new Vector2()}, time:{value:0}, assembly:{value:1},
     signal:{value:0}, mode:{value:0}, bootTime:{value:12},
     accent:{value:new Color().setStyle(colors[0], 'srgb-linear')},
     earthMap:{value:placeholder},
-  }),[placeholder])
+    nightMap:{value:dark},
+  }),[placeholder,dark])
   useEffect(()=>{
     let active=true
-    const texture=new TextureLoader().load(earthMapUrl,loaded=>{
+    const loader=new TextureLoader()
+    const maps={earthMap:earthMapUrl,nightMap:nightMapUrl}
+    const textures=Object.entries(maps).map(([uniform,url])=>loader.load(url,loaded=>{
       if(!active || !material.current) return
-      material.current.uniforms.earthMap.value=loaded
+      material.current.uniforms[uniform].value=loaded
       invalidate()
-    },undefined,error=>console.error('Earth image could not load',error))
-    return ()=>{active=false;texture.dispose();placeholder.dispose()}
-  },[invalidate,placeholder])
+    },undefined,error=>console.error('Earth image could not load',error)))
+    return ()=>{
+      active=false
+      textures.forEach(texture=>texture.dispose())
+      placeholder.dispose()
+      dark.dispose()
+    }
+  },[invalidate,placeholder,dark])
   useEffect(()=>{if(reduced) invalidate()},[reduced,mode,invalidate])
   const points=useMemo(()=>{
     const positions=new Float32Array(3600*3)

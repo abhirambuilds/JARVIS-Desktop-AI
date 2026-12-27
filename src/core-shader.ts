@@ -15,6 +15,7 @@ uniform float mode;
 uniform float bootTime;
 uniform vec3 accent;
 uniform sampler2D earthMap;
+uniform sampler2D nightMap;
 varying vec2 uvPoint;
 
 float hash(vec2 p) {
@@ -34,6 +35,8 @@ vec2 rotate(vec2 p,float a) {
   return mat2(c,-s,s,c)*p;
 }
 vec3 tunnel(vec2 p,float t) {
+  float approach=smoothstep(.9,2.55,t)*(1.-smoothstep(3.44,4.25,t));
+  p=rotate(p-.1*approach*vec2(sin(t*1.42),cos(t*.81)),approach*.32);
   float r=length(p);
   float a=atan(p.y,p.x);
   float flight=smoothstep(.9,2.0,t)*(1.-smoothstep(4.,4.7,t));
@@ -56,29 +59,63 @@ vec3 tunnel(vec2 p,float t) {
   float beam=band(fract(a*43.+.5)-.5,.035);
   beam*=exp(-abs(r-traveling*traveling*1.8)*12.);
   result+=mix(blue,vec3(.8,.94,1.),.28)*beam*flight*smoothstep(.05,.4,r)*.88;
+  float gate=(t-2.73)*1.46+.12;
+  float gateFade=smoothstep(2.68,2.93,t)*(1.-smoothstep(3.73,4.04,t));
+  float ribs=smoothstep(-.24,.3,cos(a*6.+t*.85));
+  result+=mix(blue,vec3(.68,.87,1.),.63)*gateFade*ribs*
+    (band(r-gate,.005)*.77+exp(-abs(r-gate)*58.)*.34);
   return result;
 }
 
 vec3 separatedDiscs(vec2 p,float amount,float t) {
-  vec2 q=rotate(p,-.22);
+  vec2 q=rotate(p,-.18-.17*amount);
   vec3 sum=vec3(0);
   for(int i=0;i<7;i++){
     float idx=float(i)-3.;
-    vec2 disc=q-vec2(idx*.27*amount,idx*.015);
-    float radius=.48-abs(idx)*.034;
-    float distance=length(disc*vec2(mix(1.,2.8,amount),1.));
-    float a=atan(disc.y,disc.x);
-    float rim=band(distance-radius,.004)+exp(-abs(distance-radius)*53.)*.25;
-    float rings=band(distance-radius*.68,.0018)*.30;
-    float sectors=band(sin(a*24.+t*.6+idx),.065)*step(distance,radius)*.18;
-    sum+=mix(accent,vec3(.8,.96,1.),.28)*(rim+rings+sectors)*(.85-abs(idx)*.10);
+    float stagger=clamp(amount*1.23-abs(idx)*.077,0.,1.);
+    vec2 disc=q-vec2(idx*.265*stagger,idx*.014);
+    disc=rotate(disc,idx*.096*amount);
+    float radius=.46+idx*.028;
+    vec2 surface=disc*vec2(mix(1.,2.7+idx*.12,amount),1.);
+    float distance=length(surface);
+    float a=atan(surface.y,surface.x)+t*(.35+idx*.09);
+    float segmented=smoothstep(-.23,.33,sin(a*5.+idx*.65));
+    float rim=band(distance-radius,.004)*(.42+segmented*.61)+exp(-abs(distance-radius)*53.)*.25;
+    float rings=band(distance-radius*.67,.0018)*.31+band(distance-radius*.48,.0018)*.18;
+    float spokes=band(sin(a*12.),.065)*step(distance,radius*.93)*step(radius*.38,distance)*.27;
+    float runner=pow(max(0.,cos(a+idx)),18.)*band(distance-radius,.013);
+    vec3 tone=mix(accent,vec3(.92,.66,.31),max(0.,idx/7.));
+    sum+=tone*(rim+rings+spokes+runner*.63)*(.81-abs(idx)*.08);
   }
   sum+=accent*(exp(-abs(q.y)*230.)+exp(-abs(q.y)*37.)*.22)*exp(-abs(q.x)*.92)*1.03;
   return sum;
 }
 
+float beacon(vec2 location,vec2 position,float pulse) {
+  vec2 offset=position-location;
+  offset.x=min(abs(offset.x),6.2831853-abs(offset.x))*.83;
+  float distance=length(offset);
+  return exp(-distance*88.)*.8+band(distance-pulse*.15,.006)*(1.-pulse)*.4;
+}
+
+vec3 moon(vec2 p,vec3 sunlight,float t,float reveal) {
+  float orbit=t*.27;
+  vec2 center=vec2(.74+.20*cos(orbit),.27+.10*sin(orbit));
+  vec2 local=(p-center)/.104;
+  float edge=length(local);
+  if(edge>1.) return vec3(0);
+  vec3 normal=vec3(local,sqrt(max(0.,1.-dot(local,local))));
+  float light=max(0.,dot(normal,sunlight));
+  float rocky=noise((local+vec2(1.1,2.))*14.)*.44+noise(local*32.)*.14;
+  float maria=smoothstep(.30,.51,noise(local*4.+vec2(1.4,.7)));
+  vec3 surface=mix(vec3(.23,.27,.31),vec3(.72,.70,.64),rocky)*(1.-maria*.39);
+  return surface*(.10+.90*light)*reveal*(1.-smoothstep(.965,1.,edge));
+}
+
 void main() {
-  vec2 p=(uvPoint-.5)*2.*resolution/min(resolution.x,resolution.y);
+  vec2 frame=(uvPoint-.5)*2.*resolution/min(resolution.x,resolution.y);
+  float pushIn=smoothstep(3.48,4.2,bootTime)*(1.-smoothstep(4.26,5.37,bootTime));
+  vec2 p=(frame-vec2(-.072,.038)*pushIn)/(1.+pushIn*.24);
   float r=length(p);
   float angle=atan(p.y,p.x);
   float radius=.48 + .06*assembly + signal*.026;
@@ -94,25 +131,40 @@ void main() {
   vec3 normal=vec3(sphere,z);
   vec2 tilted=rotate(sphere,-.22);
   vec3 globeNormal=vec3(tilted.x, tilted.y*.966+z*.259, z*.966-tilted.y*.259);
-  float longitude=atan(globeNormal.x,globeNormal.z)-.45+time*.062;
+  float scanPass=smoothstep(4.89,6.66,bootTime)*(1.-smoothstep(7.38,9.55,bootTime));
+  float longitude=atan(globeNormal.x,globeNormal.z)-.33+time*.056+scanPass*.49+pushIn*.2;
+  longitude=mod(longitude+3.1415927,6.2831853)-3.1415927;
   float latitude=asin(clamp(globeNormal.y,-1.,1.));
   vec2 surface=vec2(fract(longitude/6.2831853+.5),latitude/3.1415927+.5);
-  float day=dot(normalize(vec3(-.62,.55,.75)),normal);
+  vec3 sunlight=normalize(mix(vec3(-.74,.42,.59),vec3(-.92,.27,-.37),scanPass));
+  float day=dot(sunlight,normal);
   float rim=pow(1.-z,3.);
   float illuminated=.19+.81*pow(.5+.5*cos(angle-2.56),3.);
   float inside=1.-smoothstep(radius-.003,radius+.002,r);
 
   if(inside>.0) {
     vec3 terrain=texture2D(earthMap,surface).rgb;
-    float sunshine=smoothstep(-.12,.75,day);
-    vec3 earth=pow(max(terrain,vec3(.002)),vec3(.84))*(.20+sunshine*.94);
-    earth+=vec3(.025,.095,.19)*(.32+sunshine*.55);
-    earth+=vec3(.13,.39,.72)*rim*(.25+sunshine*.57);
-    if(mode>.5 && mode<2.5) {
+    float sunshine=smoothstep(-.14,.52,day);
+    vec3 earth=pow(max(terrain,vec3(.002)),vec3(.93))*(.10+sunshine*.87);
+    earth+=vec3(.022,.068,.124)*(.45+sunshine*.55);
+    earth+=vec3(.10,.36,.73)*rim*(.28+sunshine*.55);
+    if(day<.20) {
+      float cities=texture2D(nightMap,surface).r;
+      float glow=pow(max(0.,cities-.021),.79)*(1.-smoothstep(-.32,.20,day));
+      earth+=vec3(1.,.71,.41)*glow*1.31;
+    }
+    float scanVisibility=max(scanPass*.71,step(.51,mode)*step(mode,2.49));
+    if(scanVisibility>.01) {
       float meridian=band(sin(longitude*12.),.017);
       float parallel=band(sin(latitude*12.),.017);
-      float scan=exp(-abs(latitude-sin(time*.9)*1.25)*26.);
-      earth+=accent*(max(meridian,parallel)*.13+scan*.22);
+      float sweep=mix(sin(time*.9)*1.25,1.39-(bootTime-5.10)*1.1,scanPass);
+      float scan=exp(-abs(latitude-sweep)*32.);
+      float pulse=fract(time*.63);
+      vec2 position=vec2(longitude,latitude);
+      float contacts=beacon(vec2(-.002,.899),position,pulse);
+      contacts+=beacon(vec2(.059,.113),position,fract(pulse+.16));
+      contacts+=beacon(vec2(1.272,.332),position,fract(pulse+.34));
+      earth+=accent*(max(meridian,parallel)*.12+scan*.23+contacts*.69)*scanVisibility;
     }
     color+=earth*inside*coreReveal;
   }
@@ -127,6 +179,7 @@ void main() {
   float rays=pow(max(0.,sin(angle*95.+plume*2.)),7.)*noise(vec2(angle*28.,.2+time*.15));
   color+=accent*rays*exp(-edge*15.)*smoothstep(radius,radius+.035,r)*illuminated*.26*coreReveal;
   color+=lavender*exp(-r*r*3.5)*.17*reveal;
+  color+=moon(p,sunlight,time,reveal);
 
   // Inclined tracks pass behind the sphere on their far side.
   vec2 track=rotate(p,-.37);
@@ -163,12 +216,16 @@ void main() {
     color+=accent*broken*(.38+.22*sin(time*4.));
   }
   color*=1.-smoothstep(.91,1.27,r)*.84;
-  float globe=smoothstep(3.72,4.65,bootTime);
+  float globe=smoothstep(3.61,4.56,bootTime);
   float split=smoothstep(7.55,8.9,bootTime)*(1.-smoothstep(9.36,10.65,bootTime));
-  color=mix(tunnel(p,bootTime),color,globe);
+  if(globe<1.) color=mix(tunnel(frame,bootTime),color,globe);
   if(split>.001) color=mix(color,separatedDiscs(p,split,bootTime),min(1.,split*1.45));
-  float lock=exp(-abs(bootTime-10.61)*9.)*exp(-abs(r-.60)*7.);
-  color+=accent*lock*.56;
+  float docking=bootTime-10.55;
+  if(docking>0. && docking<1.25) {
+    float shock=exp(-pow((r-(.56+docking*1.30))*40.,2.))*exp(-docking*2.9);
+    float beam=exp(-abs(frame.y+.16)*23.)*exp(-abs(frame.x)*.45)*exp(-docking*8.);
+    color+=accent*(shock*.64+beam*.21);
+  }
   float alpha=clamp(max(max(color.r,color.g),color.b)*1.7+inside*coreReveal*globe*(1.-split),0.,1.);
   gl_FragColor=vec4(clamp(color/max(alpha,.001),0.,1.),alpha);
 }
