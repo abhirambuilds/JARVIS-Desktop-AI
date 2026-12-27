@@ -51,6 +51,8 @@
 .routing-screen button:disabled {opacity:.45;}
 .routing-field {display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
 .routing-field label {font-weight:600;}
+.routing-screen .routing-example {min-height:26px;padding:3px 8px;color:#93d5f7;font-size:12px;}
+.routing-answer {scroll-margin-block:18px;}
 .routing-field p,.routing-tip,.routing-usage small {color:#a3b9d6;font-size:13px;line-height:1.5;}
 .routing-field select,.routing-field textarea {
   border:1px solid #95c5ff3f;

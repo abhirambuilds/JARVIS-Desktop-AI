@@ -27,8 +27,13 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
   const [task,setTask]=useState<'run'|'inspect'|'compare'|null>(null)
   const [exportResult,setExportResult]=useState('')
   const pending=useRef<AbortController|null>(null)
+  const resultPanel=useRef<HTMLElement|null>(null)
   const publicText=request.mode==='mixed'?request.public_excerpt:request.text
   const cloudAllowed=request.mode!=='local' && !request.offline && !!usage?.cloudConfigured
+
+  useEffect(()=>{
+    if (comparison) resultPanel.current?.scrollIntoView({block:'nearest'})
+  },[comparison])
 
   useEffect(()=>{
     const status=new AbortController()
@@ -129,7 +134,14 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
               <p>{descriptions[request.mode]}</p>
             </div>
             <div className="routing-field">
-              <label htmlFor="routing-task">{request.mode==='mixed'?'Private task':'Prompt'}</label>
+              <div className="routing-card-heading">
+                <label htmlFor="routing-task">{request.mode==='mixed'?'Private task':'Prompt'}</label>
+                {usage?.cloudConfigured && !request.offline && !request.text && !request.public_excerpt &&
+                  <button type="button" className="routing-example" disabled={!!task}
+                    onClick={()=>change({mode:'public',text:'Give a two-step plan for teaching beginners why the Moon has phases. Keep each step under 20 words.'})}>
+                    Load comparison example
+                  </button>}
+              </div>
               <textarea id="routing-task" rows={5} maxLength={2200} value={request.text} disabled={!!task}
                 onChange={event=>change({text:event.target.value})} placeholder="Try “What time is it?” or ask for a short plan."/>
             </div>
@@ -160,7 +172,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
             </div>
           </form>
         </section>
-        <section className="routing-card routing-answer" aria-label="Request result">
+        <section ref={resultPanel} className="routing-card routing-answer" aria-label="Request result">
           <div className="routing-card-heading"><h2>{comparison?'Model comparison':'Result'}</h2>{outcome&&!comparison&&<small>{outcome.ms.toLocaleString()} ms</small>}</div>
           {error&&<p role="status" className="routing-error">{error}</p>}
           {comparison && outcome ? <div className="routing-comparison">
@@ -177,7 +189,7 @@ export function RoutingPanel({onBack}:{onBack:()=>void}) {
           {task==='compare' && outcome && <p className="routing-tip" role="status">Running the same prompt locally…</p>}
           <div className="routing-usage">
             <h3>Cloud usage this session</h3>
-            <span>{usage?.cloudCalls??0} calls · {usage?.cloudTokens??0} tokens</span>
+            <span>{usage?.cloudCalls??0} {usage?.cloudCalls===1?'call':'calls'} · {usage?.cloudTokens??0} tokens</span>
             {usage?.cloudRemaining!=null&&<small>{usage.cloudRemaining} requests remaining according to Groq</small>}
           </div>
         </section>

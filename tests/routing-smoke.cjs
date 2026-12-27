@@ -48,6 +48,60 @@ module.exports = async function routingSmoke(win, app, root) {
   assert(data.events.some(row=>row.route==='local'&&row.ok))
   assert(!JSON.stringify(data).includes('Moon has phases'))
   await fs.writeFile(path.join(root,'tmp','routing-review.png'),(await win.webContents.capturePage()).toPNG())
+  if (process.env.JARVIS_LIVE_GROQ === '1') {
+    // Explicit opt-in. Only these two fixed public samples are approved for Groq.
+    const choose = mode => ui(`{
+      const field=document.querySelector('#routing-mode')
+      field.value=${JSON.stringify(mode)}
+      field.dispatchEvent(new Event('change',{bubbles:true}))
+    }`)
+    const approve = async text => {
+      assert.equal(await ui("document.querySelector('.routing-share pre').textContent"),text)
+      await ui("document.querySelector('.routing-share input').click()")
+    }
+    const publicPrompt = 'Give a two-step plan for teaching beginners why the Moon has phases. Keep each step under 20 words.'
+    const excerpt = 'Suggest two simple materials for a classroom demonstration of Moon phases.'
+    const localTask = 'My fictional class is called Bluebird. Include the class name and adapt the suggested Moon demonstration for a 10-minute lesson.'
+    assert(await ui("document.querySelector('.routing-engines').innerText.includes('Groq configured')"))
+    await choose('public')
+    await type('#routing-task',publicPrompt)
+    await approve(publicPrompt)
+    await click('Compare models')
+    await until("!document.querySelector('.routing-run').disabled",85000)
+    const comparison=await ui("document.querySelector('.routing-answer').innerText")
+    assert.equal(await ui("document.querySelectorAll('.routing-comparison .routing-response').length"),2,comparison)
+    assert.match(comparison,/Cloud · Groq/)
+    assert.match(comparison,/Local · Qwen3/)
+    assert.equal(await ui("document.querySelector('.routing-share input').checked"),false)
+    console.log('Live comparison:',comparison)
+    await ui("document.querySelector('.routing-comparison').scrollIntoView({block:'center'})")
+    await wait(300)
+    await fs.writeFile(path.join(root,'tmp','live-comparison.png'),(await win.webContents.capturePage()).toPNG())
+    await choose('mixed')
+    await type('#routing-task',localTask)
+    await type('#routing-excerpt',excerpt)
+    await approve(excerpt)
+    await click('Preview route')
+    await until("document.querySelector('.routing-route')?.innerText.includes('Cloud + local')")
+    await click('Run request')
+    await until("!document.querySelector('.routing-run').disabled",85000)
+    const mixed=await ui("document.querySelector('.routing-answer').innerText")
+    console.log('Live mixed result:',mixed)
+    assert.match(mixed,/Cloud \+ local/)
+    assert.match(mixed,/Bluebird/i)
+    await click('Export timings')
+    await until("[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Saved')")
+    const raw=await fs.readFile(path.join(root,'tmp','routing-smoke.json'),'utf-8')
+    const report=JSON.parse(raw)
+    assert.equal(report.cloudCalls,2)
+    assert(report.cloudTokens>0)
+    assert.deepEqual(report.events.map(event=>event.route),['mixed','local','cloud','local','direct'])
+    assert(report.events.every(event=>event.ok))
+    assert(!/Bluebird|Moon|gsk_/i.test(raw))
+    console.log('Live Groq comparison, mixed task and redacted export passed.')
+    app.quit()
+    return
+  }
   // Simulate only the provider-facing results for a UI consent and comparison test.
   await click('JARVIS')
   await until("document.querySelector('.reveal-controls')!==null")
@@ -73,7 +127,11 @@ module.exports = async function routingSmoke(win, app, root) {
   }`)
   await click('Routing')
   await until("document.querySelector('.routing-engines')?.innerText.includes('Groq configured')")
-  await ui("const mode=document.querySelector('#routing-mode');mode.value='public';mode.dispatchEvent(new Event('change',{bubbles:true}))")
+  await click('Load comparison example')
+  assert.equal(await ui("document.querySelector('#routing-mode').value"),'public')
+  assert.match(await ui("document.querySelector('.routing-share pre').textContent"),/Moon has phases/)
+  assert.equal(await ui("document.querySelector('.routing-share input').checked"),false)
+  assert.equal(await ui('window.reviewCalls.length'),0)
   await type('#routing-task','Public sample')
   await ui("document.querySelector('.routing-share input').click()")
   await type('#routing-task','Revised public prompt')

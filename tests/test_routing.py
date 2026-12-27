@@ -117,6 +117,19 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         router.cloud.assert_not_called()
         self.assertEqual(outcome["attempts"], ["direct"])
 
+    async def test_auth_and_service_failures_keep_provider_details_private(self):
+        for code, reason in ((401, "rejected"), (403, "denied"), (503, "temporarily unavailable")):
+            with self.subTest(code=code):
+                transport = httpx.MockTransport(lambda req: httpx.Response(code, text="private provider details"))
+                async with httpx.AsyncClient(transport=transport) as client:
+                    router = self.router(client)
+                    result = await router.run(RouteRequest(text=PUBLIC, mode="public", cloud_consent=True))
+                    self.assertIn(reason, result["reason"])
+                    self.assertEqual(result["attempts"], ["cloud", "local"])
+                    self.assertNotIn("private provider details", json.dumps(result))
+                    self.assertNotIn("test-only", json.dumps(result))
+                    router.local.assert_awaited_once_with(PUBLIC)
+
     async def test_offline_and_missing_share_do_not_touch_cloud(self):
         router = self.router()
         router.cloud = AsyncMock()

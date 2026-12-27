@@ -12,6 +12,8 @@ import httpx
 import psutil
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from groq_credentials import read_key
+
 LOCAL_MODEL = "qwen3:4b"
 CLOUD_MODEL = "openai/gpt-oss-20b"
 CLOUD_URL = "https://api.groq.com/openai/v1/chat/completions"
@@ -141,10 +143,11 @@ def decide(request, cloud_available):
 
 
 def configured_key():
-    # Keep credentials on the Python side. This file is outside the project.
+    key = os.environ.get("GROQ_API_KEY", "").strip() or read_key()
+    if key:
+        return key
+    # Compatibility for installations configured before Credential Manager support.
     filename = Path(os.environ["LOCALAPPDATA"]) / "Jarvis" / "phase04" / "groq-key.txt"
-    if os.environ.get("GROQ_API_KEY", "").strip():
-        return os.environ["GROQ_API_KEY"].strip()
     try:
         return filename.read_text(encoding="utf-8-sig").strip()
     except (OSError, UnicodeError):
@@ -203,6 +206,8 @@ class Router:
             raise RouteUnavailable("The local model could not return a valid answer.") from None
 
     async def _groq_request(self, prompt):
+        if not self.key.isascii() or not self.key.isprintable() or " " in self.key:
+            raise RouteUnavailable("Check the Groq key format and restart JARVIS.")
         body = {
             "model": CLOUD_MODEL,
             "messages":[{"role":"system","content":PROMPT},{"role":"user","content":prompt}],
@@ -228,6 +233,12 @@ class Router:
             delay = response.headers.get("retry-after", "")
             self.cooldown = time.monotonic() + (min(900., float(delay)) if delay.isdecimal() else 60.)
             raise RouteUnavailable("Groq quota was reached.")
+        if response.status_code == 401:
+            raise RouteUnavailable("Groq rejected the API key. Check the configured key and restart JARVIS.")
+        if response.status_code == 403:
+            raise RouteUnavailable("Groq denied access. Check the account and model permissions.")
+        if response.status_code >= 500:
+            raise RouteUnavailable("The Groq service is temporarily unavailable.")
         try:
             data = response.raise_for_status().json()
             tokens = data.get("usage", {}).get("total_tokens", 0)
