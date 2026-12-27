@@ -11,13 +11,9 @@ import numpy as np
 
 VOICE_HOME = Path(os.environ["LOCALAPPDATA"]) / "Jarvis" / "phase03"
 VOICES = {
-    "command": ("am_onyx", "en-us"),
-    "command_uk": ("bm_lewis", "en-gb"),
-    "aura": ("bf_isabella", "en-gb"),
-    "michael": ("am_michael", "en-us"),
-    "george": ("bm_george", "en-gb"),
+    "jarvis": ("am_onyx", "en-us", .95),
+    "friday": ("bf_isabella", "en-gb", 1.0),
 }
-AI_PROFILES = {"command", "command_uk", "aura"}
 
 
 def master_ai_voice(samples, rate, female):
@@ -62,7 +58,7 @@ class VoiceOutput:
         from kokoro_onnx import Kokoro
         from onnxruntime import InferenceSession, SessionOptions
 
-        speaker, language = VOICES[voice]
+        speaker, language, speed = VOICES[voice]
         with self.lock:
             if self.engine is None:
                 options = SessionOptions()
@@ -71,12 +67,9 @@ class VoiceOutput:
                 session = InferenceSession(str(VOICE_HOME / "kokoro-v1.0.int8.onnx"), options,
                                            providers=["CPUExecutionProvider"])
                 self.engine = Kokoro.from_session(session, str(VOICE_HOME / "voices-v1.0.bin"))
-            samples, rate = self.engine.create(text, voice=speaker,
-                                               speed=.96 if voice in AI_PROFILES else 1.0,
-                                               lang=language)
+            samples, rate = self.engine.create(text, voice=speaker, speed=speed, lang=language)
 
-        if voice in AI_PROFILES:
-            samples = master_ai_voice(samples, rate, female=voice == "aura")
+        samples = master_ai_voice(samples, rate, female=voice == "friday")
 
         audio = io.BytesIO()
         with wave.open(audio, "wb") as stream:

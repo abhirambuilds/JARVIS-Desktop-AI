@@ -12,13 +12,36 @@ export function normalizeSpeech(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim().replace(/\s+/g, ' ')
 }
 
-export function wakeCommand(text: string) {
-  const phrase = /^(?:hey )?wake up (?:jarvis|jervis|jarves)(?: (.+))?$/.exec(normalizeSpeech(text))
-  return phrase ? (phrase[1] ?? '') : null
+export type Speaker = 'jarvis' | 'friday'
+
+export const agents = {
+  jarvis: {name:'Jarvis', command:'Systems check', preview:'Jarvis online. Voice interface initialized. Standing by for your command.'},
+  friday: {name:'Friday', command:'Daily briefing', preview:'Friday online. Your briefing is ready. Shall we begin?'},
 }
 
-export function isAssistantName(text: string) {
-  return /^(jarvis|jervis|jarves)$/.test(normalizeSpeech(text))
+export function assistantName(text: string): Speaker | null {
+  const name = normalizeSpeech(text)
+  if (/^(jarvis|jervis|jarves|jar vis)$/.test(name)) return 'jarvis'
+  return /^(friday|fri day)$/.test(name) ? 'friday' : null
+}
+
+// Match an explicit address only. Preserve punctuation and numbers in the actual question.
+export function address(text: string, listening = false) {
+  const match = /^\s*((?:hey[\s,]+)?wake[\s-]+up[\s,]+|hey[\s,]+)?(jarvis|jervis|jarves|jar vis|friday|fri day)\b[\s,.!?;:-]*(.*)$/i.exec(text)
+  if (!match) return null
+  const speaker = assistantName(match[2])
+  if (!speaker) return null
+  const command = match[3].trim()
+  const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
+    : normalizeSpeech(command) === 'daily briefing'
+  if (!match[1] && !signature && !(listening && command)) return null
+  return {speaker, command}
+}
+
+export function stopCommand(text: string, speaker: Speaker) {
+  const words = normalizeSpeech(text)
+  const named = address(words, true)
+  return (!named || named.speaker === speaker) && /^(stop|stop speaking|be quiet)$/.test(named?.command ?? words)
 }
 
 export function isClapAfterName(clappedAt: number, nameEndedAt: number) {
@@ -51,7 +74,13 @@ export class VoiceGate {
     this.previousRms = 0
   }
 
-  constructor(private onSpeech: (clip: Utterance) => void, private onClap: (at: number) => void) {}
+  private onSpeech: (clip: Utterance) => void
+  private onClap: (at: number) => void
+
+  constructor(onSpeech: (clip: Utterance) => void, onClap: (at: number) => void) {
+    this.onSpeech = onSpeech
+    this.onClap = onClap
+  }
 
   push(frame: Float32Array, now: number) {
     let sum = 0

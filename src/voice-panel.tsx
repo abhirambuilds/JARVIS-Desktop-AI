@@ -1,5 +1,6 @@
 import {AudioLines, Mic, MicOff, Moon, Radio, Volume2, X} from 'lucide-react'
-import type {Speaker, VoiceController, VoiceStatus} from './voice'
+import {agents} from './voice-gate'
+import type {VoiceController, VoiceStatus} from './voice'
 
 const labels = {
   off: 'Microphone off',
@@ -11,6 +12,7 @@ const labels = {
 }
 
 export function VoicePanel({voice,status,close}:{voice:VoiceController;status:VoiceStatus;close:()=>void}) {
+  const agent = agents[status.speaker]
   const enabled = status.mic || status.stage === 'starting'
   const interruptible = status.stage === 'speaking' || status.stage === 'processing'
   return <section className="voice-panel" aria-label="Voice assistant">
@@ -18,6 +20,10 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       <div className="panel-icon"><AudioLines/></div>
       <div><h2>Local voice</h2><p>Ctrl + Shift + J</p></div>
       <button aria-label="Close voice panel" onClick={close}><X/></button>
+    </div>
+    <div className="voice-agents" role="group" aria-label="Voice agent">
+      {(['jarvis','friday'] as const).map(id=><button key={id} disabled={status.stage==='starting'}
+        aria-pressed={status.speaker===id} onClick={()=>voice.setSpeaker(id)}>{id.toUpperCase()}</button>)}
     </div>
     <div className="voice-status" aria-live="polite">
       <span className={status.mic ? 'voice-lamp live' : 'voice-lamp'}/>
@@ -28,11 +34,11 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       <div className="mic-level" aria-hidden="true"><i/></div>
       <small>{status.inputDetected?'Microphone signal detected':'Waiting for microphone signal'}</small>
     </div>}
-    {status.stage==='standby' && <p className="voice-hint">Say “Wake up Jarvis.”{status.clap && ' Or say “Jarvis” and clap once.'}</p>}
+    {['off','standby'].includes(status.stage) && <p className="voice-hint">Say “Wake up {agent.name}” or “{agent.name}, {agent.command.toLowerCase()}.”</p>}
     {status.stage==='standby' && status.wakeStatus && <p className="voice-hint" role="status">{status.wakeStatus}</p>}
-    {status.stage==='listening' && <p className="voice-hint">Ask for the time, date or system status.</p>}
+    {status.stage==='listening' && <p className="voice-hint">Try “{agent.command}” or “What time is it?”</p>}
     {status.heard && <p className="voice-transcript"><b>You</b> {status.heard}</p>}
-    {status.reply && <p className="voice-transcript" role="status"><b>JARVIS</b> {status.reply}</p>}
+    {status.reply && <p className="voice-transcript" role="status"><b>{status.speaker.toUpperCase()}</b> {status.reply}</p>}
     {status.error && <p className="voice-error" role="status">{status.error}</p>}
     <div className="voice-controls">
       <button className="voice-primary" onClick={()=>enabled?voice.mute():void voice.enable()}>
@@ -51,15 +57,8 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
         </select>
       </label>}
       {status.mic && <small className="voice-device" title={status.deviceName}>{status.deviceName}</small>}
-      <label><input type="checkbox" checked={status.clap} onChange={event=>voice.setClap(event.target.checked)}/> Clap after “Jarvis”</label>
       <div className="voice-select">
-        <select aria-label="English voice" value={status.speaker} onChange={event=>voice.setSpeaker(event.target.value as Speaker)}>
-          <option value="command">Sentinel · Male AI</option>
-          <option value="aura">Aura · Female AI</option>
-          <option value="command_uk">Command · UK</option>
-          <option value="michael">Michael · US</option>
-          <option value="george">George · UK</option>
-        </select>
+        <label><input type="checkbox" checked={status.clap} onChange={event=>voice.setClap(event.target.checked)}/> Clap after name</label>
         <button disabled={status.stage==='starting'} onClick={()=>void voice.preview()}><Volume2/>Preview</button>
       </div>
     </div>

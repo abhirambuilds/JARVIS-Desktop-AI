@@ -175,8 +175,6 @@ async def voice_recognize(request: Request):
     pcm = await read_voice_body(request, 16000 * 2 * 7)
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
-    if speech_input_busy.locked():
-        raise HTTPException(429, "Recognition is busy.")
     async with speech_input_busy:
         text = await asyncio.to_thread(voice_input.recognize, pcm, request.query_params.get("hint") == "name")
     return {"text": text}
@@ -194,8 +192,6 @@ async def voice_speak(request: Request):
         raise HTTPException(422, "Select a local voice and enter up to 240 characters.") from None
     if not voice_output.installed:
         raise HTTPException(503, "Offline voices are missing. Run Setup.cmd.")
-    if speech_output_busy.locked():
-        raise HTTPException(429, "Speech output is busy.")
     async with speech_output_busy:
         audio = await asyncio.to_thread(voice_output.render, message, speaker)
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})

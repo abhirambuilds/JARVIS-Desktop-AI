@@ -2,10 +2,15 @@
 
 After the initial setup, run this sequence with Wi-Fi off. Open **Start JARVIS.cmd**, then open **Voice**. **Ctrl + Shift + J** also opens the panel. The microphone starts off. Select **Enable mic**. Watch the input meter and the waves leaving Earth as you speak. If the meter stays still, use **Input** to pick the microphone you are speaking into. The built-in input is labeled **Microphone Array** on the original test laptop.
 
-1. Wake JARVIS five times with “Wake up Jarvis.” Wait for **Listening for a command**, or say “Wake up Jarvis, what time is it?” in one breath. The panel shows when the phrase is being checked or needs another try. After each wake, select **Sleep** or say “Go to sleep” to return to standby.
-2. Enable **Clap after “Jarvis”**. Say “Jarvis,” then clap once within about two seconds. Repeat five times, returning to standby each time. Try a clap by itself and play two minutes of ordinary background audio. The target is at least 9 of 10 intentional wakes and no accidental wakes during this run.
-3. Wake it and ask “What time is it?” or “What is the date?” Verify the transcript and reply. “System status,” “Hello,” and “Help” are also available. Each reply returns the assistant to standby.
-4. Use **Preview** to compare **Sentinel · Male AI** and **Aura · Female AI**. Sentinel is the default. Both profiles use local Kokoro synthesis with subtle electronic processing. Ask for **Help**, then say “Stop speaking” during the reply. Try **Stop reply** and **Ctrl + Shift + J** to interrupt as well. Spoken interruption depends on your microphone and echo cancellation.
+| Agent | Wake phrase | Direct command | Result |
+| --- | --- | --- | --- |
+| JARVIS · US male | “Wake up Jarvis” | “Jarvis, systems check” | Microphone, offline recognition and clap status |
+| FRIDAY · UK female | “Wake up Friday” | “Friday, daily briefing” | Current local date and time |
+
+1. Select an agent and choose **Preview**. Switch agents during playback and check that the previous voice stops. Preview works with the microphone off.
+2. Enable the microphone. Either wake phrase selects its agent from standby. Wait for **Listening for a command** or add your question in one breath. Try “Wake up Friday, what time is it?” and “Hey Jarvis, who are you?” Try each direct command in the table. Both agents support time, date, status and help.
+3. Turn on **Clap after name**. Say either name and clap once within about two seconds. A clap alone or a sentence like “See you Friday” should leave the assistant in standby. Test five wake phrases and five name-and-clap attempts per agent. Aim for at least nine successful wakes out of ten per agent and no false wakes during two minutes of background audio.
+4. Ask for help. Interrupt with “Stop speaking”, “Friday, stop” or “Jarvis, stop” using the speaking agent’s name. Also try **Stop reply** and **Ctrl + Shift + J**. Spoken interruption depends on microphone placement and echo cancellation.
 5. Say “Go to sleep” and check for **Standby**. Select **Mute mic** and confirm the Windows microphone indicator turns off. Try the wake phrase, a clap, and the shortcut while muted. The shortcut can open the panel. Select **Enable mic** to resume capture.
 6. Close the voice panel and confirm capture stops. Return to the Phase 02 intro and try the opening and compact overlay.
 

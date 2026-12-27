@@ -1,6 +1,6 @@
-import {isAssistantName, isClapAfterName, normalizeSpeech, VoiceGate, wakeCommand, type Utterance} from './voice-gate'
+import {address, agents, assistantName, isClapAfterName, normalizeSpeech, stopCommand,
+  VoiceGate, type Speaker, type Utterance} from './voice-gate'
 
-export type Speaker = 'command' | 'aura' | 'command_uk' | 'michael' | 'george'
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
 export interface VoiceStatus {
   stage: VoiceStage
@@ -19,22 +19,33 @@ export interface VoiceStatus {
 }
 
 export const initialVoice: VoiceStatus = {
-  stage: 'off', mic: false, clap: false, speaker: 'command', heard: '', reply: '', error: '', output: true,
+  stage: 'off', mic: false, clap: false, speaker: 'jarvis', heard: '', reply: '', error: '', output: true,
   inputDetected: false, deviceName: '', selectedInput: '', inputs: [], wakeStatus: '',
 }
 
-function localReply(words: string) {
-  if (/^(what time is it|what is the time|time)$/.test(words))
-    return 'It is ' + new Intl.DateTimeFormat('en-US', {timeStyle: 'short'}).format(new Date()) + '.'
-  if (/^(what day is it|what is the date|today s date|date)$/.test(words))
-    return 'Today is ' + new Intl.DateTimeFormat('en-US', {dateStyle: 'full'}).format(new Date()) + '.'
+function localReply(words: string, status: VoiceStatus) {
+  const {speaker, clap} = status
+  const {name, command} = agents[speaker]
+  const now = new Date()
+  const time = new Intl.DateTimeFormat('en-US', {timeStyle:'short'}).format(now)
+  const date = new Intl.DateTimeFormat('en-US', {dateStyle:'full'}).format(now)
+  if (/^(systems? check|run (a )?systems? check)$/.test(words))
+    return speaker === 'jarvis'
+      ? 'Systems check complete. Microphone active. Local recognition online. Clap detection is ' + (clap ? 'enabled.' : 'disabled.')
+      : 'Say Wake up Jarvis, systems check to run diagnostics.'
+  if (/^((give me (my |a )?)?daily briefing|brief me)$/.test(words))
+    return speaker === 'friday'
+      ? 'Daily briefing. Today is ' + date + '. Local time is ' + time + '.'
+      : 'Say Wake up Friday, daily briefing for the date and local time.'
+  if (/^(hello|hi|who are you|what s your name|what is your name)$/.test(words) || words === 'hello ' + speaker || words === 'hi ' + speaker)
+    return speaker === 'jarvis' ? 'I am Jarvis. Standing by for your command.' : 'I am Friday. How can I help?'
+  if (/^(help|what can you do)$/.test(words))
+    return name + ' here. Try ' + command + ', or ask for the time, date or system status. Say go to sleep to return to standby.'
+  if (/^(what time is it|what is the time|time)$/.test(words)) return 'It is ' + time + '.'
+  if (/^(what day is it|what is the date|today s date|date)$/.test(words)) return 'Today is ' + date + '.'
   if (/^(status|system status|how are you)$/.test(words))
     return 'Local voice services are running. Your microphone audio stays on this device.'
-  if (/^(hello|hi|hello jarvis|hi jarvis)$/.test(words))
-    return 'Hello. Local voice is ready.'
-  if (/^(help|what can you do)$/.test(words))
-    return 'Ask me for the time, the date, or system status. Say go to sleep when you are done.'
-  return 'Try asking for the time, the date, or system status.'
+  return 'Try ' + command + ', or ask for the time, date or system status.'
 }
 
 async function requestVoice(path: string, body: BodyInit | null, type: string, signal?: AbortSignal) {
@@ -63,7 +74,9 @@ export class VoiceController {
   private nameEndedAt = -Infinity
   private lastClapAt = -Infinity
   private stopped = false
-  private pendingWake: Utterance | null = null
+  private pending: Utterance[] = []
+  private clapSpeaker: Speaker | null = null
+  private clapTimer = 0
   private gate = new VoiceGate(clip => { void this.onSpeech(clip) }, at => this.onClap(at))
 
   constructor(private changed: (status: VoiceStatus) => void,
@@ -79,7 +92,6 @@ export class VoiceController {
     this.sleep()
     const request = new AbortController()
     this.setup = request
-    this.pendingWake = null
     this.gate.calibrate()
     this.patch({stage:'starting', error:'', heard:'', reply:'', inputDetected:false, wakeStatus:''})
     try {
@@ -129,9 +141,7 @@ export class VoiceController {
       if (request.signal.aborted) return
       this.setup = null
       this.patch({stage:'standby', output:Boolean(data.output)})
-      const earlyWake = this.pendingWake
-      this.pendingWake = null
-      if (earlyWake) void this.onSpeech(earlyWake)
+      this.drainPending()
     } catch (error) {
       if (!request.signal.aborted) {
         this.mute()
@@ -161,20 +171,21 @@ export class VoiceController {
     this.capture = null
     clearTimeout(this.timer)
     this.gate.reset()
-    this.pendingWake = null
     this.signal(0,false)
     this.patch({stage:'off', mic:false, heard:'', reply:'', error:'', inputDetected:false, wakeStatus:''})
   }
 
   setClap(enabled: boolean) {
-    this.nameEndedAt = this.lastClapAt = -Infinity
-    this.patch({clap:enabled})
+    this.clearClap()
+    this.patch({clap:enabled, wakeStatus:""})
     for (const track of this.stream?.getAudioTracks() ?? []) {
       void track.applyConstraints?.({noiseSuppression:!enabled}).catch(()=>{})
     }
   }
 
   setSpeaker(speaker: Speaker) {
+    if (speaker === this.status.speaker || this.setup) return
+    this.sleep()
     this.patch({speaker})
   }
 
@@ -185,13 +196,15 @@ export class VoiceController {
     if (restart) void this.enable()
   }
 
-  listen() {
+  listen(keepCapture = false) {
     if (!this.status.mic || this.setup) return
-    this.stopRecognition()
+    if (!keepCapture) {
+      this.stopRecognition()
+      this.gate.reset()
+    }
     this.stopPlayback()
-    this.nameEndedAt = -Infinity
+    this.clearClap()
     clearTimeout(this.timer)
-    this.gate.reset()
     this.patch({stage:'listening', heard:'', reply:'', error:'', wakeStatus:''})
     this.timer = window.setTimeout(() => this.sleep(), 11000)
   }
@@ -199,22 +212,41 @@ export class VoiceController {
   sleep() {
     this.stopRecognition()
     this.stopPlayback()
-    this.nameEndedAt = this.lastClapAt = -Infinity
     clearTimeout(this.timer)
     this.gate.reset()
     this.patch({stage:this.status.mic ? 'standby' : 'off', heard:'', reply:'', error:'', wakeStatus:''})
   }
 
+  private clearClap() {
+    clearTimeout(this.clapTimer)
+    this.nameEndedAt = this.lastClapAt = -Infinity
+    this.clapSpeaker = null
+  }
+
   private onClap(now: number) {
     if (!this.status.clap || !['standby','starting'].includes(this.status.stage)) return
     this.lastClapAt = now
-    if (isClapAfterName(now, this.nameEndedAt)) this.listen()
+    if (this.clapSpeaker && isClapAfterName(now, this.nameEndedAt)) {
+      this.patch({speaker:this.clapSpeaker})
+      this.listen(true)
+    }
+  }
+
+  private drainPending() {
+    if (this.recognition || this.setup) return
+    if (!['standby','listening'].includes(this.status.stage)) this.pending = []
+    const clip = this.pending.shift()
+    if (clip) void this.onSpeech(clip)
   }
 
   private async onSpeech(clip: Utterance) {
-    if (this.recognition || !this.status.mic) return
-    if (this.setup) {
-      this.pendingWake = clip
+    if (!this.status.mic) return
+    if (this.setup || this.recognition) {
+      // A command can finish while the recognizer is still checking the wake phrase.
+      if (this.setup || this.status.stage === 'standby') {
+        this.pending.push(clip)
+        if (this.pending.length > 2) this.pending.shift()
+      }
       return
     }
     const stage = this.status.stage
@@ -234,29 +266,43 @@ export class VoiceController {
       this.recognition = null
       const words = normalizeSpeech(text)
       if (stage === 'standby' && this.status.stage === 'standby') {
-        const command = wakeCommand(text)
-        if (command !== null) {
-          this.listen()
-          if (command) await this.respond(command, command)
-        } else if (this.status.clap && isAssistantName(text)) {
+        const wake = address(text)
+        const name = assistantName(text)
+        if (wake) {
+          this.patch({speaker:wake.speaker})
+          this.listen(true)
+          if (wake.command) await this.respond(normalizeSpeech(wake.command), wake.command)
+        } else if (this.status.clap && name) {
           this.nameEndedAt = clip.endedAt
-          if (isClapAfterName(this.lastClapAt, this.nameEndedAt)) this.listen()
-          else this.patch({wakeStatus:'Name heard. Clap once to wake.'})
+          this.clapSpeaker = name
+          clearTimeout(this.clapTimer)
+          if (isClapAfterName(this.lastClapAt, this.nameEndedAt)) this.onClap(this.lastClapAt)
+          else {
+            this.patch({wakeStatus:agents[name].name + ' heard. Clap once to wake.'})
+            this.clapTimer = window.setTimeout(() => {
+              this.clearClap()
+              this.patch({wakeStatus:''})
+            }, Math.max(0, clip.endedAt + 2200 - performance.now()))
+          }
         } else {
+          this.clearClap()
           this.patch({wakeStatus:words ? 'Wake phrase not matched. Try again or press Talk.' :
             'Sound detected, but the words were unclear. Try moving closer to the mic.'})
         }
       }
-      if (stage === 'speaking' && this.status.stage === 'speaking' && /^(stop|stop speaking|jarvis stop)$/.test(words)) {
+      if (stage === 'speaking' && this.status.stage === 'speaking' && stopCommand(text, this.status.speaker)) {
         this.listen()
       }
       if (stage === 'listening') {
-        if (!words) {
+        const named = address(text, true)
+        if (named) this.patch({speaker:named.speaker})
+        if (!words || named?.command === '') {
           this.listen()
-          this.patch({error:'No clear words detected. Try the command again.'})
+          if (!words) this.patch({error:'No clear words detected. Try the command again.'})
           return
         }
-        await this.respond(words, text)
+        const command = named?.command ?? text
+        await this.respond(normalizeSpeech(command), command)
       }
     } catch (error) {
       if (!request.signal.aborted) this.patch({
@@ -266,24 +312,25 @@ export class VoiceController {
       })
     } finally {
       if (this.recognition === request) this.recognition = null
+      if (!request.signal.aborted) this.drainPending()
     }
   }
 
   private async respond(words: string, text: string) {
-    if (/^(go to sleep|sleep|standby)$/.test(words)) {
+    this.pending = []
+    if (/^(go to sleep|sleep|standby|stand by|stop)$/.test(words)) {
       this.sleep()
       this.patch({reply:'Back in standby.'})
       return
     }
     this.patch({heard:text})
-    await this.speak(localReply(words))
+    await this.speak(localReply(words, this.status))
   }
 
   async preview() {
     if (this.setup) return
     this.sleep()
-    const name=this.status.speaker==='aura'?'Aura':'Jarvis'
-    await this.speak(name + ' online. All systems ready. Standing by for your command.')
+    await this.speak(agents[this.status.speaker].preview)
   }
 
   private async speak(text: string) {
@@ -328,6 +375,8 @@ export class VoiceController {
   }
 
   private stopRecognition() {
+    this.pending = []
+    this.clearClap()
     this.recognition?.abort()
     this.recognition = null
   }

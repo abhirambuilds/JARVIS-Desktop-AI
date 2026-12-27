@@ -155,7 +155,7 @@ class Speech:
             segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
                                                 temperature=0, condition_on_previous_text=False,
                                                 no_speech_threshold=.48, log_prob_threshold=-.85,
-                                                hotwords="Jarvis" if name_hint else None)
+                                                hotwords="Jarvis, Friday, systems check, daily briefing")
             return " ".join(segment.text.strip() for segment in segments
                             if segment.no_speech_prob < .65).strip()
 

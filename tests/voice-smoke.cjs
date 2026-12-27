@@ -14,7 +14,7 @@ module.exports = async function voiceSmoke(win, app, root) {
       if (await ui(expression)) return
       await wait(130)
     }
-    throw Error('Timed out: ' + expression + '\n' + await ui("document.querySelector('.voice-panel')?.innerText"))
+    throw Error('Last simulated transcript: ' + await ui('window.lastFixture') + ' Timed out: ' + expression + '\n' + await ui("document.querySelector('.voice-panel')?.innerText"))
   }
   const click = (label,scope='.voice-panel') => ui(
     "[...document.querySelectorAll(" + JSON.stringify(scope+' button') + ")].find(button=>button.innerText.trim()===" + JSON.stringify(label) + ").click()")
@@ -24,6 +24,14 @@ module.exports = async function voiceSmoke(win, app, root) {
   try {
     await until("document.querySelector('.reveal')!==null")
     await ui(`(async()=>{
+      const fetchLocal = window.fetch.bind(window)
+      window.fetch = async (url, init) => {
+        const response = await fetchLocal(url, init)
+        if (String(url).startsWith('/voice/recognize')) {
+          window.lastFixture = (await response.clone().json()).text
+        }
+        return response
+      }
       const media = navigator.mediaDevices
       const realMedia = media.getUserMedia.bind(media)
       const context = new AudioContext({sampleRate:16000})
@@ -47,7 +55,7 @@ module.exports = async function voiceSmoke(win, app, root) {
       window.sayForJarvis = async (text,voice,volume) => {
         const response = await fetch('/voice/speak', {method:'POST', headers:{
           Authorization:'Bearer '+location.hash.slice(1), 'Content-Type':'application/json',
-        }, body:JSON.stringify({text,voice:voice||'michael'})})
+        }, body:JSON.stringify({text,voice:voice||'jarvis'})})
         if (!response.ok) throw Error('Fixture voice could not render')
         await play(await context.decodeAudioData(await response.arrayBuffer()),volume)
       }
@@ -74,14 +82,19 @@ module.exports = async function voiceSmoke(win, app, root) {
     win.webContents.send('voice-shortcut')
     await stage('Microphone off')
     assert.equal(await ui("window.testInput===undefined"),true)
-    assert.equal(await ui("document.querySelector('.voice-select select').value"),'command')
+    const active = () => ui("document.querySelector('.voice-agents [aria-pressed=true]').innerText")
+    const reply = () => ui("document.querySelector('.voice-transcript[role=status]')?.innerText")
+    assert.deepEqual(await ui("[...document.querySelectorAll('.voice-agents button')].map(b=>b.innerText)"),['JARVIS','FRIDAY'])
+    assert.equal(await active(),'JARVIS')
     await click('Preview')
     await stage('Speaking')
-    await click('Stop reply')
+    assert.match(await reply(), /JARVIS.*Jarvis online/s)
+    await click('FRIDAY')
     await stage('Microphone off')
-    await ui("const select=document.querySelector('[aria-label=\"English voice\"]'); select.value='aura'; select.dispatchEvent(new Event('change',{bubbles:true}))")
+    assert.equal(await reply(), undefined)
     await click('Preview')
     await stage('Speaking')
+    assert.match(await reply(), /FRIDAY.*Friday online/s)
     await click('Stop reply')
     await click('Enable mic')
     await stage('Standby')
@@ -91,13 +104,14 @@ module.exports = async function voiceSmoke(win, app, root) {
     await say('I am working on my desktop today.')
     await wait(1200)
     assert.match(await ui("document.querySelector('.voice-status').innerText"),/Standby/)
-    await ui("window.sayForJarvis('Wake up Justin.','george')")
+    await ui("window.sayForJarvis('Wake up Justin.','friday')")
     await wait(1100)
     assert.match(await ui("document.querySelector('.voice-status').innerText"),/Standby/)
-    await ui("window.quietWake=window.sayForJarvis('Wake up Jarvis.','george',.06); true")
+    await ui("window.quietWake=window.sayForJarvis('Wake up Jarvis.','friday',.06); true")
     await until("Number(document.querySelector('.reveal').style.getPropertyValue('--mic-level')) > .075")
     await ui("window.quietWake")
     await stage('Listening for a command')
+    assert.equal(await active(),'JARVIS')
     await say('What time is it?')
     await stage('Speaking')
     assert.match(await ui("document.querySelector('.voice-panel').innerText"),/It is \d/)
@@ -112,6 +126,28 @@ module.exports = async function voiceSmoke(win, app, root) {
     await say('What can you do?')
     await stage('Speaking')
     await say('Stop speaking.')
+    await stage('Listening for a command')
+    await click('Sleep')
+    await say('Wake up Friday, daily briefing.')
+    await stage('Speaking')
+    assert.equal(await active(),'FRIDAY')
+    assert.match(await reply(), /FRIDAY.*Daily briefing.*Local time/s)
+    await click('Stop reply')
+    await say('Friday, go to sleep.')
+    await stage('Standby')
+    await say('Jarvis, systems check.')
+    await stage('Speaking')
+    assert.match(await reply(), /JARVIS.*Systems check complete/s)
+    await click('Stop reply')
+    await click('Sleep')
+    await say('Friday.')
+    await wait(260)
+    await ui('window.clapForJarvis()')
+    await stage('Listening for a command')
+    assert.equal(await active(),'FRIDAY')
+    await say('Help.')
+    await stage('Speaking')
+    await say('Friday, stop.')
     await stage('Listening for a command')
     // Let Chromium composite the GPU scene while checking the live visual.
     win.showInactive()
@@ -129,7 +165,7 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Microphone off')
     assert.equal(await ui("window.testInput.readyState"),'ended')
     await shot('voice-review')
-    console.log('Voice smoke passed: both previews, wake phrase, clap gate, spoken command, interruption, sleep, mute and shortcut.')
+    console.log('Voice smoke passed: both agents, switch during preview, wake phrases, clap gates, signature commands, named interruption, sleep, mute and shortcut.')
     app.quit()
   } catch (error) {
     await shot('voice-failure')

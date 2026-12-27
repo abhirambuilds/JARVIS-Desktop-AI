@@ -323,6 +323,13 @@
 .voice-heading h2 { margin: 0; font-size: 19px; }
 .voice-heading p { margin-top: 2px; font: 10px var(--mono); color: #9cabc4; }
 .reveal .voice-heading > button { min-height: 28px; padding: 5px; }
+.voice-agents { display: flex; gap: 6px; margin-top: 12px; }
+.reveal .voice-agents button { flex: 1; letter-spacing: .14em; font: 12px var(--mono); }
+.reveal .voice-agents button[aria-pressed=true] {
+  border-color: #70dcf5; color: #b1f6ff; background: #0c536975;
+  box-shadow: inset 0 0 14px #50dcff16;
+}
+.voice-options .voice-select { justify-content: space-between; }
 .voice-status {
   display: flex;
   align-items: center;
