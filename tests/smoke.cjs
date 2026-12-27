@@ -15,15 +15,18 @@ module.exports=async function(win,app,root) {
     throw Error('Timeout: '+expression)
   }
   try {
+    await until("document.querySelector('.reveal audio')?.currentTime > 0.05")
     await until("document.querySelector('.reveal-timing')!==null")
     const timing=await ui("document.querySelector('.reveal-timing')?.innerText")
     assert.match(timing,/frames ≤ 33 ms/)
     console.log(timing)
     await shot('reveal')
-    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay opening').click()")
+    assert.equal(await ui("document.querySelector('.reveal audio').paused"),true)
+    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay silently').click()")
     await until("document.querySelector('.reveal-caption h1')?.innerText==='Align orbital tracks'")
     await shot('opening-tunnel')
-    await until("document.querySelector('.reveal-caption h1')?.innerText==='Illuminate the core'")
+    assert.equal(await ui("document.querySelector('.reveal audio').paused"),true)
+    await until("document.querySelector('.reveal-caption h1')?.innerText==='Acquire Earth'")
     await wait(1200)
     await shot('opening-globe')
     await until("document.querySelector('.reveal-caption h1')?.innerText==='Separate orbital layers'")
@@ -31,20 +34,15 @@ module.exports=async function(win,app,root) {
     await shot('opening-discs')
     await ui("document.querySelector('.skip').click()")
     assert.equal(await ui("document.querySelector('.reveal-caption h1')?.innerText"),'Standby')
-    try {
-      await fs.access(path.join(root,'dist','local-media','opening.mp3'))
-      await until("[...document.querySelectorAll('.reveal-actions button')].some(b=>b.innerText==='Replay with clip audio')")
-      await ui(`{
-        const play=HTMLMediaElement.prototype.play;
-        HTMLMediaElement.prototype.play=function(){window.clipInTest=this;return play.call(this)};
-        [...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay with clip audio').click();
-      }`)
-      await until("window.clipInTest?.currentTime>0 && document.querySelector('.opening')!==null")
-      await ui("document.querySelector('.skip').click()")
-      assert.equal(await ui("window.clipInTest.paused"),true)
-    } catch(error) {
-      if(error.code!=='ENOENT') throw error
-    }
+    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay with sound').click()")
+    await until("document.querySelector('.opening audio')?.currentTime > 0.05")
+    assert.match(await ui("document.querySelector('.opening audio').currentSrc"),/opening-effects-.*\.ogg$/)
+    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Mute opening').click()")
+    await until("document.querySelector('.opening audio')?.paused===true")
+    await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Unmute opening').click()")
+    await until("document.querySelector('.opening audio')?.paused===false")
+    await ui("document.querySelector('.skip').click()")
+    assert.equal(await ui("document.querySelector('.reveal audio').paused"),true)
     assert.equal(await ui("document.querySelectorAll('.workspace-panel').length"),2)
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText==='Hide workspace').click()")
     assert.equal(await ui("document.querySelector('.workspace')===null"),true)
@@ -105,7 +103,7 @@ module.exports=async function(win,app,root) {
     console.log(await ui('document.body.innerText'))
     await until("document.querySelector('#start')?.disabled===false")
     await ui("document.querySelector('#mic').click()")
-    await until("document.querySelector('#mic').innerText.includes('detected')")
+    await until("document.querySelector('#mic')?.innerText.includes('detected')")
     await ui("document.querySelector('#start').click()")
     await wait(1300)
     await ui("document.querySelector('#start').click()")

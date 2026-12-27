@@ -3,9 +3,15 @@ const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
 const fs = require('node:fs/promises')
+const { mkdirSync } = require('node:fs')
 
 const smoke = process.argv.includes('--smoke')
-if (smoke) app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+if (smoke) {
+  const profile = path.join(app.getPath('temp'), 'jarvis-bench-smoke')
+  mkdirSync(profile, {recursive:true})
+  app.setPath('userData', profile)
+  app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+}
 let backend, win, service, quitting = false
 const root = path.resolve(__dirname, '..')
 
@@ -48,7 +54,7 @@ async function start() {
   ses.setPermissionCheckHandler((contents, permission) => trusted(contents) && permission === 'media')
   ses.webRequest.onHeadersReceived((details, done) => {
     const policy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
-      "style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
+      "style-src 'self' 'unsafe-inline'; connect-src " + origin.replace('http:', 'ws:') + "; img-src 'self' data:"
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
   win = new BrowserWindow({

@@ -25,7 +25,7 @@ The project targets free local workflows with optional cloud reasoning in a late
 
 ![JARVIS cinematic interface](docs/assets/interface.png)
 
-The opening moves from a blue target through an orbital tunnel to a luminous globe. Seven discs separate and regroup as the workspace unfolds. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
+The opening moves from a blue target through an orbital tunnel to a rotating Earth. Seven discs separate and regroup as the workspace unfolds. Original robotic effects follow the opening, with controls to mute and replay. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
 
 ## Architecture
 

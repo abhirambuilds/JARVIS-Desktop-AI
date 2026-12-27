@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
-  Focus, Gauge, Layers3, Maximize, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2} from 'lucide-react'
+  Focus, Gauge, Layers3, Maximize, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
 import {ParticleField, type CoreInput} from './particles'
+import openingEffects from './assets/opening-effects.ogg'
 import './reveal.css'
 
 const openingMs = 11800
@@ -15,7 +16,7 @@ const modes = [
 const chapters = [
   {from:0, title:'Acquire signal'},
   {from:1050, title:'Align orbital tracks'},
-  {from:3800, title:'Illuminate the core'},
+  {from:3800, title:'Acquire Earth'},
   {from:7650, title:'Separate orbital layers'},
   {from:10350, title:'Deploy workspace'},
 ]
@@ -29,7 +30,7 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
   const [compact,setCompact]=useState(false)
   const [fullscreen,setFullscreen]=useState(false)
   const [showWorkspace,setShowWorkspace]=useState(true)
-  const [referenceReady,setReferenceReady]=useState(false)
+  const [openingAudible,setOpeningAudible]=useState(true)
   const [playing,setPlaying]=useState(false)
   const [soundError,setSoundError]=useState('')
   const current = modes[mode]
@@ -40,17 +41,9 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
   const shell=useRef<HTMLDivElement>(null)
   const priorFullscreen=useRef(false)
   const audio=useRef<AudioContext|null>(null)
-  const reference=useRef<HTMLAudioElement|null>(null)
+  const openingSound=useRef<HTMLAudioElement>(null)
   const animation=useRef(0)
   const windowChanging=useRef(false)
-
-  useEffect(()=>{
-    const controller=new AbortController()
-    fetch('/local-media/opening.mp3',{method:'HEAD',signal:controller.signal})
-      .then(response=>setReferenceReady(response.ok && response.headers.get('content-type')?.startsWith('audio/')===true))
-      .catch(()=>{})
-    return ()=>controller.abort()
-  },[])
 
   function stopTone() {
     cancelAnimationFrame(animation.current)
@@ -61,7 +54,21 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
     shell.current?.style.setProperty('--signal','0')
   }
 
-  useEffect(()=>()=>{stopTone();reference.current?.pause();reference.current=null},[])
+  useEffect(()=>()=>stopTone(),[])
+  useEffect(()=>{
+    const sound=openingSound.current
+    if(started===null || !openingAudible || !sound) return
+    let active=true
+    sound.currentTime=Math.max(0,(performance.now()-started)/1000)
+    sound.volume=.83
+    void sound.play().catch(error=>{
+      if(active && error.name!=='AbortError') setSoundError('Startup sound could not play.')
+    })
+    return ()=>{
+      active=false
+      sound.pause()
+    }
+  },[started,openingAudible])
   useEffect(()=>{
     if(started===null) return
     let animationId=0
@@ -101,29 +108,17 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
   }
 
   function finishOpening() {
-    reference.current?.pause()
-    reference.current=null
+    openingSound.current?.pause()
     sceneInput.current.openingAt=null
     sessionStorage.setItem('jarvis-opened','true')
     setStarted(null)
   }
 
-  async function replay(withAudio=false) {
+  function replay(withAudio:boolean) {
     if(reduced) return
     selectMode(0)
-    reference.current?.pause()
     setSoundError('')
-    if(withAudio) {
-      const clip=new Audio('/local-media/opening.mp3')
-      clip.volume=.65
-      reference.current=clip
-      try {await clip.play()}
-      catch {
-        if(reference.current!==clip) return
-        setSoundError('Clip audio could not play.')
-      }
-      if(reference.current!==clip) return
-    }
+    setOpeningAudible(withAudio)
     setTiming('')
     setElapsed(0)
     const now=performance.now()
@@ -204,6 +199,7 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
 
   return <div ref={shell} className={['reveal',current.name.toLowerCase(),
     reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':''].join(' ')}>
+    <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/></div>
     <header className="reveal-top">
@@ -251,7 +247,12 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
     <footer className="reveal-bottom">
       {opening ? <>
         <div className="sequence" aria-label="Startup sequence">{chapters.map(item=><i key={item.from} className={elapsed>=item.from?'reached':''}/>)}</div>
-        <button className="skip" onClick={finishOpening}>Skip opening <ArrowUpRight/></button>
+        <div className="reveal-actions">
+          <button onClick={()=>setOpeningAudible(!openingAudible)}>
+            {openingAudible?<Volume2/>:<VolumeX/>}<span>{openingAudible?'Mute opening':'Unmute opening'}</span>
+          </button>
+          <button className="skip" onClick={finishOpening}>Skip opening <ArrowUpRight/></button>
+        </div>
       </> : <>
         <div className="mode-buttons" aria-label="Interface states">{modes.map(({name,Icon},index)=>
           <button key={name} onClick={()=>selectMode(index)} aria-pressed={mode===index}><Icon/><span>{name}</span></button>)}</div>
@@ -259,8 +260,8 @@ export function Reveal({onLab,reduced,onReducedChange}:{onLab:()=>void;reduced:b
           {(!workspaceVisible || compact) && <button className="play-sample" onClick={playSample}><Play/><span>Play sample</span></button>}
           {(!workspaceVisible && !compact) && <button onClick={onLab}><Gauge/><span>Performance lab</span></button>}
           {!compact && <>
-            <button disabled={reduced} onClick={()=>void replay()}><RotateCcw/><span>Replay opening</span></button>
-            {referenceReady && <button disabled={reduced} onClick={()=>void replay(true)}><Volume2/><span>Replay with clip audio</span></button>}
+            <button disabled={reduced} onClick={()=>replay(false)}><RotateCcw/><span>Replay silently</span></button>
+            <button disabled={reduced} onClick={()=>replay(true)}><Volume2/><span>Replay with sound</span></button>
           </>}
         </div>
       </>}

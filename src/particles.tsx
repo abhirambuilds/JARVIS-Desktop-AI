@@ -1,7 +1,8 @@
 import {Canvas, useFrame, useThree} from '@react-three/fiber'
 import {Component, useEffect, useMemo, useRef, type ReactNode, type RefObject} from 'react'
-import {AdditiveBlending, Color, Vector2, type Group, type ShaderMaterial} from 'three'
+import {AdditiveBlending, Color, DataTexture, TextureLoader, Vector2, type Group, type ShaderMaterial} from 'three'
 import {coreFragment, coreVertex} from './core-shader'
+import earthMapUrl from './assets/blue-marble.webp'
 
 export type CoreInput = {
   openingAt: number | null
@@ -14,11 +15,26 @@ function Core({input,reduced,mode}:{input:RefObject<CoreInput>;reduced:boolean;m
   const {size,invalidate}=useThree()
   const orbit=useRef<Group>(null)
   const material=useRef<ShaderMaterial>(null)
+  const placeholder=useMemo(()=>{
+    const texture=new DataTexture(new Uint8Array([15,48,95,255]),1,1)
+    texture.needsUpdate=true
+    return texture
+  },[])
   const initialUniforms=useMemo(()=>({
     resolution:{value:new Vector2()}, time:{value:0}, assembly:{value:1},
     signal:{value:0}, mode:{value:0}, bootTime:{value:12},
     accent:{value:new Color().setStyle(colors[0], 'srgb-linear')},
-  }),[])
+    earthMap:{value:placeholder},
+  }),[placeholder])
+  useEffect(()=>{
+    let active=true
+    const texture=new TextureLoader().load(earthMapUrl,loaded=>{
+      if(!active || !material.current) return
+      material.current.uniforms.earthMap.value=loaded
+      invalidate()
+    },undefined,error=>console.error('Earth image could not load',error))
+    return ()=>{active=false;texture.dispose();placeholder.dispose()}
+  },[invalidate,placeholder])
   useEffect(()=>{if(reduced) invalidate()},[reduced,mode,invalidate])
   const points=useMemo(()=>{
     const positions=new Float32Array(3600*3)

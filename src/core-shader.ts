@@ -14,6 +14,7 @@ uniform float signal;
 uniform float mode;
 uniform float bootTime;
 uniform vec3 accent;
+uniform sampler2D earthMap;
 varying vec2 uvPoint;
 
 float hash(vec2 p) {
@@ -81,39 +82,40 @@ void main() {
   float r=length(p);
   float angle=atan(p.y,p.x);
   float radius=.48 + .06*assembly + signal*.026;
-  vec3 ice=vec3(.44,.78,1.);
   vec3 lavender=vec3(.49,.39,1.);
   vec3 gold=vec3(1.,.58,.25);
   vec3 color=vec3(0);
   float reveal=smoothstep(.04,.66,assembly);
   float coreReveal=smoothstep(.16,.7,assembly);
 
-  // Project the sphere's surface into longitude and latitude.
+  // Project the sphere into the equirectangular Blue Marble texture.
   vec2 sphere=p/radius;
   float z=sqrt(max(0.,1.-dot(sphere,sphere)));
   vec3 normal=vec3(sphere,z);
-  vec2 surface=vec2(atan(normal.x,normal.z),asin(clamp(normal.y,-1.,1.)));
-  surface.x-=time*.12;
-  float n=noise(surface*7.)*.55+noise(surface*17.+2.)*.3+noise(surface*39.)*.15;
-  vec3 sun=normalize(vec3(-.83,.56,.38));
-  float day=max(0.,dot(sun,normal));
+  vec2 tilted=rotate(sphere,-.22);
+  vec3 globeNormal=vec3(tilted.x, tilted.y*.966+z*.259, z*.966-tilted.y*.259);
+  float longitude=atan(globeNormal.x,globeNormal.z)-.45+time*.062;
+  float latitude=asin(clamp(globeNormal.y,-1.,1.));
+  vec2 surface=vec2(fract(longitude/6.2831853+.5),latitude/3.1415927+.5);
+  float day=dot(normalize(vec3(-.62,.55,.75)),normal);
   float rim=pow(1.-z,3.);
   float illuminated=.19+.81*pow(.5+.5*cos(angle-2.56),3.);
   float inside=1.-smoothstep(radius-.003,radius+.002,r);
 
-  float fault=sin(surface.y*29.+n*12.+sin(surface.x*6.)*1.6);
-  float continents=smoothstep(.40,.66,n);
-  float caustic=pow(max(0.,fault),10.)*continents;
-  float longitude=band(sin(surface.x*9.),.029);
-  float latitude=band(sin(surface.y*13.),.032);
-  float grid=max(longitude,latitude)*.17;
-  float scan=exp(-abs(surface.y-sin(time*.9)*1.1)*23.);
-  float scanGain=mix(.18,.85,step(.5,mode)*step(mode,2.5));
-  vec3 ocean=vec3(.007,.022,.060)+lavender*(.03+n*.08);
-  ocean+=ice*(day*day*.20+(caustic*.70+grid)*(.32+day*.85));
-  ocean+=accent*(rim*illuminated*.93+scan*scanGain*(.3+continents*.7)*.48);
-  ocean+=gold*pow(day,9.)*continents*.29;
-  color+=ocean*inside*coreReveal;
+  if(inside>.0) {
+    vec3 terrain=texture2D(earthMap,surface).rgb;
+    float sunshine=smoothstep(-.12,.75,day);
+    vec3 earth=pow(max(terrain,vec3(.002)),vec3(.84))*(.20+sunshine*.94);
+    earth+=vec3(.025,.095,.19)*(.32+sunshine*.55);
+    earth+=vec3(.13,.39,.72)*rim*(.25+sunshine*.57);
+    if(mode>.5 && mode<2.5) {
+      float meridian=band(sin(longitude*12.),.017);
+      float parallel=band(sin(latitude*12.),.017);
+      float scan=exp(-abs(latitude-sin(time*.9)*1.25)*26.);
+      earth+=accent*(max(meridian,parallel)*.13+scan*.22);
+    }
+    color+=earth*inside*coreReveal;
+  }
 
   // A thin, hot boundary and longer falloff form the corona.
   float edge=abs(r-radius);
