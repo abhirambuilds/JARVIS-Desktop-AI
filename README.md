@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phase_04-Ready_for_review-1680bb)
+![Phase](https://img.shields.io/badge/Phases-4_of_15_complete-1680bb)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
@@ -17,7 +17,7 @@
 
 ## Overview
 
-JARVIS is a ten-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. Choose **JARVIS** for a spoken systems check or **FRIDAY** for a daily briefing. Both have offline voice previews, individual wake phrases and optional clap activation. See the [Phase 03 voice review](docs/PHASE-03.md).
+JARVIS is a 15-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. Choose **JARVIS** for a spoken systems check or **FRIDAY** for a daily briefing. Both have offline voice previews, individual wake phrases and optional clap activation. See the [Phase 03 voice review](docs/PHASE-03.md).
 
 Phase 04 adds local Qwen3 answers and optional Groq planning for explicitly approved public text. The [routing review](docs/PHASE-04.md) includes a repeatable model comparison and the results of the live desktop test.
 
@@ -52,18 +52,27 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 
 ## Roadmap
 
+[Read the 15-phase plan](docs/ROADMAP.md) · [Download the illustrated PDF](docs/JARVIS_15_Phase_Plan.pdf)
+
+The next milestone focuses on voice commands for daily apps and Google searches. Later phases add screen understanding, spoken confirmation, visible Gmail and WhatsApp workflows, AI handoffs, personal routines and offline games.
+
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 01 | Laptop benchmarking and foundation | ✅ Approved |
-| 02 | Cinematic UI | ✅ Approved |
-| 03 | Voice assistant | ✅ Approved |
-| 04 | Hybrid model routing | Ready for review |
-| 05 | Two-hand gesture workspace | Planned |
-| 06 | Custom gesture ML training | Planned |
-| 07 | RAG and memory | Planned |
-| 08 | Windows automation | Planned |
-| 09 | Multimodal agent integration | Planned |
-| 10 | Evaluation and packaging | Planned |
+| 01 | Laptop performance | ✅ Complete |
+| 02 | Cinematic desktop | ✅ Complete |
+| 03 | JARVIS and FRIDAY | ✅ Complete |
+| 04 | Local and cloud routing | ✅ Complete |
+| 05 | Open apps and search by voice | Next |
+| 06 | Natural conversation and spoken approval | Planned |
+| 07 | Understand the active screen | Planned |
+| 08 | Gmail and WhatsApp conversations | Planned |
+| 09 | Delegate work to other AI tools | Planned |
+| 10 | Repeatable routines for ten daily apps | Planned |
+| 11 | Personal memory and document search | Planned |
+| 12 | Game room and offline opponents | Planned |
+| 13 | Two-hand gestures and gesture training | Planned |
+| 14 | Complete tasks across apps and recover | Planned |
+| 15 | Package, evaluate and showcase | Planned |
 
 ## Phase 01 benchmarks
 
@@ -114,4 +123,4 @@ The smoke test uses simulated media devices and real local models. Close the des
 
 ---
 
-<div align="center">JARVIS · Built in ten measured phases</div>
+<div align="center">JARVIS · 4 of 15 phases complete</div>
