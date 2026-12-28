@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phases-4_of_20_complete-1680bb)
+![Phase](https://img.shields.io/badge/Phases-05_to_10_in_review-1680bb)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
@@ -29,13 +29,15 @@ The opening moves from a target through an orbital tunnel to the Earth and Moon.
 
 ### Halo Desk
 
-Run **Start Hands-Free.cmd** to open the window and start listening. Say **“Activate Halo Desk.”** The camera view mirrors your movements. Pinch to move a model or pinch with both hands to resize and turn it. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
+Run **Start Hands-Free.cmd** to open the window and start listening. Say **“Activate Halo Desk.”** The animated Entity starts in voice-only mode. Say **“Activate cam”** to use the mirrored camera and hand tracking, or **“Camera off”** to return to voice-only mode. Say “Hide preview” to keep the camera active without showing the feed. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
 
-![Voice reference with available commands in Halo Desk](docs/assets/commands.png)
+![Halo Desk with the animated Entity and a locked study panel](docs/assets/panels.jpg)
+
+[View the voice command guide](docs/assets/commands.png) · [View the virtual print simulator](docs/assets/parts.jpg) · [View screen study](docs/assets/selection.jpg)
 
 Say **“Show app commands”** for all 26 destinations. Try **“Open Calculator and Notepad”**, **“Close Calculator”**, **“Ask ChatGPT to explain a circuit”** or **“Draft an email.”** Review prompts and drafts before confirming. Your browser opens the destination. Complete message sending in Gmail or WhatsApp.
 
-Use **“Background mode”** to hide the window, **“Jarvis, wake up”** to bring it back and **“Jarvis, switch off”** to quit. The listener needs a running Windows session. The tray menu offers optional sign-in startup, mute and quit. Regular **Start JARVIS.cmd** keeps the mic off on launch. [Review privacy, controls and tests](docs/PHASE-05.md).
+Use **“Background mode”** to hide the window, **“Jarvis, wake up”** to bring it back and **“Jarvis, switch off”** to quit. The local listener needs an unlocked Windows session. The startup animation plays on wake from the tray. Say “Skip opening” to go straight to the voice panel. The tray menu offers optional sign-in startup, mute and quit. Mute the mic from the voice console or tray. [Review privacy, controls and tests](docs/PHASE-05.md).
 
 ## Architecture
 
@@ -56,18 +58,18 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | --- | --- |
 | Desktop | Electron, React, TypeScript, Vite |
 | Rendering | Three.js, WebGL 2, GLSL |
-| Hand tracking | MediaPipe Hand Landmarker, local WASM |
+| Camera | Local mirrored video with voice-controlled preview and release |
 | Backend | Python, FastAPI, WebSockets, psutil |
-| Speech | Local Parakeet CTC, faster-whisper, Kokoro ONNX and microphone voice activity detection |
+| Speech | Silero speech detection, Parakeet CTC, faster-whisper and Kokoro ONNX |
 | Local inference | Ollama, Qwen3 4B Q4_K_M |
 
 ## Roadmap
 
 [Read the 20-phase plan](docs/ROADMAP.md) · [Illustrated PDF](docs/JARVIS_20_Phase_Plan.pdf) · [Model guide and engineering study plan](docs/STUDY-PLAN.md)
 
-**Phase 05 is ready to try.** Open **Voice** and type “Open Calculator” or say “Jarvis, open study material” after enabling the microphone. Use **Preview only** to check a destination without opening it. [See the supported commands and review steps](docs/PHASE-05.md).
+**Phases 05–10 are ready for owner review.** Try hands-free launch, spoken approval, Halo Desk gestures, local model preview, and screen study. Use **Preview only** to practice app and draft commands. [Open the review checklist](docs/OWNER-REVIEW.md).
 
-**Try the local tutor.** Open **Routing → Handling → Study a line · local only** and choose **Try a circuits example → Ask tutor**. Or open a PDF or PowerPoint presentation and paste the exact line, surrounding notes and your question. Automatic screen selection, source links and verified calculation checks are planned.
+**Try the local tutor.** Highlight a line in another Windows app and press **Ctrl + Shift + U**, or say **“Study screen”** and box a problem. Verify the extracted symbols, add surrounding context or describe a diagram, then ask your question. Document-level navigation and source links are planned for Phase 11.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -76,11 +78,11 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | 03 | JARVIS and FRIDAY | ✅ Complete |
 | 04 | Local and cloud routing | ✅ Complete |
 | 05 | Hands-free launch, Halo Desk and app commands | In review |
-| 06 | Natural conversation and spoken approval | Planned |
-| 07 | Two-hand control across the workspace | Planned |
-| 08 | Personal gesture training | Planned |
-| 09 | 3D model library and print preview | Planned |
-| 10 | Screen understanding and problem selection | Planned |
+| 06 | Natural conversation and spoken approval | In review |
+| 07 | Two-hand control across the workspace | In review |
+| 08 | Personal gesture training | In review |
+| 09 | 3D model library and print preview | In review |
+| 10 | Screen understanding and problem selection | In review |
 | 11 | PDF and PowerPoint reading desk | Planned |
 | 12 | Engineering tutor and exam practice | Planned |
 | 13 | Local retrieval and personal memory | Planned |
@@ -110,7 +112,7 @@ Requirements include Windows 11, Python 3.13, Node.js 24, Ollama and Windows Eng
 
 1. Run **Setup.cmd** with internet access to install dependencies and download local models.
 2. Open **Start JARVIS.cmd**.
-3. Open **Voice** to preview JARVIS or FRIDAY. Select **Enable mic** when ready.
+3. Open **Voice** to preview JARVIS or FRIDAY. Use the mic control to mute or enable listening.
 4. Open **Routing** to preview a request or run Qwen3 locally. For optional cloud planning, run **Configure Groq.cmd** and restart JARVIS. Review the [Phase 04 results and cloud setup](docs/PHASE-04.md).
 5. For performance tests, open the lab, select a graphics preset and start a benchmark. Camera access begins during combined load. Export the JSON report for comparison.
 

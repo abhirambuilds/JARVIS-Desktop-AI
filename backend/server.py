@@ -1,4 +1,5 @@
 import asyncio
+import time
 import contextlib
 from difflib import SequenceMatcher
 import json
@@ -19,20 +20,26 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from workload import HOME, Inference, Speech, payload
-from command_speech import CommandSpeech
+from command_speech import CommandSpeech, contains_speech, greeting, is_phantom, prepare_speech, repair_transcript
 from voice import VOICES, VOICE_HOME, VoiceOutput
 from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
+from intent import ConversationContext, execute_intent, recognize_intent, validate_intent, StructuredIntent
+from approval import ApprovalEngine
+
+approvals = ApprovalEngine()
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
 speech = Speech()
+_CPU_THREADS = min(8, max(4, (os.cpu_count() or 6) - 2))
 quick_input = Speech(cpu_threads=4) if (HOME / "tiny.en" / "model.bin").is_file() else None
-voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
+voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=_CPU_THREADS) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
 command_input = CommandSpeech(VOICE_HOME / "parakeet")
 routing = Router(inference)
 desktop = DesktopActions()
+conversation = ConversationContext()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 active = asyncio.Lock()
 speech_input_busy = asyncio.Lock()
@@ -161,6 +168,8 @@ async def metrics(ws: WebSocket):
 async def shutdown(request: Request):
     if not secrets.compare_digest(request.headers.get("authorization", ""), "Bearer " + token):
         raise HTTPException(403)
+    conversation.memory.clear(preserve_identity=False)
+    conversation.reset()
     request.app.state.server.should_exit = True
     return {"stopping": True}
 
@@ -180,6 +189,58 @@ async def read_local_body(request, limit):
     return data
 
 
+@app.post("/voice/session")
+async def voice_session(request: Request):
+    require_local_token(request)
+    try:
+        data = json.loads(await read_local_body(request, 4096))
+        action = data.get("action") if isinstance(data, dict) else None
+        if action not in {"reset", "record_qa", "set_state", "status"}:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Invalid session request.") from None
+    if action == "reset":
+        conversation.reset()
+        approvals.clear()
+    elif action == "set_state":
+        speaker = data.get("speaker")
+        mode = data.get("workspaceMode")
+        if speaker in {"jarvis", "friday"}:
+            conversation.memory.set_speaker(speaker)
+        if mode in {"normal", "halo", "standby"}:
+            conversation.memory.set_workspace_mode(mode)
+    elif action == "record_qa":
+        question = data.get("question")
+        answer = data.get("answer")
+        speaker = data.get("speaker")
+        if isinstance(question, str) and isinstance(answer, str) and question.strip() and answer.strip():
+            conversation.memory.record_qa(question[:600], answer[:600], speaker if speaker in {"jarvis", "friday"} else None)
+    return conversation.memory.snapshot()
+
+
+@app.post("/voice/intent")
+async def voice_intent(request: Request):
+    require_local_token(request)
+    try:
+        data = json.loads(await read_local_body(request, 2400))
+        if (not isinstance(data, dict) or not isinstance(data.get("text"), str)
+                or not 1 <= len(data["text"].strip()) <= 400
+                or not set(data).issubset({"text", "preview", "execute", "source"})):
+            raise ValueError
+        preview = bool(data.get("preview", True)) or os.environ.get("JARVIS_ACTION_PREVIEW") == "1"
+        execute = bool(data.get("execute", False))
+        source = data.get("source", "user_voice")
+        if source not in {"user_voice", "user_text", "model_output", "document", "webpage"}:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Invalid intent request.") from None
+    intent = recognize_intent(data["text"], conversation, source=source)
+    result = {"intent": intent.model_dump()}
+    if execute:
+        result["execution"] = await dispatch_command(intent, preview)
+    return result
+
+
 @app.post("/voice/command")
 async def desktop_command(request: Request):
     require_local_token(request)
@@ -192,7 +253,93 @@ async def desktop_command(request: Request):
     except (ValueError, TypeError):
         raise HTTPException(422, "Enter a command of up to 400 characters.") from None
     preview = data["preview"] or os.environ.get("JARVIS_ACTION_PREVIEW") == "1"
-    return await asyncio.to_thread(desktop.run, data["text"], preview)
+    intent = recognize_intent(data["text"], conversation, source="user_voice")
+    if intent.intent_type == "camera_control":
+        if intent.action == "camOn" and intent.parameters.get("predicted"):
+            return {"kind":"clarify","message":"To start the camera, say Activate cam."}
+        if intent.action in {"halo", "normal", "camOff", "camOn"}:
+            labels = {
+                "halo": "Switching to Halo mode.",
+                "camOn": "Activating camera.",
+                "camOff": "Turning camera off.",
+                "normal": "Returning to normal mode.",
+            }
+            return {"kind": "desk", "action": intent.action, "message": labels.get(intent.action, "")}
+        return {"kind": "question"}
+    if intent.intent_type == "voice_control":
+        return {"kind": "question"}
+    if intent.intent_type == "system_info":
+        return {"kind": "info", "message": intent.parameters.get("answer", "")}
+    return await dispatch_command(intent, preview)
+
+
+def review_card(ticket, fields):
+    now = int(time.time() * 1000)
+    return {"id": ticket.id, "target": ticket.target, "summary": ticket.summary,
+            "actionType": ticket.action_type, "parameters": fields, "risk": ticket.risk,
+            "status": "pending", "source": ticket.source, "payloadDigest": ticket.payload_hash,
+            "createdAt": now, "expiresAt": now + int(approvals.ttl_seconds * 1000)}
+
+
+async def dispatch_command(intent, preview):
+    if intent.intent_type == "approval":
+        return {"kind":"clarify", "message":"Use the current review card to confirm."}
+    if intent.intent_type == "ignored":
+        return {"kind":"ignored", "message":""}
+    if not preview and (intent.intent_type == "batch_app_control" and intent.action == "close"
+                        or intent.requires_confirmation and intent.intent_type in {"app_control","correction"}):
+        checked = intent.model_copy(update={"requires_confirmation":False})
+        ok, reason = validate_intent(checked)
+        if not ok:
+            return {"kind":"clarify","message":reason}
+        targets = checked.parameters.get("targets", checked.application or "").replace(",", " and ")
+        summary = f"{checked.action.capitalize()} {targets}?"
+        ticket = approvals.request("batch_close" if checked.intent_type == "batch_app_control" else "desktop_action",
+                                   "Window control", {"intent":checked.model_dump_json()}, summary)
+        return {"kind":"confirm","message":summary + " Say yes, confirm or cancel.",
+                "review":review_card(ticket,{})}
+    return await asyncio.to_thread(execute_intent, intent, desktop, preview, conversation)
+
+
+@app.post("/voice/review")
+async def review_draft(request: Request):
+    require_local_token(request)
+    try:
+        draft = json.loads(await read_local_body(request, 8192))
+        if not isinstance(draft, dict) or not all(isinstance(v, str) and v.strip() and len(v)<=800 for v in draft.values()):
+            raise ValueError
+        target = draft.pop("service")
+        kind, fields = {"ChatGPT":("ai_prompt", {"content"}), "Claude":("ai_prompt", {"content"}),
+                        "WhatsApp":("whatsapp_draft", {"recipient","content"}),
+                        "Gmail":("email_draft", {"recipient","subject","content"})}[target]
+        if set(draft)!=fields:
+            raise ValueError
+    except (KeyError,TypeError,ValueError):
+        raise HTTPException(422, "Invalid draft.") from None
+    summary = "Open this draft for review?" if "recipient" in fields else "Share this prompt?"
+    return review_card(approvals.request(kind,target,draft,summary),draft)
+
+
+@app.post("/voice/decision")
+async def review_decision(request: Request):
+    require_local_token(request)
+    try:
+        body = json.loads(await read_local_body(request, 1024))
+        nonce, text = body["id"], body["text"]
+        if not isinstance(nonce,str) or not nonce or not isinstance(text,str):
+            raise ValueError
+    except (KeyError,TypeError,ValueError):
+        raise HTTPException(422) from None
+    decision = approvals.respond(text, expected_id=nonce)
+    item = decision.authorized_action
+    if decision.outcome != "approved" or not item:
+        return {"message":decision.message}
+    if item.action_type in {"batch_close","desktop_action"}:
+        command = StructuredIntent.model_validate_json(item.parameters["intent"])
+        result = await asyncio.to_thread(execute_intent, command, desktop,
+                                        os.environ.get("JARVIS_ACTION_PREVIEW")=="1", conversation)
+        return {"message":result.get("message","Window request finished.")}
+    return {"task":{"service":item.target, **item.parameters}}
 
 
 @app.post("/voice/study-window")
@@ -216,6 +363,8 @@ async def voice_ready(request: Request, background: BackgroundTasks):
     require_local_token(request)
     if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
+    from faster_whisper.vad import get_vad_model
+    await asyncio.to_thread(get_vad_model)
     await asyncio.to_thread(command_input.recognize, bytes(16000))
     if not command_input.available:
         await asyncio.to_thread(voice_input.warm)
@@ -225,24 +374,78 @@ async def voice_ready(request: Request, background: BackgroundTasks):
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
 
+_WAKE_NAME = r"(?:jarvis|jervis|jarves|jar vis|jarvs|jaarvis|jarvest|jarvous|jarvish|jarviz|jharvis|charvis|jarvice|jarvys|jarbis|yarvis|friday|fri day|fryday|fridey|fright day|fraiday)"
+_WAKE_PREFIX = rf"(?:(?:hey|hi|hello) )?(?:(?:wake|make|back|pick|take|break) up |wakeup |makeup )?{_WAKE_NAME}(?: (?:wake|make) up)?"
+_STOP_PHRASES = {"stop", "stop speaking", "be quiet", "that s enough", "thats enough"}
+
+
+def _normalize_words(text):
+    return re.sub(r"[^\w]+", " ", text.lower()).strip()
+
+
+def _strip_wake(text):
+    words = _normalize_words(text)
+    return re.sub(rf"^{_WAKE_PREFIX}(?: |$)", "", words).strip()
+
+
+def is_destructive_command(text):
+    """Flag commands that close apps, exit, silence, hide, or approve pending actions."""
+    command = _strip_wake(text)
+    if not command:
+        return False
+    return bool(re.match(
+        r"^(?:(?:please|just) )?(?:close|quit|exit|shut down|switch off|power off|"
+        r"mute(?: the)? (?:mic|microphone|mike)|background mode|hide (?:jarvis|friday|window)|"
+        r"return to background|yes(?: confirm)?|confirm)(?:\b|$)",
+        command,
+    ))
+
+
+def _is_stop_phrase(text):
+    return _strip_wake(text) in _STOP_PHRASES
+
+
 def quick_command(text):
     # Only trust the lightweight decoder for a closed set. Dictation and
     # searches retain the larger decoder, including punctuation and numbers.
-    words = re.sub(r"[^\w]+", " ", text.lower()).strip()
-    command = re.sub(r"^(?:hey )?(?:wake up )?(?:jarvis|friday)(?: |$)", "", words)
-    if not command:
-        return words.startswith(("wake up ", "hey "))
-    if re.fullmatch(r"wake up|(?:just )?(?:activate|open) (?:halo|holo) desk|"
-                    r"(?:show|hide|open|list|close|display)(?: me)?(?: the| all| available| app| halo| task| voice)? (?:commands?|comments?|menu)|"
-                    r"(?:spin|freeze|scan) model|(?:solid|wireframe) mode|next track|previous track|play pause|toggle mute|"
-                    r"normal mode|background mode|go to sleep|switch off|shut down|power off|"
-                    r"what time is it|what is the time|what is the date|time|date|hello|help|status|"
-                    r"(?:draft|write|compose)(?: an?| the)? (?:email|e mail|mail|gmail|whats ?app message)|"
-                    r"yes(?: confirm)?|confirm|cancel|no|volume (?:up|down)|"
-                    r"stop(?: speaking)?|be quiet|systems? check|daily briefing|"
-                    r"reset view|zoom in|zoom out|next model|previous model|rotate (?:left|right)", command):
+    words = _normalize_words(text)
+    if not words:
+        return False
+    if re.fullmatch(_WAKE_PREFIX, words):
         return True
-    tail = re.sub(r"(?i)^(?:hey[ ,]+)?(?:wake up[ ,]+)?(?:jarvis|friday)\b[\s,.!?-]*", "", text)
+    command = _strip_wake(text)
+    if not command:
+        return False
+    if re.fullmatch(r"wake up|(?:just )?(?:activate|open|start|switch to) (?:halo|holo|hollow|hallow|hello|entity) ?(?:desk|mode)|"
+                    r"(?:halo|holo|hallow|hello|entity) (?:desk|mode)|"
+                    r"(?:activate|open|enable|start|turn on) (?:the )?(?:cam|camera)|(?:cam|camera) on|"
+                    r"(?:deactivate|exit|close|disable) (?:halo|holo|hallow|entity) ?(?:desk|mode)|"
+                    r"(?:deactivate|disable|exit|close|stop|turn off) (?:the )?(?:cam|camera)|(?:cam|camera) off|"
+                    r"(?:show|sho|sure|shore|so|showed|hide|open|list|close|display|dismiss)(?: me)?(?: all)?(?: the| my| your)?(?: available| app| halo| task| voice| gesture)? (?:commands?|comments?|menu|guide)|"
+                    r"show (?:apps|tasks)|(?:command|voice) list|commands?|"
+                    r"skip opening|skip intro|skip startup|next track|previous track|play pause|toggle mute|"
+                    r"normal mode|switch to normal mode|background mode|go to sleep|sleep|standby|stand by|"
+                    r"switch off|shut down|power off|mute (?:mic|microphone|mike|the microphone)|"
+                    r"(?:what is|what s|whats) (?:the |our )?(?:current |local )?time(?: is it| now| here| right now)?|"
+                    r"what time is it(?: now| here| right now)?|time|date|help|status|"
+                    r"(?:what is|what s|whats) (?:to ?day(?: is| s)?|the) (?:date|day)|what (?:day|weekday)(?: of (?:the )?week)? is (?:it|today)(?: today)?|"
+                    r"(?:what (?:day|date) (?:is|was|will it be) )?(?:tomorrow|yesterday)(?:(?: is| s)? (?:date|day))?|"
+                    r"(?:what )?(?:day after tomorrow|day before yesterday)|"
+                    r"(?:what )?(?:this|next|last) (?:month|year)|"
+                    r"what (?:month|year) (?:is it|are we in)|"
+                    r"(?:hide|show|sho|sure|shore|so|showed) (?:camera|preview)|retry camera|restart camera|"
+                    r"(?:draft|write|compose)(?: an?| the)? (?:email|e mail|mail|gmail|whats ?app message)|"
+                    r"yes(?: confirm)?|confirm|cancel|no|"
+                    r"(?:increase|decrease|raise|lower) volume|turn (?:up|down)(?: the)? volume|"
+                    r"volume (?:up|down|higher|lower)|(?:mute|unmute)(?: audio| sound| system)?|"
+                    r"(?:next|previous|last|skip) (?:track|song)|(?:resume|play|pause) music|"
+                    r"stop(?: speaking)?|be quiet|systems? check|daily briefing", command):
+        return True
+    tail = re.sub(
+        rf"(?i)^(?:(?:hey|hi|hello)[ ,]+)?(?:wake up[ ,]+)?{_WAKE_NAME}\b[\s,.!?-]*(?:wake up\b[\s,.!?-]*)?",
+        "",
+        text,
+    )
     action = parse_command(tail)
     return bool(action and action.target and not action.query)
 
@@ -255,29 +458,53 @@ async def voice_recognize(request: Request):
     pcm = await read_local_body(request, 16000 * 2 * 16)
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
+    ignored = {"text": "", "ignored": True}
+    if not await asyncio.to_thread(contains_speech, pcm):
+        return ignored
     hint = request.query_params.get("hint")
+    name_hint = hint == "name"
+    # Condition audio once per request so Parakeet, tiny.en and small.en share it without redundant FFT/STFT passes.
+    prepared = await asyncio.to_thread(prepare_speech, pcm, True, 1600, 3200)
     first = ""
     if hint == "stop" or len(pcm) <= 32000 * 4:
-        first = await asyncio.to_thread(command_input.recognize, pcm)
-        if quick_command(first):
+        first = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
+        if not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
             return {"text": first}
-    if hint == "stop" and first and first.lower().strip(".! ") in {"stop", "stop speaking", "be quiet"}:
-        return {"text": first}
     if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
-        fast = await asyncio.to_thread(quick_input.recognize, pcm)
+        fast = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
+        if is_phantom(fast):
+            fast = ""
         # If two independent local recognizers agree, skip the large decoder.
-        agree = first and re.findall(r"\w+", first.lower()) == re.findall(r"\w+", fast.lower())
+        agree = bool(first and re.findall(r"\w+", first.lower()) == re.findall(r"\w+", fast.lower()))
         # Use the punctuated transcript for near-identical short questions.
         # Never apply approximate matching to app actions or external requests.
         question = r"^(?:why|what|when|where|who|how)\b"
         similar = (re.match(question, first, re.I) and re.match(question, fast, re.I)
                    and not re.search(r"\d", first + fast)
                    and SequenceMatcher(None, first.lower(), fast.lower()).ratio() > .88)
-        if hint == "stop" or quick_command(fast) or agree or similar:
+        # Whisper often guesses "hello" for an indistinct clip. Require an
+        # independent greeting before letting it trigger a spoken reply.
+        if greeting(fast) and greeting(first):
             return {"text": fast}
-    # Restore trailing silence for Whisper without waiting for it at the mic.
+        if greeting(fast) and not first and command_input.available:
+            return ignored
+        # Never execute a destructive command from a single uncorroborated tiny.en guess.
+        if fast and is_destructive_command(fast) and command_input.available and not agree:
+            fast = ""
+        # If Parakeet and tiny.en strongly disagree on a non-empty command clip,
+        # escalate to small.en (much stronger on accented English) instead of trusting a wild guess.
+        clash = bool(first and fast) and SequenceMatcher(None, first.lower(), fast.lower()).ratio() < 0.50
+        if hint == "stop":
+            if fast and (_is_stop_phrase(fast) or (agree and quick_command(fast))):
+                return {"text": fast}
+        elif fast and (agree or similar or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
+            return {"text": fast}
     async with speech_input_busy:
-        text = await asyncio.to_thread(voice_input.recognize, pcm + bytes(8320), hint == "name")
+        text = repair_transcript(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint))
+    if is_phantom(text):
+        return ignored
+    if greeting(text) and command_input.available and not greeting(first):
+        return ignored
     return {"text": text}
 
 
@@ -287,17 +514,19 @@ async def voice_speak(request: Request):
     try:
         args = json.loads(await read_local_body(request, 1400))
         message, speaker = args["text"], args["voice"]
-        if not isinstance(message, str) or not 1 <= len(message.strip()) <= 240 or speaker not in VOICES:
+        speed = float(args.get("speed", 1.0))
+        if (not isinstance(message, str) or not 1 <= len(message.strip()) <= 240
+                or speaker not in VOICES or not 0.75 <= speed <= 1.35):
             raise ValueError
     except (ValueError, TypeError, KeyError):
         raise HTTPException(422, "Select a local voice and enter up to 240 characters.") from None
     if not voice_output.installed:
         raise HTTPException(503, "Offline voices are missing. Run Setup.cmd.")
-    if voice_output.cached(message, speaker):
-        audio = await asyncio.to_thread(voice_output.render, message, speaker)
+    if voice_output.cached(message, speaker, speed):
+        audio = await asyncio.to_thread(voice_output.render, message, speaker, speed)
     else:
         async with speech_output_busy:
-            audio = await asyncio.to_thread(voice_output.render, message, speaker)
+            audio = await asyncio.to_thread(voice_output.render, message, speaker, speed)
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
@@ -404,4 +633,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-

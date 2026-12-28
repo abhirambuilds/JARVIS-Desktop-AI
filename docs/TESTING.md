@@ -69,6 +69,20 @@ npm.cmd run smoke
 Remove-Item Env:JARVIS_HALO_ONLY
 ```
 
-The Halo Desk test arms standby, checks window visibility, runs local tracking, changes and resizes a model by voice, opens the command guide, checks camera release, previews WhatsApp and interrupts playback and a pending model request. `npm.cmd test` separately checks pinch hysteresis, mirror mapping, movement and two-hand scaling from synthetic coordinates. Check physical hands, room acoustics, camera framing and Windows sign-in separately. Follow [Phase 05](PHASE-05.md).
+The Halo Desk test arms standby, checks the cinematic wake sequence, opens a simulated camera, hides and restores its preview, opens the guide and checks camera release. It also times a simulated WhatsApp launch, tests interruption and checks both wake names. The voice test checks a non-speech tone and the Windows date as well as ordinary voice requests. The clock unit tests use fixed local dates for month and year boundaries and leap days. Check room acoustics, camera framing and Windows sign-in separately. Follow [Phase 05](PHASE-05.md).
 
 When adding a command, update the relevant destination or desk command registry and its tests. Add conversational phrases to the guide with their handlers. Check both modes and document whether microphone or camera access is needed.
+
+
+## Phase 06–10 desktop checks
+
+After building, close other JARVIS windows. Run one Electron smoke test at a time.
+
+| Flag or command | Coverage |
+| --- | --- |
+| `JARVIS_REVIEW_ONLY=1` | Draft edits, invalidation, spoken approval, duplicate confirmation and cancellation. External handoffs are simulated. |
+| `JARVIS_WORKSPACE_ONLY=1` | Workspace commands, gesture trainer consent, virtual model preview, crop OCR and local tutor with a generated study screen. |
+| `./tests/ocr-scenes.ps1` | Windows OCR on 20 generated problem text crops. |
+| `npm.cmd test` | Desktop command parsing, panel movement, gesture gate, model import/simulation and crop scaling. |
+
+Set a smoke flag with `$env:JARVIS_REVIEW_ONLY='1'`, run `npm.cmd run smoke`, then clear the flag with `Remove-Item Env:JARVIS_REVIEW_ONLY`. Use the [owner checklist](OWNER-REVIEW.md) for real microphone, sign-in, webcam and screen selection trials.

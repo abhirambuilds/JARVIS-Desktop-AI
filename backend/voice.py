@@ -17,34 +17,51 @@ VOICES = {
 
 
 def master_ai_voice(samples, rate, female):
-    """Keep speech clear, with a quiet synthetic layer and short reflections."""
+    """JARVIS: sleek warm-baritone cinematic AI clarity. FRIDAY: studio-clean natural voice."""
     padded = np.pad(np.asarray(samples, np.float32), (rate // 36, rate // 9))
     frequencies = np.fft.rfftfreq(padded.size, 1 / rate)
-    rumble_cut = frequencies**2 / (frequencies**2 + 46**2)
-    warmth = 1 + .31 * np.exp(-.5 * ((frequencies - (220 if female else 150)) / 96)**2)
-    presence = 1 + .15 * np.exp(-.5 * ((frequencies - 2200) / 960)**2)
-    treble = .74 + .26 / (1 + (frequencies / 4600)**4)
+    rumble_cut = frequencies**2 / (frequencies**2 + (72 if not female else 68)**2)
+    warmth = 1 + (.28 if not female else .24) * np.exp(-.5 * ((frequencies - (225 if female else 128)) / 90)**2)
+    presence = 1 + (.36 if not female else .28) * np.exp(-.5 * ((frequencies - (3600 if female else 3100)) / 1100)**2)
+    treble = .82 + .18 / (1 + (frequencies / (6400 if not female else 6000))**4)
     spectrum = np.fft.rfft(padded)
     filtered = np.fft.irfft(spectrum * rumble_cut * warmth * presence * treble, n=padded.size)
-    # A voice-band parallel layer adds an electronic edge without masking consonants.
-    circuit = np.exp(-.5 * ((frequencies - 1720) / 780)**2) * rumble_cut
-    parallel = np.fft.irfft(spectrum * circuit, n=padded.size)
     clock = np.arange(padded.size) / rate
-    filtered += .15 * parallel * (.46 + .54 * np.sin(2 * np.pi * (92 if female else 71) * clock))
-    dry = filtered.copy()
-    for delay, gain in ((.027, .072), (.052, .036)):
-        shift = round(rate * delay)
-        filtered[shift:] += dry[:-shift] * gain
+    if female:
+        # Pure natural studio polish for FRIDAY (no ring modulation — crisp, warm, effortless).
+        dry = filtered.copy()
+        for delay, gain in ((.024, .042), (.048, .022)):
+            shift = round(rate * delay)
+            if shift < filtered.size:
+                filtered[shift:] += dry[:-shift] * gain
+    else:
+        # Sleek cinematic AI character for JARVIS: refined low-distortion dual-harmonic
+        # shimmer strictly inside the articulation band plus subtle precision chamber reflections.
+        circuit = np.exp(-.5 * ((frequencies - 2050) / 1000)**2) * rumble_cut
+        parallel = np.fft.irfft(spectrum * circuit, n=padded.size)
+        carrier = .62 * np.sin(2 * np.pi * 48 * clock) + .38 * np.sin(2 * np.pi * 96 * clock)
+        filtered += .14 * parallel * (.45 + .55 * carrier)
+        dry = filtered.copy()
+        for delay, gain in ((.009, .14), (.021, .09), (.043, .04)):
+            shift = round(rate * delay)
+            if shift < filtered.size:
+                filtered[shift:] += dry[:-shift] * gain
     active = filtered[np.abs(filtered) > .012]
     if active.size:
         rms = float(np.sqrt(np.mean(active * active)))
-        filtered *= min(2.8, .19 / max(rms, .001))
-    # Gentle saturation gives peaks room without a brickwall sound.
+        filtered *= min(3.0 if not female else 2.8, (.20 if not female else .19) / max(rms, .001))
+    # Gentle saturation gives peaks room without harsh clipping.
     return .91 * np.tanh(filtered / .91)
 
 
 CUES = ("Opening WhatsApp.", "Opening ChatGPT.", "Opening Gmail.", "Opening Google.",
         "Searching Google.", "Opening Calculator.", "Closing Calculator.", "Done.",
+        "All set.", "Right away.", "On it.", "Standing by.", "Back in standby.",
+        "Switching to Friday.", "Switching to Jarvis.",
+        "Speaking slower.", "Speaking faster.", "Back to normal speed.",
+        "I will keep answers short.", "I will explain in more detail.",
+        "Good morning.", "Good afternoon.", "Good evening.", "Working late.",
+        "Jarvis online and listening.", "Friday online and listening.",
         "Opening YouTube.", "Opening Chrome.", "Opening Notepad.", "Opening Claude.",
         "Closing WhatsApp.", "Closing ChatGPT.", "Closing Gmail.", "Closing Google.",
         "Switching off.", "Cancelled.", "What should I ask?", "What should I type?",
@@ -68,13 +85,20 @@ class VoiceOutput:
                 and (VOICE_HOME / "kokoro-v1.0.int8.onnx").is_file()
                 and (VOICE_HOME / "voices-v1.0.bin").is_file())
 
-    def cached(self, text, voice):
-        return text in CUES and (VOICE_HOME / "cues-v1" / f"{voice}-{CUES.index(text)}.wav").is_file()
+    def _cache_path(self, text, voice):
+        folder = "cues-v3" if voice == "jarvis" else "cues-v2"
+        return VOICE_HOME / folder / f"{voice}-{CUES.index(text)}.wav"
 
-    def render(self, text, voice):
+    def cached(self, text, voice, speed_scale=1.0):
+        return (abs(speed_scale - 1.0) < 1e-3 and text in CUES
+                and self._cache_path(text, voice).is_file())
+
+    def render(self, text, voice, speed_scale=1.0):
+        speed_scale = min(1.35, max(0.75, float(speed_scale)))
+        use_cache = abs(speed_scale - 1.0) < 1e-3 and text in CUES
         cache = None
-        if text in CUES:
-            cache = VOICE_HOME / "cues-v1" / f"{voice}-{CUES.index(text)}.wav"
+        if use_cache:
+            cache = self._cache_path(text, voice)
             if (voice, text) in self.cues:
                 return self.cues[voice, text]
             if cache.is_file():
@@ -82,7 +106,8 @@ class VoiceOutput:
         from kokoro_onnx import Kokoro
         from onnxruntime import InferenceSession, SessionOptions
 
-        speaker, language, speed = VOICES[voice]
+        speaker, language, base_speed = VOICES[voice]
+        speed = min(1.45, max(0.70, base_speed * speed_scale))
         with self.lock:
             if self.engine is None:
                 options = SessionOptions()

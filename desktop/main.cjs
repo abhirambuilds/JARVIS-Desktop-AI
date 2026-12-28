@@ -11,14 +11,41 @@ if (smoke) {
   mkdirSync(profile, {recursive:true})
   app.setPath('userData', profile)
   app.commandLine.appendSwitch('use-fake-device-for-media-stream')
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 }
 let backend, win, service, quitting = false
 const standby = process.argv.includes('--standby')
 let tray, previousBounds
 let deskReady = false
-let pendingLaunch = process.argv.includes('--hands-free') ? 'listen' : undefined
+let pendingLaunch = process.argv.includes('--hands-free') ? 'listen' : (!standby && !smoke ? 'autostart' : undefined)
 let focusTimer
 const root = path.resolve(__dirname, '..')
+const DEFAULT_AVG_BOOT_MS = 4800
+
+async function readAvgBootMs() {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(app.getPath('userData'), 'boot-stats.json'), 'utf8'))
+    const samples = Array.isArray(raw?.samples) ? raw.samples.filter(n => Number.isFinite(n) && n > 500 && n < 45000) : []
+    if (!samples.length) return DEFAULT_AVG_BOOT_MS
+    return Math.round(samples.reduce((a, b) => a + b, 0) / samples.length)
+  } catch { return DEFAULT_AVG_BOOT_MS }
+}
+
+async function recordBootMs(ms) {
+  if (smoke || !Number.isFinite(ms) || ms < 500 || ms > 45000) return
+  try {
+    const file = path.join(app.getPath('userData'), 'boot-stats.json')
+    const raw = JSON.parse(await fs.readFile(file, 'utf8').catch(() => '{}'))
+    const samples = Array.isArray(raw?.samples) ? raw.samples.filter(n => Number.isFinite(n) && n > 500 && n < 45000) : []
+    samples.push(Math.round(ms))
+    await fs.writeFile(file, JSON.stringify({samples: samples.slice(-10), avgMs: Math.round(samples.slice(-10).reduce((a, b) => a + b, 0) / Math.min(samples.length, 10))}))
+  } catch {}
+}
+
+function setBootStage(label, pct, step) {
+  if (!win || win.isDestroyed() || standby || smoke) return
+  void win.webContents.executeJavaScript(`window.__bootStage?.(${JSON.stringify(label)},${Number(pct)},${Number(step)})`, true).catch(() => {})
+}
 
 function foreground() {
   if (smoke && process.env.JARVIS_VOICE_ONLY) return
@@ -44,10 +71,24 @@ function handleLaunch(mode) {
     pendingLaunch = mode
     return
   }
+  if (mode === 'show') return showFromTray()
   if (mode !== 'arm') foreground()
-  if (mode === 'show') return
   ensureTray()
   win.webContents.send('desk-state', mode)
+}
+
+const login={path:process.execPath,args:[root,'--standby'],name:'JARVIS Hands Free'}
+
+function loginEnabled(){
+  const settings=app.getLoginItemSettings(login)
+  return (settings.launchItems ?? []).some(item=>item.name===login.name && item.scope==='user' &&
+    item.enabled && item.path===login.path && item.args?.[0]===root)
+}
+
+function showFromTray(){
+  const hidden=!win.isVisible() || win.isMinimized()
+  if(hidden)win.webContents.send('desk-state','reopen')
+  foreground()
 }
 
 function ensureTray() {
@@ -59,16 +100,15 @@ function ensureTray() {
   }
   tray=new Tray(nativeImage.createFromBitmap(pixels,{width:32,height:32}))
   tray.setToolTip('JARVIS · Local wake listener')
-  const login={path:process.execPath,args:[root,'--standby'],name:'JARVIS Hands Free'}
   tray.setContextMenu(Menu.buildFromTemplate([
-    {label:'Show JARVIS',click:foreground},
+    {label:'Show JARVIS',click:showFromTray},
     {label:'Mute and show',click:()=>{foreground();win.webContents.send('desk-state','mute')}},
     {label:'Start listening at Windows sign-in',type:'checkbox',
-      checked:app.getLoginItemSettings(login).openAtLogin,
+      checked:loginEnabled(),
       click:item=>app.setLoginItemSettings({...login,openAtLogin:item.checked})},
     {label:'Quit JARVIS',click:()=>app.quit()},
   ]))
-  tray.on('click',foreground)
+  tray.on('click',showFromTray)
 }
 
 function startService() {
@@ -77,15 +117,37 @@ function startService() {
     env: {...process.env, JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
   backend.stderr.pipe(process.stderr)
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(Error('Local service timed out')), 45000)
-    backend.once('error', reject)
-    backend.on('exit', () => {
-      if (!quitting && win) fail(Error('The local service stopped. Please restart JARVIS.'))
-      reject(Error('Could not start the Python service. Run Setup.cmd.'))
+    let settled = false
+    const reader = createInterface({ input: backend.stdout })
+    const timeout = setTimeout(() => {
+      if (settled) return
+      settled = true
+      reader.close()
+      try { backend.kill() } catch {}
+      reject(Error('Local service timed out'))
+    }, 45000)
+    backend.once('error', error => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      reader.close()
+      reject(error)
     })
-    createInterface({ input: backend.stdout }).on('line', line => {
-      if (/^http:\/\/127\.0\.0\.1:\d+\/#[-\w]+$/.test(line)) {
+    backend.on('exit', () => {
+      clearTimeout(timeout)
+      reader.close()
+      if (!settled) {
+        settled = true
+        reject(Error('Could not start the Python service. Run Setup.cmd.'))
+      } else if (!quitting && win) {
+        fail(Error('The local service stopped. Please restart JARVIS.'))
+      }
+    })
+    reader.on('line', line => {
+      if (!settled && /^http:\/\/127\.0\.0\.1:\d+\/#[-\w]+$/.test(line)) {
+        settled = true
         clearTimeout(timeout)
+        reader.close()
         resolve(line)
       }
     })
@@ -99,9 +161,26 @@ function fail(error) {
 }
 
 async function start() {
+  const bootStartedAt = performance.now()
+  const avgBootMs = smoke || standby ? DEFAULT_AVG_BOOT_MS : await readAvgBootMs()
+  // Open the animated holographic loading screen instantly on normal launch so users never wait on a blank desktop.
+  win = new BrowserWindow({
+    width: 1370, height: 960, minWidth: 980, minHeight: 680,
+    show: !standby && !(smoke && (process.env.JARVIS_VOICE_ONLY || process.env.JARVIS_HALO_ONLY)),
+    backgroundColor: '#020814', autoHideMenuBar: true, title: 'JARVIS',
+    webPreferences: { additionalArguments: standby ? ['--jarvis-listener'] : [], backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
+      contextIsolation: true, nodeIntegration: false }
+  })
+  win.removeMenu()
+  if (standby) ensureTray()
+  if (!standby && !smoke) {
+    await win.loadFile(path.join(__dirname, 'boot.html'), {query: {avg: String(avgBootMs)}})
+    setBootStage('Starting local Python engine…', 18, 0)
+  }
   const url = await startService()
   service = new URL(url)
   const origin = new URL(url).origin
+  setBootStage('Local AI online · Warming voice & interface…', 82, 2)
   const trusted = contents => contents && contents === win?.webContents &&
     contents.getURL().startsWith(origin + '/')
   const ses = session.defaultSession
@@ -113,15 +192,48 @@ async function start() {
       "style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin.replace('http:', 'ws:') + "; img-src 'self' data:; media-src 'self' blob:"
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
-  win = new BrowserWindow({
-    width: 1370, height: 960, minWidth: 980, minHeight: 680,
-    show: !standby && !(smoke && (process.env.JARVIS_VOICE_ONLY || process.env.JARVIS_HALO_ONLY)),
-    backgroundColor: '#080e16', autoHideMenuBar: true, title: 'JARVIS',
-    webPreferences: { additionalArguments: standby ? ['--jarvis-listener'] : [], backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
-      contextIsolation: true, nodeIntegration: false }
+  const study=require('./study.cjs')
+  const checkFrame=event=>{
+    if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid request')
+  }
+  // The loopback port changes every launch. Keep the consented geometry profile
+  // under the local Electron user profile, outside the web origin and repository.
+  const profileFile=path.join(app.getPath('userData'),'gesture-profile.dat')
+  const disk=require('node:fs')
+  const {safeStorage}=require('electron')
+  let mockProfile=null
+  ipcMain.on('gesture-profile',(event,op,data)=>{
+    try {
+      checkFrame(event)
+      if(op==='read'){
+        event.returnValue=smoke?mockProfile:disk.existsSync(profileFile)?safeStorage.decryptString(disk.readFileSync(profileFile)):null
+        return
+      }
+      if(op==='delete'){
+        if(smoke)mockProfile=null
+        else disk.rmSync(profileFile,{force:true})
+      }else if(op==='save'){
+        if(typeof data!=='string'||data.length>16000000)throw Error()
+        const profile=JSON.parse(data)
+        if(profile?.consent?.granted!==true||profile.consent.scope!=='local-features-only'||!Array.isArray(profile.sessions))throw Error()
+        if(smoke)mockProfile=data
+        else {
+          disk.writeFileSync(profileFile+'.tmp',safeStorage.encryptString(data))
+          disk.renameSync(profileFile+'.tmp',profileFile)
+        }
+      }else throw Error()
+      event.returnValue=true
+    }catch{event.returnValue=null}
   })
-  win.removeMenu()
-  if (standby) ensureTray()
+  let capturing=false
+  ipcMain.handle('study-capture',async event=>{
+    checkFrame(event)
+    if(capturing || !win.isFocused())throw Error('Focus JARVIS before capturing')
+    capturing=true
+    try{return await study.snapshot(win,smoke)}
+    finally{capturing=false}
+  })
+  ipcMain.handle('study-ocr',(event,data)=>{checkFrame(event);return study.readCrop(data)})
   ipcMain.on('desk-ready', event => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame) return
     deskReady = true
@@ -144,6 +256,12 @@ async function start() {
       win.hide()
     }
   })
+  win.on('close',event=>{
+    if (!quitting && !smoke && tray && deskReady && !win.webContents.isCrashed()){
+      event.preventDefault()
+      win.webContents.send('desk-state','background')
+    }
+  })
   win.on('minimize', () => win.webContents.send('minimize'))
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
@@ -163,27 +281,36 @@ async function start() {
     savingMotion = save.catch(() => {})
     return save
   })
-  ipcMain.handle('task-handoff', async (event, task) => {
-    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
+  ipcMain.handle('task-handoff', async (event, decision) => {
+    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame)
       throw Error('Task unavailable')
+    // Only the service can supply the immutable, single-use reviewed payload.
+    const result=await fetch(service.origin+'/voice/decision',{
+      method:'POST',headers:{Origin:service.origin,Authorization:'Bearer '+service.hash.slice(1)},
+      body:JSON.stringify({id:decision.id,text:decision.text}),
+    })
+    if(!result.ok)throw Error('Review expired')
+    const {task,message}=await result.json()
+    if(!task)return message
+    if(smoke)return 'Simulated handoff to '+task.service+'.'
     if (!task || typeof task.content !== 'string' || !task.content.trim() || task.content.length > 800)
       throw Error('Invalid task')
-    const {service,content,recipient,subject} = task
+    const {service:destination,content,recipient,subject} = task
     let url
-    if (service === 'ChatGPT' || service === 'Claude') {
-      url=new URL(service==='ChatGPT'?'https://chatgpt.com/':'https://claude.ai/new')
+    if (destination === 'ChatGPT' || destination === 'Claude') {
+      url=new URL(destination==='ChatGPT'?'https://chatgpt.com/':'https://claude.ai/new')
       url.searchParams.set('q', content)
-    } else if (service === 'Gmail' && typeof recipient==='string' && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)
+    } else if (destination === 'Gmail' && typeof recipient==='string' && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)
         && typeof subject==='string' && subject.length<=400) {
       url=new URL('https://mail.google.com/mail/')
       url.search=new URLSearchParams({view:'cm',fs:'1',to:recipient,su:subject,body:content}).toString()
-    } else if (service==='WhatsApp' && typeof recipient==='string' && /^[1-9]\d{7,14}$/.test(recipient)) {
+    } else if (destination==='WhatsApp' && typeof recipient==='string' && /^[1-9]\d{7,14}$/.test(recipient)) {
       url=new URL('https://wa.me/'+recipient)
       url.searchParams.set('text', content)
     } else throw Error('Invalid destination')
     await shell.openExternal(url.href)
-    return recipient ? 'Opening your draft. Review and send in '+service+'.' :
-      'Opening '+service+' with your prompt. Check the chat for the result.'
+    return recipient ? 'Opening your draft. Review and send in '+destination+'.' :
+      'Opening '+destination+' with your prompt. Check the chat for the result.'
   })
   ipcMain.handle('study-file', async event => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
@@ -200,7 +327,7 @@ async function start() {
     const error = await shell.openPath(file)
     if (!error) {
       await fetch(service.origin+'/voice/study-window',{
-        method:'POST',headers:{Authorization:'Bearer '+service.hash.slice(1)},
+        method:'POST',headers:{Origin:service.origin,Authorization:'Bearer '+service.hash.slice(1)},
         body:path.basename(file),
       })
     }
@@ -243,7 +370,17 @@ async function start() {
     await fs.mkdir(path.join(root,'tmp'), {recursive:true})
   }
   await win.loadURL(url)
+  if (!standby && !smoke) void recordBootMs(performance.now() - bootStartedAt)
   if (!smoke) {
+    const selected=globalShortcut.register('Ctrl+Shift+U',async()=>{
+      if(!deskReady || !win || win.isDestroyed() || !trusted(win.webContents))return
+      const payload=await study.readSelection().catch(()=>({}))
+      if(!win || win.isDestroyed())return
+      foreground()
+      win.webContents.send('study-selection',payload)
+    })
+    if(!selected)console.warn('Study shortcut unavailable. Use Study screen.')
+    else app.once('will-quit',()=>globalShortcut.unregister('Ctrl+Shift+U'))
     const registered = globalShortcut.register('Ctrl+Shift+J', () => {
       foreground()
       win.webContents.send('voice-shortcut')
@@ -252,7 +389,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
+    const test = process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)
@@ -260,25 +397,45 @@ async function start() {
 }
 
 app.on('before-quit', event => {
-  if (quitting || !service || backend.exitCode !== null) return
+  clearTimeout(focusTimer)
+  focusTimer = undefined
+  if (tray) {
+    tray.destroy()
+    tray = undefined
+  }
+  if (quitting || !service || !backend || backend.exitCode !== null) {
+    quitting = true
+    return
+  }
   event.preventDefault()
   quitting = true
-  const timer = setTimeout(() => app.exit(1), 10000)
+  const killTimer = setTimeout(() => {
+    try { backend.kill() } catch {}
+  }, 4000)
+  const exitTimer = setTimeout(() => app.exit(1), 6500)
   backend.once('exit', () => {
-    clearTimeout(timer)
+    clearTimeout(killTimer)
+    clearTimeout(exitTimer)
     app.exit(process.exitCode || 0)
   })
   fetch(service.origin + '/shutdown', {
     method: 'POST', headers: {Authorization: 'Bearer ' + service.hash.slice(1)}
-  }).catch(console.error)
+  }).catch(() => {
+    try { backend.kill() } catch {}
+  })
 })
 app.on('window-all-closed', () => app.quit())
 // A secondary launch can exit before Electron's ready event.
-if (!app.requestSingleInstanceLock()) app.exit(0)
+if (process.argv.includes('--enable-wake-at-login') && !smoke) {
+  app.whenReady().then(()=>{
+    app.setLoginItemSettings({...login,openAtLogin:true})
+    if(!loginEnabled())throw Error('Windows did not enable the wake listener.')
+    app.exit(0)
+  }).catch(error=>{console.error(error.message);app.exit(1)})
+} else if (!app.requestSingleInstanceLock()) app.exit(0)
 else {
   app.on('second-instance', (_event,args) => {
     handleLaunch(args.includes('--standby') ? 'arm' : args.includes('--hands-free') ? 'listen' : 'show')
   })
   app.whenReady().then(start).catch(fail)
 }
-

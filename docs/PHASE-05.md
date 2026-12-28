@@ -2,26 +2,27 @@
 
 ## Start by voice
 
-1. Run **[Start Hands-Free.cmd](../Start%20Hands-Free.cmd)** to bring the window to the front, enable the mic and start listening. Wait for the ready sound. Windows may require microphone permission. The tray listener uses the default microphone. For future sessions, right-click the tray icon and opt into **Start listening at Windows sign-in**. Uncheck that option to turn it off.
-2. Say **“Show commands”** immediately. After background mode or a Windows sign-in launch, say **“Jarvis, wake up”** or **“Friday, wake up”** to restore the Normal mode Earth interface. You can combine the name and request, for example “Jarvis, open WhatsApp.” The launch, search and study commands below still work.
-3. Say **“Activate Halo Desk.”** This enables a mirrored camera view, a local clock and an interactive 3D model. “Activate Holo Desk” works too. If the camera is unavailable, voice controls still work. Say **“Normal mode”** or **“Camera off”** to release the camera.
-4. Say **“Background mode”** to hide JARVIS, release the camera and return to wake listening. **“Go to sleep”** leaves the window visible in standby. **“Mute microphone”** ends capture. Say **“Jarvis, switch off”** to quit JARVIS. The tray menu also has **Mute and show** and **Quit JARVIS**.
+1. Run **[Start Hands-Free.cmd](../Start%20Hands-Free.cmd)**. The cinematic opening plays while the microphone starts. Say **“Skip opening”** to skip ahead. Windows may ask for microphone access. For voice launch after a restart, use **Start listening at Windows sign-in** in the JARVIS tray menu. The same checkbox turns it off.
+2. From the tray listener, say **“Jarvis, wake up”** or **“Friday, wake up”**. The window opens with the startup animation. A name alone also wakes it unless **Clap after name** is on. With that option enabled, follow the name with a clap. A combined request such as “Jarvis, open Calculator” works in one breath.
+3. Say **“Activate Halo Desk”**. The animated Entity opens with the camera off. Say **“Activate cam”** to enable the local mirrored feed. The microphone stays ready for commands. Say **“Show commands”** for the voice guide or move the pointer for controls. Say **“Camera off”** to release the camera and stay in Halo Desk, or **“Normal mode”** to return to the Earth interface.
+4. Say **“Background mode”** or close the hands-free window while its mic is on to return to the tray. This releases the camera. **“Go to sleep”** keeps the window visible in standby. **“Mute microphone”** ends capture. **“Jarvis, switch off”** and **Quit JARVIS** in the tray menu exit the application.
 
-A fully closed app cannot hear you. A locked or sleeping laptop needs to be unlocked or resumed first. Closing the voice panel, entering Routing or opening the performance lab ends the assistant mic session. Run the hands-free launcher again to rearm it. The ordinary launcher starts with the microphone off.
+A fully closed app cannot hear you. A locked or sleeping laptop needs to be unlocked or resumed first. Closing the voice panel, entering Routing or opening the performance lab ends the assistant mic session. Run the hands-free launcher again to rearm it. The ordinary launcher opens the voice console and attempts to enable the microphone. Use the console or tray menu to mute it.
 
-## Voice and finger controls
+## Voice and camera controls
 
 | Say or do | Result |
 | --- | --- |
 | “Show commands” / “Hide commands” | Open or dismiss the reference in either mode. The destination list comes from the same registry that launches apps. |
 | “Jarvis, stop” / “Friday, stop” | Interrupt either voice or discard a pending reply. This requires a live mic. An app launch already dispatched cannot be undone by stopping speech. |
-| “Next model” / “Previous model” | Cycle through Orbital drive, Flux knot and Crystal lattice. These are built-in 3D demonstrations. |
-| “Zoom in”, “Zoom out”, “Rotate left”, “Rotate right”, “Reset view” | Transform the current model. |
-| “Show menu” / “Hide menu” | Toggle the circular tool wheel. |
-| Point your index finger, then touch thumb to index | Select a highlighted tool. Pinch away from the tools to move the model. Release to drop it. |
-| Pinch with both hands | Spread or close your hands to scale. Tilt the line between them to turn the model. |
+| “Hide preview” / “Show preview” | Hide or show the mirrored video while keeping the camera **on**. |
+| “Retry camera” | Reconnect if the camera was unavailable or disconnected. |
+| “What is today's date?” / “What time is it?” | Read the Windows clock directly. Both agents use the local time zone. |
+| “What day is tomorrow?” / “What was yesterday’s date?” | Calculate the adjacent calendar day locally. |
 
-Normal mode listens for a follow-up for 20 seconds after a spoken answer. Halo Desk stays in command mode while listening. Other voices nearby could trigger actions. Use **Preview only** for a practice session. Turn it off before activating the camera by voice. The camera and hand tracking run locally. The app restricts network connections from the camera view to its local service. In testing, the browser blocked a MediaPipe telemetry request to Google and hand tracking continued. The build fetches the pinned hand model once and verifies its checksum. No camera frames are saved.
+Normal mode listens for a follow-up for 20 seconds after a spoken answer. Halo Desk stays in command mode while listening. Other voices nearby could trigger actions. Use **Preview only** for a practice session. Turn it off before activating the camera by voice. The video feed stays on the device. No camera frames are saved or sent to the model. Open the optional 3D model library by voice. See the [owner review](OWNER-REVIEW.md) for gesture and study commands.
+
+Silero checks the sound for human speech before transcription. Short, unaddressed greetings require a second recognition check. This reduces false activations from non-speech sounds. It cannot separate a nearby person's voice from yours.
 
 The first response time in the voice panel runs from the last detected speech frame to a visible answer, command result or interruption. It includes silence detection and recognition. App loading and full spoken playback take additional time. Short commands use a lightweight recognizer first. Searches and unfamiliar words go through the larger local recognizer when installed.
 
@@ -51,7 +52,6 @@ An earlier run of the same question took 2,119 ms to text and 4,514 ms to playba
 | “Ask ChatGPT to design a calculator”, “Ask Claude to explain recursion” | Read back a request. After opening an assistant, “Type this prompt” also accepts follow-up dictation. |
 | “Draft an email”, “Draft a WhatsApp message” | Collect an email address or international phone number, subject when applicable and message. |
 | “Change the message to …”, “Yes, confirm”, “Cancel” | Correct, approve or discard the pending request. Each turn has a 90-second timeout. |
-| “Freeze model”, “Spin model”, “Wireframe mode”, “Solid mode”, “Scan model” | Pause or resume rotation, change rendering or replay the visual scan in Halo Desk. |
 
 Confirmation opens a browser link containing the prompt or draft, which can appear in browser history. Chat services may submit the prompt immediately or require input. Check the destination for the result. Use the final Send control in Gmail or WhatsApp. A fully automated message send and verification of generated projects are later roadmap items.
 
@@ -89,7 +89,7 @@ Web destinations request a browser tab and may open another copy. Opening a dest
 
 ## Evidence and limits
 
-The automated cold-start test opened the listener with a simulated mic and checked tray creation, window reveal and mute. The Halo Desk test used synthetic speech and a simulated camera. It verified wake, switching, model changes, zoom, the command guide, camera release, simulated WhatsApp launch timing and stop during playback and a pending question. The gesture tests used synthetic hand coordinates. Real hand tracking, voice accuracy in your room and automatic launch after a Windows sign-in still need a personal trial.
+The automated Halo Desk test uses synthetic speech and a simulated camera. It checks wake from the tray, opening animation and audio playback state, switching modes, hiding and restoring the preview, camera release, showing the command guide, simulated app launch and interruption. Unit tests cover clock phrases, calendar boundaries and rejection of synthetic noise. Check speech accuracy in your room, camera framing and sign-in launch on your next Windows session.
 
 The command tests matched all 20 sample phrases to the intended destination. That measures parsing. The desktop voice test used simulated speech and forced previews. It checked both agents, spoken launch and search, file-picker intent, interruption, clap, mute and local answers. A separate live Windows test opened Calculator and verified that switching reused the same window. The study test used the real local model with the example above and no cloud calls.
 

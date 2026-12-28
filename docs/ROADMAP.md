@@ -17,9 +17,9 @@ Build a personal Windows assistant that listens, understands the active screen a
 
 ### 05 · Hands-free launch, Halo Desk and app commands
 
-Keep the Earth interface as Normal mode. Add a tray listener, local camera overlay, three 3D models, a command guide and faster interruptions. Preserve app previews, the PDF picker and the pasted-line tutor.
+Keep the Earth interface as Normal mode. Add a tray listener, a hands-free Halo Desk with an animated Entity, a command guide and faster interruptions. Activate the local camera on request. Preserve app previews, the PDF picker and the pasted-line tutor.
 
-**Try it** — Say “Jarvis, wake up”, “Activate Halo Desk”, then “Next model”. Pinch to move it. Return to Normal mode, open WhatsApp and interrupt a reply.
+**Try it** — Say “Jarvis, wake up”, “Activate Halo Desk”, then “Show commands”. Say “Activate cam” to enable hand tracking, then “Camera off” to release it. Return to Normal mode, open WhatsApp and interrupt a reply.
 
 **Pass when** — Wake from the tray, release the camera on exit and pass 19 of 20 spoken app trials. Measure end-of-speech delay and incorrect actions on the real laptop.
 

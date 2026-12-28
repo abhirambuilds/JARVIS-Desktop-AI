@@ -132,10 +132,8 @@ module.exports=async function(win,app,root) {
     console.log('Smoke passed')
     app.quit()
   } catch(e){
-    await shot('failure')
+    await shot('failure').catch(error=>console.warn('Diagnostic screenshot unavailable',error.message))
     console.log(await ui('document.body.innerText'))
     throw e
   }
 }
-
-

@@ -51,6 +51,20 @@ module.exports = async function voiceSmoke(win, app, root) {
     await click('Stop reply')
     await click('Enable mic')
     await stage('Standby')
+    if(process.env.JARVIS_DATE_ONLY){
+      await click('Talk')
+      for(const speaker of ['jarvis','friday']){
+        await stage('Listening for a command')
+        await ui("window.sayForJarvis(\"What is today's date?\",'"+speaker+"')")
+        await stage('Speaking')
+        console.log('Clock check',speaker,await ui("window.lastFixture"),await reply())
+        const date=await ui("new Intl.DateTimeFormat('en-US',{dateStyle:'full'}).format(new Date())")
+        assert.ok((await reply()).includes(date))
+        await click('Stop reply')
+      }
+      app.quit()
+      return
+    }
     // An isolated clap and ordinary speech both stay in standby.
     await ui("document.querySelector('.voice-options > .voice-select input[type=checkbox]').click()")
     await ui('window.clapForJarvis()')
@@ -65,6 +79,10 @@ module.exports = async function voiceSmoke(win, app, root) {
     await ui("window.quietWake")
     await stage('Listening for a command')
     assert.equal(await active(),'JARVIS')
+    await ui('window.waveForJarvis()')
+    await wait(800)
+    assert.equal(await reply(),undefined)
+    assert.equal(await ui("document.querySelector('.voice-status').innerText.includes('Listening')"),true)
     await say('What time is it?')
     await stage('Speaking')
     assert.match(await ui("document.querySelector('.voice-panel').innerText"),/It is \d/)
@@ -116,6 +134,12 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Speaking')
     await say('Jarvis, stop.')
     await stage('Listening for a command')
+    await say("What is today's date?")
+    await stage('Speaking')
+    const today=await ui("new Intl.DateTimeFormat('en-US',{dateStyle:'full'}).format(new Date())")
+    console.log('Date test',await ui("window.lastFixture"),await reply())
+    assert.ok((await reply()).includes(today),await reply())
+    await click('Stop reply')
     await say('Why does the moon have phases?')
     await until("document.querySelector('.voice-status')?.innerText.includes('Speaking')", 85000)
     console.log('Local answer',await ui("document.querySelector('.voice-status small')?.innerText+' / '+document.querySelector('.voice-timing')?.innerText"))

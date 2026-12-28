@@ -12,6 +12,7 @@ module.exports=async function standbySmoke(win,app){
   }
   win.webContents.setAudioMuted(true)
   if(process.argv.includes('--hands-free')){
+    await until("document.querySelector('.reveal.opening audio')?.currentTime>0.05")
     await until("document.querySelector('.voice-status')?.innerText.includes('Listening')")
     assert.equal(win.isVisible(),true)
     assert.equal(win.isMinimized(),false)

@@ -1,6 +1,6 @@
 import {useState,useEffect} from 'react'
 import {X} from 'lucide-react'
-import {deskCommands,transforms} from './desk-commands'
+import {deskCommands} from './desk-commands'
 import type {VoiceController} from './voice'
 
 export function CommandGuide({voice,close,section}:{voice:VoiceController;close:()=>void;section:string}){
@@ -22,7 +22,7 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         <button key={id} data-gesture={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>
       {tab==='guide' && <div className="guide-columns"><div>
         <h3>Conversation</h3>
-        {phrases(['Jarvis, wake up','Friday, wake up','Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Hello','Who are you?','Time','Date','Status','Help'])}
+        {phrases(['Jarvis, wake up','Friday, wake up','Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Hello','Who are you?','What time is it?', "What is today’s date?" ,'Status','Help'])}
         <p>With Clap after name enabled, say either name and clap once.</p>
         <h3>Workspace</h3>
         {phrases(['Activate Halo Desk','Normal mode','Background mode','Mute microphone','Jarvis, switch off'])}
@@ -45,15 +45,16 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         <p>Review the request before sharing. Your browser opens the prompt or draft after confirmation. Send messages in the destination app.</p>
       </div><div>
         <h3>Search and study</h3>
-        {phrases(['Search Google for …','Search YouTube for …','Open study material','Close study material'])}
+        {phrases(['Study screen','Search Google for …','Search YouTube for …','Open study material','Close study material'])}
         <h3>Media</h3>
-        {phrases(['Volume up','Volume down','Toggle mute','Play pause','Next track','Previous track'])}
+        {phrases(['Volume up','Volume down','Increase volume','Decrease volume','Toggle mute','Mute audio','Play pause','Next track','Previous track'])}
       </div></div>}
       {tab==='tools' && <>
-        <h3>Activate Halo Desk</h3>
-        {phrases(transforms.map(key=>deskCommands[key][0]))}
-        <p>Pinch away from controls to move. Pinch with both hands to scale and turn. Point and pinch over a tool to select it.</p>
-        <p>Say “Normal mode” to exit and release the camera.</p>
+        <h3>Entity Halo Mode (Hands-Free)</h3>
+        {phrases([deskCommands.halo[0],deskCommands.camOn[0],deskCommands.noPreview[0],deskCommands.preview[0],deskCommands.retry[0],deskCommands.camOff[0],deskCommands.normal[0]])}
+        {phrases(['Calibrate reach','Use left hand','Show study panel','Select entity','Snap left','Snap right','Lock panel','Unlock panel','Pause gestures','Resume gestures','Reset layout','Close panels','Train gestures','Open model library','Study screen'])}
+        <p>Halo mode opens the live Entity AI core with the camera off so you stay fully hands-free by voice. Say “Activate cam” inside Halo mode to turn on the mirrored AR camera and local finger control.</p>
+        <p>With the camera on, pinch quick-dock orbs to open apps, pinch empty space to drag The Entity, pinch with both hands to scale and rotate it, or hold an open palm to pause speech. Say “Camera off” to release the camera while keeping Halo mode active, or “Normal mode” to return to desktop mode.</p>
       </>}
       <p className="guide-tip">Say “Hide commands” to return.</p>
     </section>

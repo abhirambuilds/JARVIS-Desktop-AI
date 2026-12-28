@@ -1,0 +1,339 @@
+.p9-desk {
+  position: fixed;
+  inset: 74px 20px 20px;
+  z-index: 46;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(290px, 340px);
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(72, 198, 255, 0.34);
+  background: linear-gradient(155deg, rgba(4, 18, 36, 0.94), rgba(1, 7, 16, 0.97) 75%);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.7), 0 0 36px rgba(20, 134, 255, 0.14), inset 0 1px 0 rgba(164, 226, 255, 0.14);
+  backdrop-filter: blur(16px);
+  color: #e8f5ff;
+  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  animation: p9Enter 0.3s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+.p9-desk * {
+  box-sizing: border-box;
+}
+
+.p9-viewport {
+  position: relative;
+  min-height: 300px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(68, 178, 255, 0.24);
+  background: radial-gradient(ellipse at 50% 42%, #07203a 0%, #020b18 60%, #01040a 100%);
+  cursor: grab;
+}
+
+.p9-viewport:active {
+  cursor: grabbing;
+}
+
+.p9-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.p9-vp-hud {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.p9-vp-foot {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font: 10.5px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  color: #93c7e8;
+  pointer-events: none;
+}
+
+.p9-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 600 10px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 198, 120, 0.5);
+  background: rgba(68, 42, 12, 0.72);
+  color: #ffdba8;
+}
+
+.p9-badge.live {
+  border-color: rgba(88, 232, 255, 0.58);
+  background: rgba(8, 56, 86, 0.76);
+  color: #a6efff;
+}
+
+.p9-badge.ok {
+  border-color: rgba(94, 240, 192, 0.58);
+  background: rgba(10, 68, 54, 0.74);
+  color: #a2ffdf;
+}
+
+.p9-badge.cancelled {
+  border-color: rgba(255, 134, 118, 0.58);
+  background: rgba(82, 24, 28, 0.74);
+  color: #ffc6bc;
+}
+
+.p9-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  text-align: center;
+  color: #a4cae4;
+  font-size: 13px;
+}
+
+.p9-side {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.p9-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.p9-eyebrow {
+  font: 600 10px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #77dfff;
+}
+
+.p9-head h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #f0faff;
+}
+
+.p9-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(112, 198, 255, 0.28);
+  background: rgba(12, 42, 72, 0.55);
+  color: #cdeaff;
+  cursor: pointer;
+}
+
+.p9-icon-btn:hover:enabled {
+  border-color: rgba(112, 224, 255, 0.75);
+  background: rgba(20, 68, 112, 0.74);
+  color: #fff;
+}
+
+.p9-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(84, 184, 255, 0.2);
+  background: rgba(4, 18, 36, 0.62);
+}
+
+.p9-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.p9-between {
+  justify-content: space-between;
+}
+
+.p9-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 29px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(102, 188, 255, 0.28);
+  background: rgba(10, 38, 66, 0.65);
+  color: #cde8fc;
+  font: 600 11.5px 'Space Grotesk', system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.p9-btn:hover:enabled {
+  border-color: rgba(112, 224, 255, 0.74);
+  background: rgba(18, 68, 110, 0.8);
+  color: #f4fcff;
+}
+
+.p9-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.p9-btn-primary {
+  border-color: rgba(84, 218, 255, 0.72);
+  background: linear-gradient(135deg, rgba(16, 98, 148, 0.86), rgba(10, 58, 108, 0.86));
+  color: #f0fbff;
+}
+
+.p9-btn-danger {
+  border-color: rgba(255, 134, 112, 0.42);
+  background: rgba(74, 24, 28, 0.5);
+  color: #ffc5b8;
+}
+
+.p9-btn[aria-pressed='true'] {
+  border-color: rgba(104, 232, 255, 0.88);
+  background: rgba(18, 92, 136, 0.82);
+  color: #fff;
+}
+
+.p9-desk button:focus-visible,
+.p9-desk input:focus-visible,
+.p9-desk select:focus-visible {
+  outline: 2px solid #5fd8ff;
+  outline-offset: 2px;
+}
+
+.p9-select {
+  width: 100%;
+  min-height: 29px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(98, 184, 255, 0.28);
+  background: rgba(2, 12, 26, 0.88);
+  color: #eaf7ff;
+  font: 12px 'Space Grotesk', system-ui, sans-serif;
+}
+
+.p9-dims {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.p9-dim-box {
+  padding: 6px 7px;
+  border-radius: 7px;
+  background: rgba(8, 28, 52, 0.62);
+  border: 1px solid rgba(82, 178, 255, 0.16);
+}
+
+.p9-dim-box span {
+  display: block;
+  font: 9.5px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  color: #82b4d6;
+  text-transform: uppercase;
+}
+
+.p9-dim-box strong {
+  display: block;
+  margin-top: 2px;
+  font: 600 12px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  color: #ecf8ff;
+}
+
+.p9-mono {
+  font: 10.5px var(--mono, 'IBM Plex Mono', Consolas, monospace);
+  color: #9dc5e2;
+}
+
+.p9-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(18, 46, 74, 0.88);
+  overflow: hidden;
+}
+
+.p9-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #1670e8, #44d2ff, #8cffe2);
+  transition: width 90ms linear;
+}
+
+.p9-note {
+  margin: 0;
+  font-size: 11px;
+  color: #9dc2de;
+  line-height: 1.45;
+}
+
+.p9-note.error {
+  color: #ffbeb0;
+}
+
+.p9-file-label {
+  position: relative;
+  overflow: hidden;
+}
+
+.p9-file-label input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 860px) {
+  .p9-desk {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .p9-viewport {
+    min-height: 240px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p9-desk,
+  .p9-bar > i,
+  .p9-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes p9Enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

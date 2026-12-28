@@ -28,10 +28,16 @@ test('camera mapping, pinch hysteresis, drag, two-hand scaling and release',()=>
 import {TaskFlow} from '../src/tasks.ts'
 
 test('guide tolerates common speech variants without interpreting unrelated phrases',()=>{
-  for(const text of ['show command','show comments','show me all the commands','show voice commands','display commands','show me the commands']){
+  for(const text of ['show command','show comments','show me all the commands','show me all available commands','show voice commands','display commands','show me the commands']){
     assert.equal(deskAction(text),'guide',text)
   }
   assert.equal(deskAction('never show commands'),undefined)
+  // Stale 3D demonstration model commands must not exist in Phase 05 Halo Desk.
+  assert.equal(deskAction('rotate left'),'turnLeft')
+  assert.equal(deskAction('luck panel'),'lock')
+  for(const stale of ['spin model','freeze model','wireframe mode','solid mode','next model','previous model','zoom in']){
+    assert.equal(deskAction(stale),undefined,stale)
+  }
 })
 
 test('a task is shared only on one explicit confirmation',()=>{
@@ -53,4 +59,14 @@ test('email draft asks for each field and uses the corrected version',()=>{
     assert.equal(tasks.turn(text,false).task,undefined)
   }
   assert.deepEqual(tasks.turn('yes',false).task,{service:'Gmail',recipient:'sam@example.com',subject:'Exam',content:'See you Friday'})
+
+  // Recipient and subject corrections must update the draft instead of cancelling it.
+  const t2=new TaskFlow()
+  for(const text of ['send an email to my professor','old at example dot edu','Lab 1','Submitting today',
+    'change the recipient to prof at example dot edu','change the subject to Lab 2']){
+    assert.equal(t2.turn(text,false).task,undefined)
+  }
+  assert.deepEqual(t2.turn('do it',false).task,{service:'Gmail',recipient:'prof@example.edu',subject:'Lab 2',content:'Submitting today'})
+  t2.turn('draft a whatsapp message',false)
+  assert.equal(t2.turn("don't do it",false).message,'Cancelled.')
 })

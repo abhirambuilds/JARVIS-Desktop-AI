@@ -36,7 +36,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
     </div>
     <div className="voice-status" aria-live="polite">
       <span className={status.mic ? 'voice-lamp live' : 'voice-lamp'}/>
-      {labels[status.stage]}
+      {status.pendingApproval ? 'Waiting for approval' : status.interrupted ? 'Interrupted' : labels[status.stage]}
       {status.mic && <small>{status.latency ? 'Text '+status.latency+' ms' : 'Mic on'}</small>}
     </div>
     {status.audioLatency && <small className="voice-timing">Speech began in {status.audioLatency} ms</small>}
@@ -92,6 +92,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       {status.mic && <small className="voice-device" title={status.deviceName}>{status.deviceName}</small>}
       <div className="voice-select">
         <label><input type="checkbox" checked={status.clap} onChange={event=>voice.setClap(event.target.checked)}/> Clap after name</label>
+        <label><input type="checkbox" checked={status.sfxEnabled} onChange={event=>voice.setSfx(event.target.checked)}/> SFX</label>
         <button disabled={status.stage==='starting'} onClick={()=>void voice.preview()}><Volume2/>Preview</button>
       </div>
     </div>

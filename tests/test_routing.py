@@ -1,3 +1,4 @@
+import datetime as dt
 import json
 import unittest
 from types import SimpleNamespace
@@ -6,7 +7,17 @@ from unittest.mock import AsyncMock, patch
 import httpx
 from pydantic import ValidationError
 
-from routing import Answer, LocalAction, RouteRequest, Router, decide, short_question
+from routing import (
+    Answer,
+    LocalAction,
+    RouteRequest,
+    Router,
+    clock_reply,
+    decide,
+    safe_math_reply,
+    short_question,
+    unsupported_realtime_reply,
+)
 
 PUBLIC = "Plan a short beginner workshop on data visualization."
 PRIVATE = "Private project note: the timeline for Zebra Workshop is under review."
@@ -59,8 +70,51 @@ class RouteDecisionTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             RouteRequest.model_validate({"text": PUBLIC, "cloud_consent": "true"})
 
+    def test_clock_math_and_realtime_routing(self):
+        fixed = dt.datetime(2026, 12, 31, 12, 0, 0)
+        self.assertEqual(clock_reply("What is today is day?", fixed), "Today is Thursday, December 31, 2026.")
+        self.assertEqual(clock_reply("What is to day's day?", fixed), "Today is Thursday, December 31, 2026.")
+        self.assertEqual(clock_reply("What is today's date?", fixed), "Today is Thursday, December 31, 2026.")
+        self.assertEqual(clock_reply("What is tomorrow's date?", fixed), "Tomorrow is Friday, January 1, 2027.")
+        self.assertEqual(clock_reply("What was yesterday's date?", fixed), "Yesterday was Wednesday, December 30, 2026.")
+        self.assertEqual(clock_reply("What is next month?", fixed), "Next month is January 2027.")
+        self.assertEqual(clock_reply("What is next year?", fixed), "Next year is 2027.")
+        self.assertEqual(clock_reply("What day is the day after tomorrow?", fixed),
+                         "The day after tomorrow is Saturday, January 2, 2027.")
+        self.assertIsNone(clock_reply("Today is my birthday", fixed))
+        self.assertIsNone(clock_reply("What is time complexity?", fixed))
+
+        self.assertEqual(safe_math_reply("What is 2.5 + 1?"), "2.5 + 1 equals 3.5.")
+        self.assertEqual(safe_math_reply("What is 12 percent of 250?"), "(12 / 100) * 250 equals 30.")
+        self.assertEqual(safe_math_reply("10 divided by 0"), "Division by zero is undefined.")
+        self.assertEqual(safe_math_reply("What is the square root of 144?"), "The square root of 144 is 12.")
+        for unsafe in ("__import__('os').system('echo hi')", "2 ** 99999", "open('/etc/passwd')", "What is 42?"):
+            self.assertIsNone(safe_math_reply(unsafe), unsafe)
+
+        self.assertIn("live internet data", unsupported_realtime_reply("What is the weather today?"))
+        self.assertIsNone(unsupported_realtime_reply("Search Google for weather today"))
+
+        for direct_q in ("What is today is day?", "What is tomorrow's date?", "What is 2.5 + 1?", "What is the weather today?"):
+            with self.subTest(direct_q=direct_q):
+                self.assertEqual(decide(RouteRequest(text=direct_q, mode="public", cloud_consent=True), True)[0], "direct")
+
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_direct_calendar_and_math_skip_llm(self):
+        router = self.router()
+        router.cloud = AsyncMock()
+        date_res = await router.run(RouteRequest(text="What is today is day?", voice="friday"))
+        math_res = await router.run(RouteRequest(text="What is 15 * 8?", voice="jarvis"))
+        live_res = await router.run(RouteRequest(text="What is the latest news?", voice="friday"))
+        today = dt.datetime.now().strftime("%A, %B %d, %Y").replace(" 0", " ")
+        self.assertEqual(date_res["attempts"], ["direct"])
+        self.assertEqual(date_res["result"]["answer"], f"Today is {today}.")
+        self.assertEqual(math_res["attempts"], ["direct"])
+        self.assertEqual(math_res["result"]["answer"], "15 * 8 equals 120.")
+        self.assertEqual(live_res["attempts"], ["direct"])
+        self.assertIn("live internet data", live_res["result"]["answer"])
+        router.local.assert_not_called()
+        router.cloud.assert_not_called()
     async def test_streamed_answer_requires_a_valid_final_message(self):
         for done, extra in ((True, False), (False, False), (True, True)):
             with self.subTest(done=done, extra=extra):

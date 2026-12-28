@@ -1,0 +1,23 @@
+.panel-switch{position:absolute;right:24px;top:84px;z-index:12;display:grid;justify-items:end;gap:6px}
+.panel-switch small,.panel-label b{font:11px var(--mono);letter-spacing:.11em;color:#86eafc;text-transform:uppercase}
+.panel-switch small{background:#071628de;padding:4px 8px;border-radius:5px}
+.panel-menu,.float-panel,.panel-feedback{border:1px solid #72eaff61;border-radius:16px;background:linear-gradient(125deg,#102b40f5,#040e21f5);box-shadow:0 16px 50px #0008;padding:16px}
+.panel-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.panel-feedback{position:absolute;top:12%;left:50%;translate:-50%;z-index:13;color:white}
+.float-panel{position:absolute;max-height:60vh;overflow:auto;width:min(31vw,420px);color:#c4efff}
+.panel-label{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.panel-label b{margin-right:auto}
+.float-panel textarea{resize:vertical;width:100%;height:18vh;min-height:84px;background:#040c19a6;border:1px solid #51cdf449;border-radius:8px;padding:12px;color:white;font:16px/1.5 inherit;margin-bottom:12px}
+.float-panel.parts{width:min(46vw,640px)}
+.halo .hand-overlay{z-index:10;pointer-events:none}
+
+.halo .float-panel.parts{width:66vw;max-height:72vh;height:68vh;padding:9px 13px;display:flex;flex-direction:column;overflow:hidden}
+.halo .float-panel.parts .p9-desk{position:relative;inset:auto;height:calc(100% - 46px);grid-template-columns:minmax(0,1fr) minmax(275px,36%);width:100%;padding:8px;overflow:auto}
+.halo .parts .p9-side{min-height:0}
+.halo .parts .panel-label{margin:0 0 7px}
+.halo .parts .p9-viewport{min-height:240px}
+.halo .parts .p9-vp-foot{font-size:10px}
+.halo .parts .p9-viewport canvas{position:static}
+.halo:has(.parts) .halo-dock{opacity:0;pointer-events:none}
+.halo:has(.parts) .panel-switch{top:8px;right:12px}
+.halo:has(.parts) .camera-tools{display:none}

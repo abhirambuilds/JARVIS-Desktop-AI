@@ -1,0 +1,26 @@
+.approval-card{position:fixed;left:50%;bottom:26px;translate:-50% 0;z-index:45;width:min(480px,92vw);padding:16px 18px;border-radius:14px;background:linear-gradient(145deg,#0d2538f2,#06111ff2);border:1px solid #6be4ff66;box-shadow:0 20px 60px #000b;backdrop-filter:blur(14px);color:#effaff;display:grid;gap:10px}
+.approval-card.risk-sensitive{border-color:#ff9b6688}
+.approval-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.approval-badge{display:inline-flex;align-items:center;gap:6px;font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#8ef4ff}
+.approval-card.risk-sensitive .approval-badge{color:#ffbc94}
+.approval-badge svg{width:14px;height:14px}
+.approval-timer{font:12px var(--mono);color:#b7d9ec;padding:2px 8px;border-radius:999px;border:1px solid #6be4ff33;background:#082033}
+.approval-body strong{display:block;font-size:15px;letter-spacing:.02em;color:#f5fcff}
+.approval-body p{margin:4px 0 0;font-size:13px;line-height:1.45;color:#c9dfee;overflow-wrap:anywhere}
+.approval-body dl{margin:8px 0 0;display:grid;gap:4px}
+.approval-body dl div{display:grid;grid-template-columns:76px 1fr;gap:8px;font-size:12px}
+.approval-body dt{color:#81b2ce;text-transform:capitalize;font-family:var(--mono)}
+.approval-body dd{margin:0;color:#eaf6ff;overflow-wrap:anywhere}
+.approval-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #6be4ff24}
+.approval-foot small{font-size:11px;color:#99bfd6}
+.approval-actions{display:flex;gap:8px}
+.approval-actions button{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:6px 12px;border-radius:8px;cursor:pointer}
+.approval-actions svg{width:14px;height:14px}
+.approval-confirm{background:#125973;border:1px solid #72ebff88;color:#f2fdff}
+.approval-cancel{background:#102234;border:1px solid #6894b344;color:#cde0ed}
+.approval-card{animation:approvalRise .32s cubic-bezier(.16,.84,.3,1) both,approvalPulse 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.approval-card{animation:none!important}}
+@keyframes approvalRise{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes approvalPulse{0%,100%{box-shadow:0 20px 60px #000b,0 0 16px #3ac6ff1a}50%{box-shadow:0 20px 60px #000b,0 0 32px #3ac6ff44}}
+
+.approval-body{overflow:auto;max-height:45vh}

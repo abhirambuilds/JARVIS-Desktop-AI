@@ -418,3 +418,372 @@
 .reveal.reduced .mic-level i { transition: none; }
 .voice-input select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .voice-device { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* === Futuristic desktop holographic polish (disabled under .reduced) === */
+.reveal-top { position: relative; }
+.reveal-top::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: .55;
+  animation: hudSweep 7s linear infinite;
+  pointer-events: none;
+}
+.stage-reticle::before,
+.stage-reticle::after {
+  content: '';
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--accent) 34%, transparent);
+  animation: reticleOrbit 34s linear infinite;
+  pointer-events: none;
+}
+.stage-reticle::after {
+  inset: 8%;
+  border-style: solid;
+  border-color: transparent color-mix(in srgb, var(--accent) 38%, transparent);
+  animation: reticleOrbitRev 22s linear infinite;
+}
+.workspace-panel {
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.voice-panel {
+  overflow: auto;
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.voice-panel::before {
+  content: '';
+  position: absolute;
+  inset: -120% -30%;
+  background: linear-gradient(120deg, transparent 42%, color-mix(in srgb, var(--accent) 12%, transparent) 50%, transparent 58%);
+  animation: panelShimmer 8s ease-in-out infinite;
+  pointer-events: none;
+}
+.workspace-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(120deg, transparent 35%, color-mix(in srgb, var(--accent) 13%, transparent) 50%, transparent 65%);
+  background-size: 260% 100%;
+  animation: edgeGlint 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes edgeGlint {
+  0%, 60% { background-position: 140% 0; opacity: 0; }
+  74% { opacity: 1; }
+  100% { background-position: -60% 0; opacity: 0; }
+}
+.reveal.speaking .voice-panel {
+  border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+  box-shadow: 0 15px 52px #02050da3, 0 0 calc(16px + 34px * var(--voice-level, 0)) color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 #b5ddff3d;
+}
+.reveal.listening .voice-lamp.live {
+  animation: lampPulse 1.35s ease-in-out infinite;
+}
+.reveal.thinking .reveal-brand svg {
+  animation: reticleOrbit 4.5s linear infinite;
+}
+.reveal .signal-bars i {
+  transition: opacity .08s ease-out, transform .08s ease-out;
+}
+.reveal.reduced .reveal-top::after,
+.reveal.reduced .stage-reticle::before,
+.reveal.reduced .stage-reticle::after,
+.reveal.reduced .workspace-panel::before,
+.reveal.reduced .voice-panel::before,
+.reveal.reduced .voice-lamp.live,
+.reveal.reduced .reveal-brand svg {
+  animation: none !important;
+}
+@keyframes hudSweep {
+  0% { transform: translateX(-60%); opacity: 0; }
+  35%, 65% { opacity: .65; }
+  100% { transform: translateX(60%); opacity: 0; }
+}
+@keyframes reticleOrbit { to { transform: rotate(360deg); } }
+@keyframes reticleOrbitRev { to { transform: rotate(-360deg); } }
+@keyframes panelShimmer {
+  0%, 62% { transform: translate(-45%, -10%); opacity: 0; }
+  75% { opacity: 1; }
+  100% { transform: translate(45%, 10%); opacity: 0; }
+}
+@keyframes lampPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: .62; }
+}
+/* === 10x Futuristic Opening Sequence & All-App Choreography === */
+.starfield { animation: starDrift 48s ease-in-out infinite alternate; }
+.flight-deck div { animation: gridGlide 16s linear infinite; }
+.reveal-bottom { position: relative; }
+.reveal-bottom::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 68%, transparent), transparent);
+  animation: hudSweep 9s linear infinite reverse;
+  pointer-events: none;
+}
+.reveal button {
+  position: relative;
+  overflow: hidden;
+  transition: transform .18s ease, border-color .22s ease, background .22s ease, box-shadow .22s ease, color .18s ease;
+}
+.reveal button:hover:enabled {
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 0 10px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.reveal button:active:enabled { transform: scale(.97); }
+.voice-panel { animation: holoPanelIn .42s cubic-bezier(.16,.84,.3,1) both; }
+.desk-guide { animation: holoModalIn .34s cubic-bezier(.16,.84,.3,1) both; }
+.reveal-caption h1 { animation: captionReveal .65s cubic-bezier(.16,.84,.3,1) both; }
+.reveal.opening .reveal-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 48%, rgba(28,150,255,.10), transparent 52%);
+  animation: auroraPulse 4s ease-in-out infinite;
+}
+.opening-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.opening-compass {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(68vh, 64vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(56, 190, 255, .18);
+  background:
+    conic-gradient(from 0deg, transparent 0 12deg, rgba(84,210,255,.28) 12.6deg, transparent 13.4deg,
+      transparent 90deg, rgba(84,210,255,.32) 90.6deg, transparent 91.4deg,
+      transparent 180deg, rgba(84,210,255,.28) 180.6deg, transparent 181.4deg,
+      transparent 270deg, rgba(84,210,255,.32) 270.6deg, transparent 271.4deg);
+  mask-image: radial-gradient(circle, transparent 48%, #000 48.5%, #000 50.5%, transparent 51%);
+  animation: compassSpin 18s linear infinite, compassDeploy 1.4s cubic-bezier(.16,.84,.3,1) both;
+}
+.opening-scan-beam {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 12%;
+  height: 2px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(50,200,255,.85), rgba(190,248,255,.95), rgba(50,200,255,.85), transparent);
+  box-shadow: 0 0 28px rgba(48,200,255,.65);
+}
+.reveal[data-chapter="night"] .opening-scan-beam,
+.reveal[data-chapter="earth"] .opening-scan-beam {
+  animation: earthScan 2.2s ease-in-out infinite;
+}
+.opening-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(44vh, 42vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(.2);
+  border-radius: 50%;
+  border: 2px solid rgba(72, 208, 255, .75);
+  box-shadow: 0 0 42px rgba(44, 178, 255, .45), inset 0 0 32px rgba(44, 178, 255, .28);
+  opacity: 0;
+}
+.reveal[data-chapter="earth"] .opening-shockwave,
+.reveal[data-chapter="separate"] .opening-shockwave,
+.reveal[data-chapter="dock"] .opening-shockwave {
+  animation: shockExpand 1.35s cubic-bezier(.14,.84,.28,1) both;
+}
+.opening-rail {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 10px;
+  font: 10px var(--mono);
+  letter-spacing: .18em;
+  color: rgba(112, 214, 255, .64);
+  text-shadow: 0 0 12px rgba(40, 170, 255, .35);
+  animation: railReveal .85s ease-out both;
+}
+.opening-rail.left { left: clamp(20px, 4vw, 56px); border-left: 1px solid rgba(64,195,255,.35); padding-left: 12px; }
+.opening-rail.right { right: clamp(20px, 4vw, 56px); text-align: right; border-right: 1px solid rgba(64,195,255,.35); padding-right: 12px; }
+.reveal.opening .reveal-caption progress::-webkit-progress-value { box-shadow: 0 0 14px var(--accent); }
+.reveal.listening::before,
+.reveal.thinking::before,
+.reveal.speaking::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%);
+  animation: auroraPulse 3.6s ease-in-out infinite;
+}
+.reveal.reduced .starfield,
+.reveal.reduced .flight-deck div,
+.reveal.reduced .reveal-bottom::before,
+.reveal.reduced .voice-panel,
+.reveal.reduced .desk-guide,
+.reveal.reduced .reveal-caption h1,
+.reveal.reduced::before {
+  animation: none !important;
+  transition: none !important;
+}
+@keyframes starDrift {
+  from { transform: scale(1) translate3d(0,0,0); opacity: .58; }
+  to { transform: scale(1.06) translate3d(-12px, -8px, 0); opacity: .82; }
+}
+@keyframes gridGlide {
+  from { transform: rotateX(54deg) scale(1.32) translate3d(0, 0, 0); }
+  to { transform: rotateX(54deg) scale(1.32) translate3d(0, 45px, 0); }
+}
+@keyframes auroraPulse {
+  0%, 100% { opacity: .45; }
+  50% { opacity: .95; }
+}
+@keyframes compassSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes compassDeploy {
+  from { opacity: 0; scale: .45; }
+  to { opacity: .88; scale: 1; }
+}
+@keyframes earthScan {
+  0% { top: 14%; opacity: 0; }
+  15%, 85% { opacity: .85; }
+  100% { top: 76%; opacity: 0; }
+}
+@keyframes shockExpand {
+  0% { opacity: .9; transform: translate(-50%, -50%) scale(.28); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); }
+}
+@keyframes railReveal {
+  from { opacity: 0; letter-spacing: .32em; }
+  to { opacity: 1; letter-spacing: .18em; }
+}
+@keyframes holoPanelIn {
+  from { opacity: 0; transform: translateY(-50%) translateX(28px) scale(.94); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+}
+@keyframes holoModalIn {
+  from { opacity: 0; transform: scale(.93) translateY(14px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes captionReveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* === Opening Additions: Aperture Iris Blades, Orbiting Satellites, Boot Matrix, Tick Ruler === */
+.opening-iris {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(82vh, 78vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.opening-iris i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58%;
+  height: 1px;
+  transform-origin: left center;
+  transform: rotate(calc(var(--blade) * 60deg)) translateX(18%);
+  background: linear-gradient(90deg, rgba(64,198,255,.55), rgba(64,198,255,0));
+  opacity: .52;
+  animation: irisBladeOpen 3.4s cubic-bezier(.16,.84,.3,1) both;
+}
+.opening-orbits {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(64vh, 60vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  pointer-events: none;
+}
+.opening-orbits i,
+.opening-orbits b,
+.opening-orbits em {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 184, 255, .14);
+}
+.opening-orbits i::after,
+.opening-orbits b::after,
+.opening-orbits em::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #8be6ff;
+  box-shadow: 0 0 12px #36c4ff, 0 0 24px #1888ff;
+}
+.opening-orbits i { animation: satSpin 7.5s linear infinite; }
+.opening-orbits b { inset: -8%; transform: rotate(40deg); animation: satSpinRev 11s linear infinite; }
+.opening-orbits em { inset: 12%; border-style: dashed; border-color: rgba(78,205,255,.22); animation: satSpin 5.5s linear infinite; }
+.opening-matrix {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  z-index: 2;
+}
+.opening-matrix span {
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid rgba(64,170,255,.24);
+  background: rgba(4,16,34,.58);
+  font: 9.5px var(--mono);
+  letter-spacing: .14em;
+  color: rgba(124,186,232,.55);
+  transition: color .28s ease, border-color .28s ease, box-shadow .28s ease, background .28s ease;
+}
+.opening-matrix span.ok {
+  color: #9cffde;
+  border-color: rgba(88,240,196,.55);
+  background: rgba(10,60,52,.45);
+  box-shadow: 0 0 14px rgba(68,232,188,.22);
+}
+.opening-ruler {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 16%;
+  height: 8px;
+  opacity: .36;
+  background: repeating-linear-gradient(90deg, rgba(64,196,255,.7) 0 1px, transparent 1px 18px);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  animation: rulerFade 1.2s ease-out both;
+}
+@keyframes irisBladeOpen {
+  0% { transform: rotate(calc(var(--blade) * 60deg)) translateX(4%) scaleX(.35); opacity: .95; }
+  100% { transform: rotate(calc(var(--blade) * 60deg + 42deg)) translateX(34%) scaleX(1); opacity: .28; }
+}
+@keyframes satSpin { to { transform: rotate(360deg); } }
+@keyframes satSpinRev { to { transform: rotate(-360deg); } }
+@keyframes rulerFade { from { opacity: 0; transform: scaleX(.4); } to { opacity: .36; transform: scaleX(1); } }

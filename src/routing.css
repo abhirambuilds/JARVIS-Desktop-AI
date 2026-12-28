@@ -96,3 +96,15 @@
 .routing-answer:has(.routing-comparison) {grid-column:1/-1;}
 .routing-grid:has(.routing-comparison) {grid-template-columns:1fr;}
 @media(max-width:650px) {.routing-comparison {grid-template-columns:1fr;}}
+/* Futuristic Routing Lab motion */
+.routing-nav{position:relative;overflow:hidden}
+.routing-nav::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#56cfff,transparent);animation:routeSweep 7s linear infinite}
+.routing-card{animation:routeRise .45s cubic-bezier(.16,.84,.3,1) both;transition:border-color .25s ease,box-shadow .25s ease}
+.routing-card:hover{border-color:#64c8ff66;box-shadow:0 12px 52px #02071399,0 0 28px #269eff18}
+.routing-engines span{transition:border-color .2s ease,transform .2s ease}
+.routing-engines span:hover{border-color:#68d6ff99;transform:translateY(-1px)}
+.routing-run{box-shadow:0 0 18px #66d4ff33;transition:box-shadow .2s ease,transform .16s ease,background .16s ease}
+.routing-run:hover:enabled{box-shadow:0 0 28px #7ae0ff66;transform:translateY(-1px)}
+@media(prefers-reduced-motion:reduce){.routing-nav::after,.routing-card{animation:none!important}}
+@keyframes routeSweep{0%{transform:translateX(-70%)}100%{transform:translateX(70%)}}
+@keyframes routeRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}

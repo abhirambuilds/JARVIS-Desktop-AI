@@ -1,13 +1,17 @@
 import {useEffect, useRef, useState} from 'react'
 import {CommandGuide} from './command-guide'
+import {ApprovalCard} from './approval-card'
+import {ScreenStudy,type Selection} from './screen-study'
 import {HaloDesk} from './halo'
-import {transforms,type DeskAction} from './desk-commands'
+import type {EntityInput} from './entity-core'
+import {workspaceActions,type DeskAction} from './desk-commands'
 import {List, Video, Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
   Focus, Gauge, GitBranch, Layers3, Maximize, Mic, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
 import {ParticleField, type CoreInput} from './particles'
 import openingEffects from './assets/opening-effects.ogg'
 import {initialVoice, VoiceController} from './voice'
 import {VoicePanel} from './voice-panel'
+import {sfx} from './sfx'
 import './reveal.css'
 
 const openingMs = 11800
@@ -47,14 +51,29 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   const voice=useRef<VoiceController|null>(null)
   const [hidden,setHidden]=useState(initialLaunch==='arm')
   const [halo,setHalo]=useState(false)
+  const [camOn,setCamOn]=useState(false)
+  const [selection,setSelection]=useState<(Selection & {revision:number})|null>(null)
+  const selectionRevision=useRef(0)
   const [guide,setGuide]=useState(false)
   const [section,setSection]=useState('guide')
-  const [action,setAction]=useState<{key:DeskAction}|null>(null)
+  const [action,setAction]=useState<{key:DeskAction;seq:number}|null>(null)
   const ui=useRef<(key:DeskAction|'wake'|'sleep')=>void>(()=>{})
   ui.current=key=>{
     const v=voice.current
     if(!v)return
+    if(key==='screen'){
+      if(v.status.pendingApproval)return
+      finishOpening()
+      setGuide(false)
+      setHidden(false)
+      setSelection({revision:++selectionRevision.current})
+      if(hidden)void window.jarvis.setVisible(true)
+      return
+    }
+    if(key!=='wake')setSelection(null)
+    if(key==='skip'){finishOpening();return}
     if(key==='wake'){
+      if(!reduced && (hidden || (document.hidden && !halo))) beginOpening(true)
       if(hidden || document.hidden || !document.hasFocus()) void window.jarvis.setVisible(true)
       setHidden(false)
       setVoiceOpen(true)
@@ -70,9 +89,33 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
       setGuide(key!=='dismiss')
       return
     }
-    if(key!=='sleep' && transforms.includes(key)){
-      if(halo)setAction({key})
-      else setGuide(true)
+    if(key!=='sleep' && workspaceActions.has(key)){
+      if(!halo)ui.current('halo')
+      setGuide(false)
+      setAction({key,seq:performance.now()})
+      return
+    }
+    if(key==='preview'||key==='noPreview'||key==='retry'){
+      if(halo && camOn){setGuide(false);setAction({key,seq:performance.now()})}
+      else {setSection('tools');setGuide(true)}
+      return
+    }
+    if(key==='camOn'){
+      setGuide(false)
+      setAction(null)
+      finishOpening()
+      stopTone()
+      setPlaying(false)
+      if(compact)void toggleCompact()
+      setHalo(true)
+      setCamOn(true)
+      v.continuous=true
+      setVoiceOpen(true)
+      return
+    }
+    if(key==='camOff'){
+      setCamOn(false)
+      setAction(null)
       return
     }
     setGuide(false)
@@ -81,6 +124,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     stopTone()
     setPlaying(false)
     if(compact && key==='halo')void toggleCompact()
+    setCamOn(false)
     setHalo(key==='halo')
     v.continuous=key==='halo'
     setVoiceOpen(true)
@@ -91,7 +135,8 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   }
   function deskClick(key:DeskAction){
     ui.current(key)
-    if(key==='halo'||key==='normal')voice.current?.listen()
+    if(key==='halo' && !voice.current?.status.mic)void voice.current?.enable().then(()=>voice.current?.listen())
+    else if(key==='halo'||key==='normal'||key==='camOn'||key==='camOff')voice.current?.listen()
   }
   const voiceMode = {off:0, starting:2, standby:0, listening:1, processing:2, speaking:3}[voiceStatus.stage]
   const current = modes[voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode]
@@ -99,41 +144,78 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   const workspaceVisible=showWorkspace&&!compact&&(!opening||elapsed>=10650)
   const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)!
   const sceneInput=useRef<CoreInput>({openingAt:started,level:0,mode:0,voiceWaves:[]})
+  const entityInput=useRef<EntityInput>({voiceLevel:0,micLevel:0,mode:0,tiltX:0,tiltY:0,pulses:[]})
+  const reducedRef=useRef(reduced)
+  reducedRef.current=reduced
   const shell=useRef<HTMLDivElement>(null)
   const priorFullscreen=useRef(false)
   const audio=useRef<AudioContext|null>(null)
   const openingSound=useRef<HTMLAudioElement>(null)
   const animation=useRef(0)
   const windowChanging=useRef(false)
+  const lastChapterRef=useRef('')
   useEffect(()=>{
     const controller = new VoiceController(setVoiceStatus,(level,voiced)=>{
       shell.current?.style.setProperty('--mic-level', String(level))
+      entityInput.current.micLevel = level
       const waves=sceneInput.current.voiceWaves
       const now=performance.now()
       if (voiced && now-(waves[0]?.at ?? -Infinity)>145) {
         waves.unshift({at:now, strength:Math.min(1,level*1.65)})
         if (waves.length>4) waves.pop()
       }
-    },key=>ui.current(key))
+      if (voiced && now-(entityInput.current.pulses[0]?.at ?? -Infinity)>260) {
+        entityInput.current.pulses.unshift({at:now, strength:Math.min(0.85,level*1.25)})
+        if (entityInput.current.pulses.length>4) entityInput.current.pulses.pop()
+      }
+    },key=>ui.current(key),voiceLevel=>{
+      shell.current?.style.setProperty('--voice-level', String(voiceLevel))
+      sceneInput.current.level = voiceLevel
+      entityInput.current.voiceLevel = voiceLevel
+      const now=performance.now()
+      if (voiceLevel>0.30 && now-(entityInput.current.pulses[0]?.at ?? -Infinity)>210) {
+        entityInput.current.pulses.unshift({at:now, strength:Math.min(1,voiceLevel*1.25)})
+        if (entityInput.current.pulses.length>4) entityInput.current.pulses.pop()
+      }
+    })
     voice.current = controller
-    function arm(background:boolean){
-      finishOpening()
+    function arm(background:boolean, autoGreet=false){
+      if(background || reducedRef.current)finishOpening()
+      else beginOpening(true)
+      stopTone()
+      setPlaying(false)
       controller.sleep()
       setVoiceOpen(true)
       setGuide(false)
+      setCamOn(false)
       setHalo(false)
       controller.continuous=false
       setHidden(background)
       if (background) void window.jarvis.setVisible(false)
-      void controller.enable().then(()=>{if(!background) controller.listen()})
+      void controller.enable(background).then(()=>{
+        if(background)return
+        if(autoGreet)void controller.greet()
+        else controller.listen()
+      })
     }
+    const unbindStudy=window.jarvis.onStudy(payload=>{
+      if(controller.status.pendingApproval)return
+      ui.current('screen')
+      setSelection({...payload,revision:++selectionRevision.current})
+      if(controller.status.mic)controller.listen()
+    })
     const remove=window.jarvis.onDeskState(state=>{
-      if(state==='arm'||state==='listen')arm(state==='arm')
+      if(state==='arm'||state==='listen'||state==='autostart')arm(state==='arm',state==='autostart')
       if(state==='visible')setHidden(false)
+      if(state==='reopen')ui.current('wake')
+      if(state==='background'){
+        if(controller.status.mic){ui.current('hide');controller.sleep()}
+        else void window.jarvis.quit()
+      }
       if(state==='mute'){controller.mute();ui.current('mute')}
     })
     if(initialLaunch){arm(initialLaunch==='arm');onArmed()}
-    return ()=>{remove();controller.dispose();voice.current=null}
+    return ()=>{unbindStudy();remove();controller.dispose();voice.current=null}
   },[])
   useEffect(()=>{
     if(hidden && voiceStatus.stage==='off' && voiceStatus.error){
@@ -144,13 +226,15 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   },[hidden,halo,voiceStatus.error,voiceStatus.stage])
   useEffect(()=>{
     if(!halo)return
-    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!guide)deskClick('normal')}
+    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!guide&&!document.querySelector('.p8-trainer,.p9-desk,.approval-card'))deskClick('normal')}
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[halo,guide])
   useEffect(()=>{
-    sceneInput.current.mode=voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode
-  },[mode,voiceOpen,voiceMode,voiceStatus.error,voiceStatus.mic])
+    const nextMode = voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode
+    sceneInput.current.mode = nextMode
+    entityInput.current.mode = voiceStatus.interrupted ? 4 : nextMode
+  },[mode,voiceOpen,voiceMode,voiceStatus.error,voiceStatus.mic,voiceStatus.interrupted])
   useEffect(()=>{
     if (!voiceStatus.mic) sceneInput.current.voiceWaves.length=0
   },[voiceStatus.mic])
@@ -190,6 +274,16 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
 
   useEffect(()=>()=>stopTone(),[])
   useEffect(()=>{
+    if(!opening){lastChapterRef.current='';return}
+    if(chapter.id!==lastChapterRef.current){
+      lastChapterRef.current=chapter.id
+      if(openingAudible && voiceStatus.sfxEnabled && !reduced){
+        if(chapter.id==='earth'||chapter.id==='separate') sfx.play('boot')
+        else if(chapter.id==='dock') sfx.play('deploy')
+      }
+    }
+  },[opening,chapter.id,openingAudible,voiceStatus.sfxEnabled,reduced])
+  useEffect(()=>{
     const sound=openingSound.current
     if(started===null || !openingAudible || !sound) return
     let active=true
@@ -203,6 +297,9 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
       sound.pause()
     }
   },[started,openingAudible])
+  useEffect(()=>{
+    if(openingSound.current) openingSound.current.volume=voiceStatus.stage==='speaking'?.06:.83
+  },[voiceStatus.stage,started])
   useEffect(()=>{
     if(started===null) return
     let animationId=0
@@ -252,6 +349,10 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     if(reduced) return
     closeVoice()
     selectMode(0)
+    beginOpening(withAudio)
+  }
+
+  function beginOpening(withAudio:boolean){
     setSoundError('')
     setOpeningAudible(withAudio)
     setTiming('')
@@ -334,21 +435,36 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
 
   if(hidden)return <div data-standby={voiceStatus.stage}/>
   const reference=guide&&voice.current&&<CommandGuide key={section} section={section} voice={voice.current} close={()=>setGuide(false)}/>
+  const study=selection&&voice.current&&<ScreenStudy key={selection.revision} initial={selection} close={()=>setSelection(null)} voice={voice.current}/>
+  const approvalCard = voiceStatus.pendingApproval && (
+    <ApprovalCard
+      approval={voiceStatus.pendingApproval}
+      onConfirm={() => { void voice.current?.confirmPending() }}
+      onCancel={() => voice.current?.cancelPending()}
+    />
+  )
   if(halo)return <div ref={shell} className={'reveal halo-mode '+voiceStatus.stage+(reduced?' reduced':'')}>
-    <HaloDesk action={action} reduced={reduced} status={voiceStatus} dispatch={deskClick}
+    <HaloDesk action={action} camActive={camOn} status={voiceStatus} entityInput={entityInput} reduced={reduced}
+      dispatch={deskClick}
+      launchApp={target=>{void voice.current?.runCommand('Open '+target)}}
+      stopSpeech={()=>{voice.current?.listen()}}
       enable={()=>{void voice.current?.enable().then(()=>voice.current?.listen())}}/>
     {reference}
+    {study}
+    {approvalCard}
   </div>
   return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
     reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':'',voiceOpen?'voice-open':''].join(' ')}>
     {reference}
+    {study}
+    {approvalCard}
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/><i/></div>
     <header className="reveal-top">
       <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Normal mode</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
-        <button className="desk-toggle" title="Halo Desk · turns on your camera" onClick={()=>deskClick('halo')}><Video/>Halo Desk</button>
+        <button className="desk-toggle" title="Halo Mode · The Entity hands-free interface" onClick={()=>deskClick('halo')}><Video/>Halo Mode</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>
@@ -362,12 +478,46 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     <div className="reveal-stage">
       <div className="reveal-center" aria-hidden="true"><ParticleField input={sceneInput} reduced={reduced} mode={modes.indexOf(current)}/></div>
       <div className="stage-reticle" aria-hidden="true"/>
+      {opening && !reduced && <div className="opening-hud" aria-hidden="true">
+        <div className="opening-iris">
+          <i style={{'--blade': 0} as React.CSSProperties}/>
+          <i style={{'--blade': 1} as React.CSSProperties}/>
+          <i style={{'--blade': 2} as React.CSSProperties}/>
+          <i style={{'--blade': 3} as React.CSSProperties}/>
+          <i style={{'--blade': 4} as React.CSSProperties}/>
+          <i style={{'--blade': 5} as React.CSSProperties}/>
+        </div>
+        <div className="opening-compass"/>
+        <div className="opening-orbits"><i/><b/><em/></div>
+        <div className="opening-scan-beam"/>
+        <div className="opening-shockwave"/>
+        <div className="opening-rail left">
+          <span>CORE // INITIALIZING</span>
+          <span>SYNC · {(Math.min(100, elapsed/openingMs*100)).toFixed(0)}%</span>
+          <span>ORBIT · 37.8° N</span>
+          <span>VOICE · LOCAL ONNX</span>
+        </div>
+        <div className="opening-rail right">
+          <span>OPTICS · CALIBRATED</span>
+          <span>SECURITY · AIR-GAP</span>
+          <span>LATENCY · &lt;400 MS</span>
+          <span>STATUS · {chapter.id.toUpperCase()}</span>
+        </div>
+        <div className="opening-matrix">
+          <span className={elapsed >= 900 ? 'ok' : ''}>AUDIO WORKLET</span>
+          <span className={elapsed >= 2600 ? 'ok' : ''}>PARAKEET + WHISPER</span>
+          <span className={elapsed >= 4800 ? 'ok' : ''}>QWEN3 LOCAL</span>
+          <span className={elapsed >= 7400 ? 'ok' : ''}>ENTITY CORE</span>
+        </div>
+        <div className="opening-ruler"/>
+      </div>}
       {workspaceVisible && <div className={`workspace ${opening?'deploying':''}`} aria-label="Workspace" inert={opening}>
         <section className="workspace-panel workspace-left">
           <div className="panel-icon"><Gauge/></div>
           <h2>Performance lab</h2>
           <p>Compare rendering and local model performance.</p>
           <button onClick={onLab}>Open lab <ArrowUpRight/></button>
+          <button onClick={()=>deskClick('screen')}>Study screen <ScanLine/></button>
           <div className="workspace-foot"><div className="status-dot"/> On this device</div>
         </section>
         {!voiceOpen && <section className="workspace-panel workspace-right">
@@ -378,10 +528,10 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
           <div className="workspace-foot">{playing?'Playing test signal':'Ready for playback'}</div>
         </section>}
       </div>}
-      {voiceOpen && voice.current && <VoicePanel voice={voice.current} status={voiceStatus} close={closeVoice}/>}
+      {voiceOpen && (!opening || voiceStatus.reply || voiceStatus.error) && voice.current && <VoicePanel voice={voice.current} status={voiceStatus} close={closeVoice}/>}
       <div className="reveal-caption" aria-live={opening?'off':'polite'}>
         {opening ? <>
-          <p>System startup</p>
+          <p>{voiceStatus.mic && voiceStatus.stage==='listening' ? voiceStatus.speaker.toUpperCase()+' · Listening' : 'System startup'}</p>
           <h1>{chapter.title}</h1>
           <progress aria-label="Opening progress" max={openingMs} value={elapsed}/>
         </> : <>

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JARVIS · Initializing</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --accent: #35b8ff;
+      --cobalt: #1158d6;
+      --text: #dff2ff;
+      --muted: #78a9cc;
+      --mono: 'Consolas', 'IBM Plex Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 48%, #04152c 0%, #020814 48%, #000207 90%);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    .grid {
+      position: fixed;
+      inset: 56% -20% -25%;
+      transform: perspective(480px) rotateX(62deg);
+      background:
+        repeating-radial-gradient(ellipse at 50% 35%, transparent 0 58px, rgba(28, 152, 255, .16) 59px 60px),
+        repeating-linear-gradient(90deg, transparent 0 88px, rgba(28, 152, 255, .07) 89px 90px);
+      mask-image: radial-gradient(ellipse at 50% 30%, #000, transparent 72%);
+      animation: glide 14s linear infinite;
+      pointer-events: none;
+    }
+    .stars {
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 23px 41px, rgba(120, 198, 255, .55) .8px, transparent 1.6px),
+        radial-gradient(circle at 97px 63px, rgba(72, 165, 255, .42) .6px, transparent 1.4px),
+        radial-gradient(circle at 149px 119px, rgba(155, 224, 255, .48) .8px, transparent 1.6px);
+      background-size: 167px 149px, 211px 173px, 257px 199px;
+      animation: drift 36s linear infinite alternate;
+      pointer-events: none;
+    }
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+    }
+    .core {
+      position: relative;
+      width: min(330px, 46vh);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      margin: 0 auto 24px;
+    }
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      inset: 0;
+      border: 1px solid rgba(56, 178, 255, .22);
+    }
+    .ring.r1 {
+      border-top-color: #4dd2ff;
+      border-bottom-color: #1660e0;
+      box-shadow: 0 0 28px rgba(34, 150, 255, .18);
+      animation: spin 10s linear infinite;
+    }
+    .ring.r2 {
+      inset: 11%;
+      border-style: dashed;
+      border-color: rgba(58, 190, 255, .36);
+      animation: spinRev 18s linear infinite;
+    }
+    .ring.r3 {
+      inset: 22%;
+      border: 2px solid transparent;
+      border-left-color: rgba(88, 222, 255, .72);
+      border-right-color: rgba(20, 108, 240, .58);
+      animation: spin 5.5s cubic-bezier(.42, 0, .58, 1) infinite;
+    }
+    .ring.r4 {
+      inset: 31%;
+      border: 1px solid rgba(54, 182, 255, .3);
+      background: radial-gradient(circle, #000 0 26%, rgba(16, 118, 255, .26) 34%, rgba(3, 28, 72, .12) 66%, transparent 74%);
+      box-shadow: inset 0 0 36px rgba(48, 184, 255, .32), 0 0 32px rgba(18, 112, 255, .26);
+      animation: breathe 2.6s ease-in-out infinite;
+    }
+    .pupil {
+      position: relative;
+      width: 22%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #000;
+      border: 1px solid rgba(72, 210, 255, .7);
+      box-shadow: 0 0 18px rgba(56, 188, 255, .65);
+    }
+    .scan {
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+    .scan::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #6de2ff, transparent);
+      box-shadow: 0 0 14px #45c6ff;
+      animation: sweep 2.2s ease-in-out infinite;
+    }
+    .title {
+      text-align: center;
+      display: grid;
+      gap: 10px;
+      width: min(460px, 86vw);
+    }
+    .eyebrow {
+      font: 11px var(--mono);
+      letter-spacing: .28em;
+      color: #6cc9ff;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 600;
+      letter-spacing: .34em;
+      padding-left: .34em;
+      color: #eef8ff;
+      text-shadow: 0 0 26px rgba(48, 178, 255, .38);
+    }
+    .stage-label {
+      font: 12px var(--mono);
+      letter-spacing: .12em;
+      color: #a4d9ff;
+      min-height: 18px;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(54, 148, 255, .16);
+      border: 1px solid rgba(72, 182, 255, .24);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .bar {
+      height: 100%;
+      width: 8%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #1660e0, #38c4ff, #9ceaff);
+      box-shadow: 0 0 16px rgba(64, 198, 255, .85);
+      transition: width .35s ease-out;
+    }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font: 11px var(--mono);
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(72, 170, 255, .22);
+      background: rgba(8, 30, 58, .55);
+      font: 10px var(--mono);
+      letter-spacing: .12em;
+      color: #6b96b8;
+      text-transform: uppercase;
+      transition: all .28s ease;
+    }
+    .pill.active {
+      color: #dff5ff;
+      border-color: rgba(78, 206, 255, .75);
+      background: rgba(16, 78, 138, .55);
+      box-shadow: 0 0 14px rgba(48, 178, 255, .28);
+    }
+    .pill.done {
+      color: #7effd8;
+      border-color: rgba(82, 238, 192, .5);
+      background: rgba(12, 68, 56, .42);
+    }
+    .corners {
+      position: fixed;
+      inset: 22px;
+      pointer-events: none;
+      opacity: .5;
+      background:
+        linear-gradient(#42bdff, #42bdff) left top/26px 1px,
+        linear-gradient(#42bdff, #42bdff) left top/1px 26px,
+        linear-gradient(#42bdff, #42bdff) right top/26px 1px,
+        linear-gradient(#42bdff, #42bdff) right top/1px 26px,
+        linear-gradient(#42bdff, #42bdff) left bottom/26px 1px,
+        linear-gradient(#42bdff, #42bdff) left bottom/1px 26px,
+        linear-gradient(#42bdff, #42bdff) right bottom/26px 1px,
+        linear-gradient(#42bdff, #42bdff) right bottom/1px 26px;
+      background-repeat: no-repeat;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::after { animation: none !important; transition: none !important; }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spinRev { to { transform: rotate(-360deg); } }
+    @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    @keyframes sweep { 0% { top: 6%; opacity: 0; } 20%, 80% { opacity: .85; } 100% { top: 92%; opacity: 0; } }
+    @keyframes glide { from { transform: perspective(480px) rotateX(62deg) translateY(0); } to { transform: perspective(480px) rotateX(62deg) translateY(45px); } }
+    @keyframes drift { from { transform: scale(1); opacity: .6; } to { transform: scale(1.04) translate(-10px, -6px); opacity: .9; } }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <div class="grid" aria-hidden="true"></div>
+  <div class="corners" aria-hidden="true"></div>
+  <main class="stage" aria-live="polite">
+    <div>
+      <div class="core" aria-hidden="true">
+        <div class="ring r1"></div>
+        <div class="ring r2"></div>
+        <div class="ring r3"></div>
+        <div class="ring r4"></div>
+        <div class="scan"></div>
+        <div class="pupil"></div>
+      </div>
+      <div class="title">
+        <div class="eyebrow">Local AI Core · Initializing</div>
+        <h1>JARVIS</h1>
+        <div class="stage-label" id="stage">Starting local Python engine…</div>
+        <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+        <div class="meta">
+          <span id="elapsed">0.0 s</span>
+          <span id="avg">Avg launch —</span>
+        </div>
+        <div class="pills">
+          <span class="pill active" id="p0">Core</span>
+          <span class="pill" id="p1">Ollama</span>
+          <span class="pill" id="p2">Voice</span>
+          <span class="pill" id="p3">Interface</span>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search)
+    const avgMs = Math.max(1500, Number(params.get('avg')) || 0)
+    const start = performance.now()
+    const bar = document.getElementById('bar')
+    const elTime = document.getElementById('elapsed')
+    const elAvg = document.getElementById('avg')
+    const elStage = document.getElementById('stage')
+    const pills = [0, 1, 2, 3].map(i => document.getElementById('p' + i))
+    let manualPct = 0
+
+    if (avgMs > 0) elAvg.textContent = 'Avg launch ' + (avgMs / 1000).toFixed(1) + ' s'
+
+    function setPills(activeIdx) {
+      pills.forEach((p, i) => {
+        p.className = 'pill' + (i < activeIdx ? ' done' : i === activeIdx ? ' active' : '')
+      })
+    }
+
+    window.__bootStage = function (label, pct, step) {
+      elStage.textContent = label
+      manualPct = Math.max(manualPct, pct)
+      setPills(step)
+    }
+
+    const timer = setInterval(() => {
+      const ms = performance.now() - start
+      elTime.textContent = (ms / 1000).toFixed(1) + ' s'
+      const autoPct = avgMs > 0 ? Math.min(92, (ms / avgMs) * 88) : Math.min(86, 12 + ms / 140)
+      const pct = Math.max(manualPct, autoPct)
+      bar.style.width = pct.toFixed(1) + '%'
+      if (manualPct < 45 && ms > 900) {
+        elStage.textContent = 'Connecting local Ollama & Qwen3…'
+        setPills(1)
+      }
+      if (manualPct < 75 && ms > Math.max(2200, avgMs * 0.6)) {
+        elStage.textContent = 'Preparing local voice & Entity core…'
+        setPills(2)
+      }
+    }, 80)
+
+    window.addEventListener('beforeunload', () => clearInterval(timer))
+  </script>
+</body>
+</html>

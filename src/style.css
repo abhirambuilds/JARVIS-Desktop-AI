@@ -97,3 +97,17 @@ footer{padding:22px 0 28px;font-size:11px;letter-spacing:.3px}
 @media(max-height:825px){nav{height:53px}.heading{margin:17px 0}.panel{padding:17px 22px;gap:10px}.steps{padding:0 0 12px}.scene{min-height:360px}.metrics{margin:14px 0 17px;padding:13px 0}.metrics strong{font-size:22px}.action{height:41px}}
 
 .return-reveal{position:fixed;right:14px;bottom:10px;z-index:10;padding:8px 12px;background:#112b3b;border:1px solid #3d6f7b;border-radius:6px}
+/* Futuristic Performance Lab motion */
+.scene:before{animation:labGridDrift 22s linear infinite}
+.scene .halo{animation:labOrbit 32s linear infinite}
+.scene .halo:after{animation:labOrbitRev 20s linear infinite}
+section,.metrics,.grid>section{animation:labRise .48s cubic-bezier(.16,.84,.3,1) both}
+.panel,.metrics{transition:border-color .25s ease,box-shadow .25s ease}
+.panel:hover,.metrics:hover{border-color:#45b8f066;box-shadow:0 0 28px #1888ff14}
+.current .num{animation:labPulse 2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.scene:before,.scene .halo,.scene .halo:after,section,.metrics,.current .num{animation:none!important}}
+@keyframes labGridDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(42px,42px,0)}}
+@keyframes labOrbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes labOrbitRev{to{transform:rotate(-360deg)}}
+@keyframes labRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes labPulse{0%,100%{box-shadow:0 0 0 #57e9eb00}50%{box-shadow:0 0 16px #57e9eb66}}

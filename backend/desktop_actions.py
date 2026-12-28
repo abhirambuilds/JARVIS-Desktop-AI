@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 import pythoncom
 import pywintypes
 import win32con
-from windows_control import focus_window, control, MEDIA, media_command, study_window
+from windows_control import focus_window, control, MEDIA_ALIASES, media_command, study_window
 from win32com.shell import shell, shellcon
 
 from routing import PROTECTED
@@ -45,10 +45,10 @@ TARGETS = (
     Target("VS Code", ("vs code", "v s code", "visual studio code", "vscode"), program="code"),
     Target("Calculator", ("calculator", "calc"), program="calculator"),
     Target("Notepad", ("notepad", "note pad"), program="notepad"),
-    Target("PowerPoint", ("powerpoint", "power point", "microsoft powerpoint"), program="powerpoint"),
-    Target("Paint", ("paint", "microsoft paint"), program="paint"),
-    Target("Word", ("word", "microsoft word"), program="word"),
-    Target("Excel", ("excel", "microsoft excel"), program="excel"),
+    Target("PowerPoint", ("powerpoint", "power point", "microsoft powerpoint", "ms powerpoint"), program="powerpoint"),
+    Target("Paint", ("paint", "microsoft paint", "ms paint"), program="paint"),
+    Target("Word", ("word", "microsoft word", "ms word"), program="word"),
+    Target("Excel", ("excel", "microsoft excel", "ms excel"), program="excel"),
     Target("Edge", ("edge", "microsoft edge"), program="edge"),
     Target("Google Drive", ("google drive", "drive"), "https://drive.google.com/"),
     Target("Google Maps", ("google maps", "maps"), "https://maps.google.com/"),
@@ -64,7 +64,7 @@ GOOGLE = ALIASES["google"]
 SEARCH = re.compile(
     r"(?i)^(?:(?:open|launch|go to) (?:google(?: chrome)?|chrome)(?:[, ]+and)?[, ]+)?"
     r"(?:search(?: (?:on )?google)?(?: for)?|google(?: search)?(?: for)?)(?:[\s,:]+(.+))?$")
-LAUNCH = re.compile(r"(?i)^(?:open(?: up)?|launch|start|go to|switch (?:back )?to|bring up|focus)(?: (.+))?$")
+LAUNCH = re.compile(r"(?i)^(?:open(?: up)?|launch|start|go to|switch (?:back )?to|bring (?:up|back)|focus)(?: (.+))?$")
 
 
 @dataclass(frozen=True)
@@ -189,9 +189,12 @@ class DesktopActions:
         self.completed = 0.
 
     def run(self, text, preview=False):
+        cleaned = " ".join(text.split()).strip(" .!?")
+        cleaned = re.sub(r"(?i)^(?:(?:can|could|would) you )?(?:please[, ]+)?", "", cleaned)
+        cleaned = re.sub(r"(?i)[, ]+please$", "", cleaned)
         # Parse every destination before dispatching a multi-app request.
-        batch = re.fullmatch(r"(?i)(open|close|minimize|restore) (.+)", text.strip(" .!?"))
-        if batch and not SEARCH.fullmatch(text) and not re.search(r"(?i)\bsearch\b", text):
+        batch = re.fullmatch(r"(?i)(open|close|minimize|maximize|restore) (.+)", cleaned)
+        if batch and not SEARCH.fullmatch(cleaned) and not re.search(r"(?i)\bsearch\b", cleaned):
             names = re.split(r"(?i)\s+and\s+|,\s*", batch[2])
             if 1 < len(names) <= 4:
                 requests = [batch[1] + " " + name for name in names]
@@ -199,11 +202,11 @@ class DesktopActions:
                 if all(c and c.target and not c.query and c.target.program != "picker" for c in parsed):
                     results = [self.single(item, preview) for item in requests]
                     return {"kind":"batch","message":" ".join(r["message"] for r in results)}
-        return self.single(text, preview)
+        return self.single(cleaned, preview)
 
     def single(self, text, preview):
         key = text.strip(" .!?").lower()
-        if key in MEDIA:
+        if key in MEDIA_ALIASES:
             return {"kind":"preview" if preview else "media",
                     "message":"Preview only. " + key if preview else media_command(key)}
         command = parse_command(text)

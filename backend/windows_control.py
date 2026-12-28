@@ -18,6 +18,7 @@ PROCESSES = {
     "paint": {"mspaint.exe"}, "edge": {"msedge.exe"},
     "chatgpt": {"chatgpt.exe"}, "claude": {"claude.exe"},
     "whatsapp": {"whatsapp.exe", "whatsapp.root.exe"},
+    "spotify": {"spotify.exe"},
 }
 BROWSERS = {"chrome.exe", "msedge.exe"}
 
@@ -205,11 +206,23 @@ def control(target, verb):
 MEDIA = {"volume up": 0xAF, "volume down": 0xAE, "toggle mute": 0xAD,
          "play music": 0xB3, "pause music": 0xB3, "play pause": 0xB3,
          "next track": 0xB0, "previous track": 0xB1}
+MEDIA_ALIASES = {
+    **MEDIA,
+    "increase volume": 0xAF, "turn up volume": 0xAF, "turn up the volume": 0xAF,
+    "volume higher": 0xAF, "raise volume": 0xAF, "louder": 0xAF,
+    "decrease volume": 0xAE, "turn down volume": 0xAE, "turn down the volume": 0xAE,
+    "lower volume": 0xAE, "volume lower": 0xAE, "quieter": 0xAE,
+    "mute audio": 0xAD, "mute sound": 0xAD, "mute system": 0xAD,
+    "unmute audio": 0xAD, "unmute sound": 0xAD, "unmute": 0xAD,
+    "resume music": 0xB3, "pause": 0xB3, "play": 0xB3,
+    "next song": 0xB0, "skip track": 0xB0, "skip song": 0xB0,
+    "previous song": 0xB1, "last track": 0xB1, "last song": 0xB1,
+}
 
 
 def media_command(name):
-    key = MEDIA[name]
-    for _ in range(3 if name.startswith("volume") else 1):
+    key = MEDIA_ALIASES[name]
+    for _ in range(3 if key in (0xAF, 0xAE) else 1):
         win32api.keybd_event(key, 0, 0, 0)
         win32api.keybd_event(key, 0, win32con.KEYEVENTF_KEYUP, 0)
     return "Done."

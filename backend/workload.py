@@ -13,6 +13,8 @@ import numpy as np
 import psutil
 from faster_whisper import WhisperModel
 
+from command_speech import collapse_repetitions, prepare_speech
+
 HOME = Path(os.environ["LOCALAPPDATA"]) / "Jarvis" / "phase01"
 MODEL = "qwen3:4b"
 PROMPT = "Explain in plain English how a computer renders a frame. Use a single paragraph of about 100 words."
@@ -145,29 +147,51 @@ class Speech:
             segments, _ = self.model.transcribe(np.zeros(1600, np.float32), language="en", beam_size=1)
             list(segments)
 
-    def recognize(self, pcm, name_hint=False):
+    def recognize_audio(self, audio, name_hint=False):
         with self.lock:
             self._load()
-            # Short windows already have voice activity detection on the capture side.
-            audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
-            signal = float(np.quantile(np.abs(audio), .94))
-            gain = min(10., max(1., .12 / max(signal, .001)))
-            audio = np.clip(audio * gain, -1., 1.)
             # Whisper can echo its entire vocabulary hint on a short name plus clap.
             # Retry that clip without the hint before accepting a transcript.
-            hint = "Jarvis, Friday, systems check, daily briefing"
-            if not name_hint and self.model_path.name == "small.en":
-                hint = "Show commands. Halo Desk. Open WhatsApp. ChatGPT. Gmail. Calculator."
+            hint = "Jarvis, Friday, wake up, systems check, daily briefing, stop, hello"
+            if not name_hint:
+                hint = (
+                    "Jarvis, Friday, Activate Halo Desk, Halo mode, Entity mode, Activate cam, Camera off, "
+                    "Normal mode, Show commands, Open WhatsApp, Chrome, YouTube, Calculator, Notepad, VS Code, "
+                    "Gmail, ChatGPT, Claude, Gemini, Spotify, Close, Minimize, Maximize, Restore, Search Google, "
+                    "Search YouTube, Volume up, Volume down."
+                )
             for vocabulary in (hint, None):
                 segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
                                                     temperature=0, condition_on_previous_text=False,
-                                                    no_speech_threshold=.48, log_prob_threshold=-.85,
+                                                    compression_ratio_threshold=2.2,
+                                                    no_speech_threshold=.55, log_prob_threshold=-1.10,
                                                     hotwords=vocabulary)
                 text = " ".join(segment.text.strip() for segment in segments
-                                if segment.no_speech_prob < .65).strip()
+                                if segment.no_speech_prob < .72).strip()
+                text, looped = collapse_repetitions(text)
+                if looped:
+                    return ""
                 if text.lower().rstrip(".!") != hint.lower().rstrip(".!"):
-                    return text
+                    if text.strip():
+                        return text
+            # Recovery pass on Silero-verified speech that Whisper dropped on pass 1:
+            # wider beam, mild temperature fallback, zero hotword bias.
+            if len(audio) >= 8000:
+                segments, _ = self.model.transcribe(audio, language="en", beam_size=3,
+                                                    temperature=(0.0, 0.2), condition_on_previous_text=False,
+                                                    compression_ratio_threshold=2.2,
+                                                    no_speech_threshold=.65, log_prob_threshold=-1.35)
+                recovered = " ".join(segment.text.strip() for segment in segments
+                                     if segment.no_speech_prob < .82).strip()
+                recovered, looped = collapse_repetitions(recovered)
+                if not looped and recovered:
+                    return recovered
             return ""
+
+    def recognize(self, pcm, name_hint=False):
+        # Condition audio identically to CommandSpeech (rumble removal, gentle stationary
+        # denoising, active-RMS normalization) with brief leading/trailing silence.
+        return self.recognize_audio(prepare_speech(pcm, denoise=True, pre_pad=1600, post_pad=1600), name_hint)
 
     def sample(self):
         with self.lock:

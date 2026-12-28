@@ -1,7 +1,10 @@
 const frameMs = 20
 const silenceFrames = 13
-const maxFrames = 740
-const preRollFrames = 13
+const maxFrames = 760
+const preRollFrames = 15
+const minFloor = .0012
+const maxFloor = .045
+const noiseWindowFrames = 35
 
 export interface Utterance {
   pcm: ArrayBuffer
@@ -19,24 +22,34 @@ export const agents = {
   friday: {name:'Friday', command:'Daily briefing', preview:'Friday online. Your briefing is ready. Shall we begin?'},
 }
 
+const jarvisNames = 'jarvis|jervis|jarves|jar vis|jarvs|jaarvis|jarvest|jarvous|jarvish|jarviz|jharvis|charvis|jarvice|jarvys|jarbis|yarvis'
+const fridayNames = 'friday|fri day|fryday|fridey|fright day|fraiday'
+const jarvisNamePattern = new RegExp(`^(?:${jarvisNames})$`)
+const fridayNamePattern = new RegExp(`^(?:${fridayNames})$`)
+const wakeVerb = '(?:wake|make|back|pick|take|break)[\\s-]+up|wakeup|makeup'
+const addressPattern = new RegExp(
+  `^\\s*((?:(?:hey|hi|hello)[\\s,]+)?(?:${wakeVerb})[\\s,]+|(?:hey|hi|hello)[\\s,]+)?(${jarvisNames}|${fridayNames})\\b[\\s,.!?;:-]*(.*)$`,
+  'i',
+)
+
 export function assistantName(text: string): Speaker | null {
   const name = normalizeSpeech(text).replace(/^(jarvis|friday)(?: \1){1,2}$/,'$1')
-  if (/^(jarvis|jervis|jarves|jar vis)$/.test(name)) return 'jarvis'
-  return /^(friday|fri day)$/.test(name) ? 'friday' : null
+  if (jarvisNamePattern.test(name)) return 'jarvis'
+  return fridayNamePattern.test(name) ? 'friday' : null
 }
 
 // Match an explicit address only. Preserve punctuation and numbers in the actual question.
 export function address(text: string, listening = false) {
-  const match = /^\s*((?:hey[\s,]+)?wake[\s-]+up[\s,]+|hey[\s,]+)?(jarvis|jervis|jarves|jar vis|friday|fri day)\b[\s,.!?;:-]*(.*)$/i.exec(text)
+  const match = addressPattern.exec(text)
   if (!match) return null
   const speaker = assistantName(match[2])
   if (!speaker) return null
   const tail = match[3].trim()
-  const command = tail.replace(/^wake[\s-]+up\b[\s,.!?;:-]*/i,'')
+  const command = tail.replace(new RegExp(`^(?:${wakeVerb})\\b[\\s,.!?;:-]*`, 'i'), '')
   if (tail !== command) return {speaker,command}
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
-  const desktop = /^(?:please )?(?:(?:just )?activate|show|hide|list|display|normal mode|open|launch|close|exit|quit|switch off|shut down|power off|minimize|maximize|restore|switch (?:back )?to|search|go to|ask|type|draft|write|volume|play|pause|next|previous|zoom|rotate|reset|background mode|mute|start|stop speaking|repeat|cancel|confirm|yes)(?:\s|[.!?]*$)/i.test(command)
+  const desktop = /^(?:please )?(?:(?:just )?activate|deactivate|show|hide|list|display|what|what[’\x27]s|whats|who|how|when|why|where|tell me|time|date|cam(?:era)?|skip|normal mode|desktop mode|halo (?:desk|mode)|holo (?:desk|mode)|hallow (?:desk|mode)|hello desk|entity mode|commands?|open|launch|close|exit|quit|switch off|shut down|power off|minimize|maximize|restore|switch (?:back )?to|search|go to|sleep|stand ?by|help|status|ask|type|draft|write|volume|play|pause|next|previous|background mode|mute|toggle mute|retry camera|start|stop|be quiet|repeat|cancel|confirm|yes|no)(?:\s|[.!?]*$)/i.test(command)
   if (!match[1] && !signature && !desktop && !(listening && command)) return null
   return {speaker, command}
 }
@@ -44,16 +57,39 @@ export function address(text: string, listening = false) {
 export function stopCommand(text: string, _speaker: Speaker) {
   const words = normalizeSpeech(text)
   const named = address(words, true)
-  return /^(?:please )?(stop|stop speaking|be quiet)(?: please)?$/.test(named?.command ?? words)
+  const candidate = named?.command ?? words
+  return /^(?:please )?(?:stop|stop speaking|be quiet|that s enough|thats enough)(?: (?:jarvis|friday))?(?: please)?$/.test(candidate)
+}
+
+export function isSelfEcho(heard: string, spoken: string) {
+  const heardWords = normalizeSpeech(heard)
+  const spokenWords = normalizeSpeech(spoken)
+  if (!heardWords || !spokenWords) return false
+  // Always honor an explicit addressed interruption unless the assistant literally spoke it.
+  if (address(heard, true) && !spokenWords.includes(heardWords)) return false
+  if (heardWords.length >= 4 && spokenWords.includes(heardWords)) return true
+  const heardTokens = heardWords.split(' ')
+  if (heardTokens.length < 2) return false
+  const spokenSet = new Set(spokenWords.split(' '))
+  const matched = heardTokens.filter(token => spokenSet.has(token)).length
+  return matched / heardTokens.length >= 0.7
 }
 
 export function isClapAfterName(clappedAt: number, nameEndedAt: number) {
   return clappedAt >= nameEndedAt + 35 && clappedAt <= nameEndedAt + 2200
 }
 
+export function isClapBeforeName(clappedAt: number, nameEndedAt: number) {
+  return clappedAt >= nameEndedAt - 3000 && clappedAt < nameEndedAt + 35
+}
+
 export class VoiceGate {
   private floor = .003
   private previousRms = 0
+  private windowMin = Infinity
+  private windowMax = 0
+  private windowFrames = 0
+  private onset = 0
   private history: Float32Array[] = []
   private speech: Float32Array[] = []
   private voices = 0
@@ -67,6 +103,7 @@ export class VoiceGate {
     this.speech = []
     this.voices = 0
     this.silence = 0
+    this.onset = 0
     this.clapCandidate = null
     this.transientUntil = -Infinity
   }
@@ -75,6 +112,30 @@ export class VoiceGate {
     this.reset()
     this.floor = .0015
     this.previousRms = 0
+    this.windowMin = Infinity
+    this.windowMax = 0
+    this.windowFrames = 0
+  }
+
+  // Feed Silero-rejected clips back so steady fans/AC noise raise the gate floor.
+  observeNoise(pcm: ArrayBuffer) {
+    const samples = new Int16Array(pcm)
+    const frameSize = 320
+    if (samples.length < frameSize * 2) return
+    const rmsList: number[] = []
+    for (let offset = 0; offset + frameSize <= samples.length; offset += frameSize) {
+      let sum = 0
+      for (let i = offset; i < offset + frameSize; i++) {
+        const value = samples[i] / 32768
+        sum += value * value
+      }
+      rmsList.push(Math.sqrt(sum / frameSize))
+    }
+    rmsList.sort((a, b) => a - b)
+    const estimate = rmsList[Math.floor(rmsList.length * 0.25)]
+    if (estimate > this.floor) {
+      this.floor = Math.min(maxFloor, this.floor + (estimate - this.floor) * 0.35)
+    }
   }
 
   private onSpeech: (clip: Utterance) => void
@@ -101,10 +162,29 @@ export class VoiceGate {
     const clapThreshold = Math.max(.023, this.floor * 7)
     const transient = rms > clapThreshold && peak > .075 && peak > rms * 2.1 &&
       high > sum * .46 && this.previousRms < rms * .48
+    // Ignore isolated soft keyboard clicks when idle without dropping Indian English plosives (/p/ /t/ /k/).
+    const keyClick = !this.speech.length && rms > threshold && peak > rms * 2.8 &&
+      high > sum * .58 && this.previousRms < rms * .42
     this.previousRms = rms
+
+    // Minimum-statistics tracking adapts upward to steady fans/hum without following speech.
+    if (rms < this.windowMin) this.windowMin = rms
+    if (rms > this.windowMax) this.windowMax = rms
+    this.windowFrames++
+    if (this.windowFrames >= noiseWindowFrames) {
+      if (this.windowMin > this.floor) {
+        // Low peak-to-floor ratio over 700 ms indicates stationary fan/AC noise rather than speech.
+        const stationary = this.windowMax / Math.max(this.windowMin, 1e-6) < 3.0
+        const rate = stationary ? .65 : (this.speech.length ? .05 : .25)
+        this.floor = Math.min(maxFloor, this.floor + (this.windowMin - this.floor) * rate)
+      }
+      this.windowMin = Infinity
+      this.windowMax = 0
+      this.windowFrames = 0
+    }
     if (rms < threshold) {
       const rate = rms < this.floor ? .035 : .009
-      this.floor += (rms - this.floor) * rate
+      this.floor = Math.max(minFloor, Math.min(maxFloor, this.floor + (rms - this.floor) * rate))
     }
 
     if (this.clapCandidate) {
@@ -121,13 +201,20 @@ export class VoiceGate {
     }
 
     // A clap's short tail must not extend the spoken name's end timestamp.
-    const voiced = rms > threshold && now > this.transientUntil
+    const voiced = rms > threshold && now > this.transientUntil && !keyClick
     if (!this.speech.length) {
       if (voiced) {
-        this.speech = [...this.history, frame]
-        this.lastVoiceAt = now
-        this.voices = 1
-        this.silence = 0
+        this.onset++
+        // Require 2 consecutive voiced frames (40 ms) to reject brief clicks; pre-roll keeps onset.
+        if (this.onset >= 2) {
+          this.speech = [...this.history, frame]
+          this.lastVoiceAt = now
+          this.voices = this.onset
+          this.silence = 0
+          this.onset = 0
+        }
+      } else {
+        this.onset = 0
       }
     } else {
       this.speech.push(frame)

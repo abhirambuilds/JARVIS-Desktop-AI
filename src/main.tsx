@@ -15,6 +15,10 @@ declare global {
   interface Window {
     jarvis: {
       save:(data:string)=>Promise<boolean>
+      gestureStore:import('./phase08/storage').StorageLike
+      screenCapture:()=>Promise<string>
+      readCrop:(data:string)=>Promise<{text:string}>
+      onStudy:(callback:(selection:{text?:string;control?:string})=>void)=>()=>void
       standby:boolean
       quit:()=>Promise<void>
       deskReady:()=>void
@@ -24,7 +28,7 @@ declare global {
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
-      handoff:(task:import('./tasks').Handoff)=>Promise<string>
+      handoff:(decision:{id:string;text:string})=>Promise<string>
       openStudyFile:()=>Promise<string>
       setReducedMotion:(value:boolean)=>Promise<void>
       onVoiceShortcut:(callback:()=>void)=>()=>void
@@ -155,6 +159,7 @@ function Root(){
   const [reduced,setReduced]=useState<boolean|null>(null)
   const [launch,setLaunch]=useState(window.jarvis.standby ? 'arm' : '')
   useEffect(()=>window.jarvis.onDeskState(state=>{
+    if(state==='background' && screen!=='reveal')void window.jarvis.quit()
     if((state==='arm'||state==='listen') && screen!=='reveal'){
       setLaunch(state)
       setScreen('reveal')
@@ -183,4 +188,6 @@ function Root(){
       void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))
     }}/>
 }
+import {setProfileStorage} from './phase08/storage'
+setProfileStorage(window.jarvis.gestureStore)
 createRoot(document.getElementById('root')!).render(<Root/>)

@@ -2,6 +2,18 @@ const {contextBridge, ipcRenderer} = require('electron')
 contextBridge.exposeInMainWorld('jarvis', {
   standby: process.argv.includes('--jarvis-listener'),
   quit: () => ipcRenderer.invoke('quit-assistant'),
+  gestureStore:{
+    getItem:()=>ipcRenderer.sendSync('gesture-profile','read'),
+    setItem:(_key,data)=>{if(!ipcRenderer.sendSync('gesture-profile','save',data))throw Error('Could not store profile')},
+    removeItem:()=>{if(!ipcRenderer.sendSync('gesture-profile','delete'))throw Error('Could not clear profile')}
+  },
+  screenCapture:()=>ipcRenderer.invoke('study-capture'),
+  readCrop:data=>ipcRenderer.invoke('study-ocr',data),
+  onStudy:callback=>{
+    const listener=(_,selection)=>callback(selection)
+    ipcRenderer.on('study-selection',listener)
+    return ()=>ipcRenderer.removeListener('study-selection',listener)
+  },
   deskReady: () => ipcRenderer.send('desk-ready'),
   setVisible: visible => ipcRenderer.invoke('desk-visibility',visible),
   onDeskState: callback => {
