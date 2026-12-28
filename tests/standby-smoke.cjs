@@ -11,6 +11,16 @@ module.exports=async function standbySmoke(win,app){
     throw Error('Timed out: '+expression)
   }
   win.webContents.setAudioMuted(true)
+  if(process.argv.includes('--hands-free')){
+    await until("document.querySelector('.voice-status')?.innerText.includes('Listening')")
+    assert.equal(win.isVisible(),true)
+    assert.equal(win.isMinimized(),false)
+    await ui("document.querySelector('.voice-primary').click()")
+    await until("document.querySelector('.voice-status')?.innerText.includes('Microphone off')")
+    console.log('Visible hands-free cold start passed.')
+    app.quit()
+    return
+  }
   assert.equal(win.isVisible(),false)
   await until("document.querySelector('[data-standby]')?.dataset.standby==='standby'")
   assert.equal(await ui("window.jarvis.standby"),true)

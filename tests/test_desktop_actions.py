@@ -13,6 +13,26 @@ class DesktopCommandTests(unittest.TestCase):
             self.assertIsNone(parse_command(name))
         self.assertEqual(parse_command("Search Google for what's up").query, "what's up")
 
+    @patch("desktop_actions.launch")
+    def test_controls_for_every_destination(self, launch):
+        desktop = DesktopActions()
+        for target in set(ALIASES.values()):
+            for verb in ("close","minimize","maximize","restore","focus"):
+                result = desktop.run(verb + " " + target.name, True)
+                self.assertEqual(result["message"], f"Preview only. {verb.capitalize()} {target.name}.")
+        self.assertEqual(desktop.run("close study material")["kind"], "window")
+        self.assertEqual(desktop.run("close Calculator and Notepad", True)["kind"], "batch")
+        self.assertEqual(desktop.run("close Calculator and delete files")["kind"], "clarify")
+        launch.assert_not_called()
+
+    def test_browser_host_match(self):
+        from windows_control import at_site
+        self.assertTrue(at_site("mail.google.com/mail/u/0", ALIASES["gmail"].url))
+        self.assertTrue(at_site("www.google.com/maps/place/London", ALIASES["maps"].url))
+        self.assertFalse(at_site("www.google.com/maps/place/London", ALIASES["google"].url))
+        self.assertFalse(at_site("mail.google.com.example.org", ALIASES["gmail"].url))
+        self.assertFalse(at_site("https://mail.google.com@other.org/", ALIASES["gmail"].url))
+
     def test_twenty_intended_destinations(self):
         cases = {
             "Open Chat GPT.": "ChatGPT",

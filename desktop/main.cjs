@@ -14,27 +14,40 @@ if (smoke) {
 }
 let backend, win, service, quitting = false
 const standby = process.argv.includes('--standby')
-let tray
+let tray, previousBounds
 let deskReady = false
-let pendingLaunch
+let pendingLaunch = process.argv.includes('--hands-free') ? 'listen' : undefined
+let focusTimer
 const root = path.resolve(__dirname, '..')
 
 function foreground() {
+  if (smoke && process.env.JARVIS_VOICE_ONLY) return
   if (!win || win.isDestroyed()) return
   if (win.isMinimized()) win.restore()
+  // A voice wake can arrive while another program owns the foreground.
+  if (!win.isAlwaysOnTop() || focusTimer) {
+    clearTimeout(focusTimer)
+    win.setAlwaysOnTop(true)
+    focusTimer = setTimeout(() => {
+      focusTimer = undefined
+      if (!win.isDestroyed() && !previousBounds) win.setAlwaysOnTop(false)
+    }, 650)
+  }
   win.show()
+  win.moveTop()
   win.focus()
   win.webContents.send('desk-state','visible')
 }
 
-function handleLaunch(handsFree) {
+function handleLaunch(mode) {
   if (!deskReady || !win || win.isDestroyed()) {
-    pendingLaunch = handsFree
+    pendingLaunch = mode
     return
   }
-  if (!handsFree) return foreground()
+  if (mode !== 'arm') foreground()
+  if (mode === 'show') return
   ensureTray()
-  win.webContents.send('desk-state', 'arm')
+  win.webContents.send('desk-state', mode)
 }
 
 function ensureTray() {
@@ -113,10 +126,14 @@ async function start() {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame) return
     deskReady = true
     if (pendingLaunch !== undefined) {
-      const handsFree = pendingLaunch
+      const mode = pendingLaunch
       pendingLaunch = undefined
-      handleLaunch(handsFree)
+      handleLaunch(mode)
     }
+  })
+  ipcMain.handle('quit-assistant', event => {
+    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame) throw Error('Invalid request')
+    if (!smoke) app.quit()
   })
   ipcMain.handle('desk-visibility',(event,visible)=>{
     if (!trusted(event.sender) || event.senderFrame!==win.webContents.mainFrame || typeof visible!=='boolean')
@@ -146,7 +163,28 @@ async function start() {
     savingMotion = save.catch(() => {})
     return save
   })
-  let previousBounds
+  ipcMain.handle('task-handoff', async (event, task) => {
+    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
+      throw Error('Task unavailable')
+    if (!task || typeof task.content !== 'string' || !task.content.trim() || task.content.length > 800)
+      throw Error('Invalid task')
+    const {service,content,recipient,subject} = task
+    let url
+    if (service === 'ChatGPT' || service === 'Claude') {
+      url=new URL(service==='ChatGPT'?'https://chatgpt.com/':'https://claude.ai/new')
+      url.searchParams.set('q', content)
+    } else if (service === 'Gmail' && typeof recipient==='string' && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)
+        && typeof subject==='string' && subject.length<=400) {
+      url=new URL('https://mail.google.com/mail/')
+      url.search=new URLSearchParams({view:'cm',fs:'1',to:recipient,su:subject,body:content}).toString()
+    } else if (service==='WhatsApp' && typeof recipient==='string' && /^[1-9]\d{7,14}$/.test(recipient)) {
+      url=new URL('https://wa.me/'+recipient)
+      url.searchParams.set('text', content)
+    } else throw Error('Invalid destination')
+    await shell.openExternal(url.href)
+    return recipient ? 'Opening your draft. Review and send in '+service+'.' :
+      'Opening '+service+' with your prompt. Check the chat for the result.'
+  })
   ipcMain.handle('study-file', async event => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
       throw Error('Study picker unavailable')
@@ -160,6 +198,12 @@ async function start() {
     if (!file || !extensions.includes(path.extname(file).slice(1).toLowerCase()))
       return 'Choose a PDF or a PowerPoint presentation.'
     const error = await shell.openPath(file)
+    if (!error) {
+      await fetch(service.origin+'/voice/study-window',{
+        method:'POST',headers:{Authorization:'Bearer '+service.hash.slice(1)},
+        body:path.basename(file),
+      })
+    }
     return error ? 'Windows could not open that document.' : 'Opening your study material.'
   })
   ipcMain.handle('compact', (event, compact) => {
@@ -173,6 +217,7 @@ async function start() {
       win.setAlwaysOnTop(false)
       win.setMinimumSize(980, 680)
       if (previousBounds) win.setBounds(previousBounds)
+      previousBounds = undefined
     }
   })
   ipcMain.handle('fullscreen', (event, enabled) => {
@@ -192,6 +237,8 @@ async function start() {
     return true
   })
   if (smoke) {
+    win.webContents.setAudioMuted(true)
+    win.setTitle('JARVIS · Automated test with simulated microphone')
     win.webContents.on('console-message', (details) => console.log(details.message))
     await fs.mkdir(path.join(root,'tmp'), {recursive:true})
   }
@@ -205,7 +252,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.argv.includes('--standby') ? '../tests/standby-smoke.cjs' :
+    const test = process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)
@@ -230,7 +277,7 @@ app.on('window-all-closed', () => app.quit())
 if (!app.requestSingleInstanceLock()) app.exit(0)
 else {
   app.on('second-instance', (_event,args) => {
-    handleLaunch(args.includes('--standby'))
+    handleLaunch(args.includes('--standby') ? 'arm' : args.includes('--hands-free') ? 'listen' : 'show')
   })
   app.whenReady().then(start).catch(fail)
 }

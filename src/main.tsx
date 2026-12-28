@@ -16,6 +16,7 @@ declare global {
     jarvis: {
       save:(data:string)=>Promise<boolean>
       standby:boolean
+      quit:()=>Promise<void>
       deskReady:()=>void
       setVisible:(visible:boolean)=>Promise<void>
       onDeskState:(callback:(value:string)=>void)=>()=>void
@@ -23,6 +24,7 @@ declare global {
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
+      handoff:(task:import('./tasks').Handoff)=>Promise<string>
       openStudyFile:()=>Promise<string>
       setReducedMotion:(value:boolean)=>Promise<void>
       onVoiceShortcut:(callback:()=>void)=>()=>void
@@ -151,10 +153,10 @@ function App(){
 function Root(){
   const [screen,setScreen]=useState<'reveal'|'lab'|'routing'>('reveal')
   const [reduced,setReduced]=useState<boolean|null>(null)
-  const [armOnMount,setArmOnMount]=useState(window.jarvis.standby)
+  const [launch,setLaunch]=useState(window.jarvis.standby ? 'arm' : '')
   useEffect(()=>window.jarvis.onDeskState(state=>{
-    if(state==='arm' && screen!=='reveal'){
-      setArmOnMount(true)
+    if((state==='arm'||state==='listen') && screen!=='reveal'){
+      setLaunch(state)
       setScreen('reveal')
     }
   }),[screen])
@@ -175,7 +177,7 @@ function Root(){
   if(reduced===null) return null
   if(screen==='lab') return <><button className="return-reveal" onClick={()=>setScreen('reveal')}>← JARVIS interface</button><App/></>
   if(screen==='routing') return <RoutingPanel onBack={()=>setScreen('reveal')}/>
-  return <Reveal initialStandby={armOnMount} onArmed={()=>setArmOnMount(false)} onLab={()=>setScreen('lab')} onRouting={()=>setScreen('routing')} reduced={reduced} voiceShortcut={voiceShortcut}
+  return <Reveal initialLaunch={launch} onArmed={()=>setLaunch('')} onLab={()=>setScreen('lab')} onRouting={()=>setScreen('routing')} reduced={reduced} voiceShortcut={voiceShortcut}
       onVoiceShortcutHandled={()=>setVoiceShortcut(0)} onReducedChange={value=>{
       setReduced(value)
       void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))

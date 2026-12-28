@@ -9,12 +9,10 @@ import threading
 import time
 from urllib.parse import urlencode
 
-import psutil
 import pythoncom
 import pywintypes
 import win32con
-import win32gui
-import win32process
+from windows_control import focus_window, control, MEDIA, media_command, study_window
 from win32com.shell import shell, shellcon
 
 from routing import PROTECTED
@@ -48,6 +46,16 @@ TARGETS = (
     Target("Calculator", ("calculator", "calc"), program="calculator"),
     Target("Notepad", ("notepad", "note pad"), program="notepad"),
     Target("PowerPoint", ("powerpoint", "power point", "microsoft powerpoint"), program="powerpoint"),
+    Target("Paint", ("paint", "microsoft paint"), program="paint"),
+    Target("Word", ("word", "microsoft word"), program="word"),
+    Target("Excel", ("excel", "microsoft excel"), program="excel"),
+    Target("Edge", ("edge", "microsoft edge"), program="edge"),
+    Target("Google Drive", ("google drive", "drive"), "https://drive.google.com/"),
+    Target("Google Maps", ("google maps", "maps"), "https://maps.google.com/"),
+    Target("GitHub", ("github", "git hub"), "https://github.com/"),
+    Target("Gemini", ("gemini", "google gemini"), "https://gemini.google.com/"),
+    Target("LinkedIn", ("linkedin", "linked in"), "https://www.linkedin.com/"),
+    Target("Spotify", ("spotify",), "https://open.spotify.com/"),
     Target("Study material", ("study material", "lecture notes", "lecture slides", "pdf", "ppt", "slides"),
            program="picker"),
 )
@@ -64,12 +72,18 @@ class Command:
     target: Target | None = None
     query: str = ""
     clarification: str = ""
+    verb: str = "open"
 
 
 def parse_command(text):
     clean = " ".join(text.split()).strip(" .!?")
     clean = re.sub(r"(?i)^(?:(?:can|could|would) you )?(?:please[, ]+)?", "", clean)
     clean = re.sub(r"(?i)[, ]+please$", "", clean)
+    youtube = re.fullmatch(r"(?i)(?:search (?:on )?youtube (?:for )?|find on youtube )(.+)", clean)
+    if youtube:
+        if PROTECTED.search(youtube[1]):
+            return Command(clarification="Remove private details before searching.")
+        return Command(ALIASES["youtube"], youtube[1])
     search = SEARCH.fullmatch(clean)
     if search:
         query = (search[1] or "").strip()
@@ -78,6 +92,15 @@ def parse_command(text):
         if PROTECTED.search(query):
             return Command(clarification="That search looks sensitive. Remove private details before searching.")
         return Command(GOOGLE, query)
+    operation = re.fullmatch(r"(?i)(close|quit|exit|shut down|switch off|minimi[sz]e|maximi[sz]e|restore|focus|switch (?:back )?to) (.+)", clean)
+    verb = "open"
+    if operation:
+        verb = operation[1].lower().replace("ise", "ize")
+        if verb in ("quit", "exit", "switch off", "shut down"):
+            verb = "close"
+        if verb.startswith("switch "):
+            verb = "focus"
+        clean = "open " + operation[2]
     launch = LAUNCH.fullmatch(clean)
     if not launch:
         return None
@@ -89,10 +112,12 @@ def parse_command(text):
     target = ALIASES.get(name)
     if not target:
         return Command(clarification="I don't recognize that destination. Try a name from the app list.")
-    return Command(target)
+    return Command(target, verb=verb)
 
 
 def destination(command):
+    if command.query and command.target.name == "YouTube":
+        return "https://www.youtube.com/results?" + urlencode({"search_query": command.query})
     if command.query:
         return "https://www.google.com/search?" + urlencode({"q": command.query})
     return command.target.url
@@ -106,6 +131,10 @@ def program_paths():
         "chrome": [p / "Google/Chrome/Application/chrome.exe" for p in [*programs, local]],
         "code": [p / "Microsoft VS Code/Code.exe" for p in [local / "Programs", *programs]],
         "powerpoint": [p / "Microsoft Office/root/Office16/POWERPNT.EXE" for p in programs],
+        "word": [p / "Microsoft Office/root/Office16/WINWORD.EXE" for p in programs],
+        "excel": [p / "Microsoft Office/root/Office16/EXCEL.EXE" for p in programs],
+        "edge": [p / "Microsoft/Edge/Application/msedge.exe" for p in programs],
+        "paint": [windows / "System32/mspaint.exe", local / "Microsoft/WindowsApps/mspaint.exe"],
         "calculator": [windows / "System32/calc.exe"],
         "notepad": [windows / "System32/notepad.exe"],
         "explorer": [windows / "explorer.exe"],
@@ -114,48 +143,6 @@ def program_paths():
 
 def executable(program):
     return next((p for p in program_paths()[program] if p.is_file()), None)
-
-
-def focus_window(program):
-    matches = []
-    def owns_calculator(child, parent):
-        try:
-            pid = win32process.GetWindowThreadProcessId(child)[1]
-            if psutil.Process(pid).name().lower() in {"calculatorapp.exe", "calculator.exe"}:
-                matches.append(parent)
-        except (psutil.Error, pywintypes.error):
-            return
-
-    def inspect(hwnd, _):
-        if not win32gui.IsWindowVisible(hwnd) or not win32gui.GetWindowTextLength(hwnd):
-            return
-        if program == "explorer" and win32gui.GetClassName(hwnd) != "CabinetWClass":
-            return
-        try:
-            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
-            process = psutil.Process(pid).name().lower()
-            if process in {"calculatorapp.exe", "calculator.exe"} and program == "calculator":
-                matches.append(hwnd)
-            elif program == "calculator" and process == "applicationframehost.exe":
-                win32gui.EnumChildWindows(hwnd, owns_calculator, hwnd)
-            elif process == executable_name:
-                matches.append(hwnd)
-        except (psutil.Error, pywintypes.error):
-            return
-    executable_name = program_paths()[program][0].name.lower()
-    win32gui.EnumWindows(inspect, None)
-    if not matches:
-        return False
-    hwnd = matches[0]
-    if win32gui.IsIconic(hwnd):
-        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-    try:
-        win32gui.SetForegroundWindow(hwnd)
-    except pywintypes.error:
-        pass
-    if win32gui.GetForegroundWindow() != hwnd:
-        raise OSError("Windows did not grant focus.")
-    return True
 
 
 def open_package(app_id):
@@ -173,6 +160,8 @@ def open_package(app_id):
 
 def launch(command):
     target = command.target
+    if command.verb != "open":
+        return control(target, command.verb)
     if target.package and open_package(target.package):
         return "Opening " + target.name + "."
     url = destination(command)
@@ -189,16 +178,34 @@ def launch(command):
         os.startfile(url)
     else:
         raise FileNotFoundError
-    return "Searching Google." if command.query else "Opening " + target.name + "."
+    return "Searching " + target.name + "." if command.query else "Opening " + target.name + "."
 
 
 class DesktopActions:
     def __init__(self):
         self.lock = threading.Lock()
         self.last = None
+        self.study_file = None
         self.completed = 0.
 
     def run(self, text, preview=False):
+        # Parse every destination before dispatching a multi-app request.
+        batch = re.fullmatch(r"(?i)(open|close|minimize|restore) (.+)", text.strip(" .!?"))
+        if batch and not SEARCH.fullmatch(text) and not re.search(r"(?i)\bsearch\b", text):
+            names = re.split(r"(?i)\s+and\s+|,\s*", batch[2])
+            if 1 < len(names) <= 4:
+                requests = [batch[1] + " " + name for name in names]
+                parsed = [parse_command(item) for item in requests]
+                if all(c and c.target and not c.query and c.target.program != "picker" for c in parsed):
+                    results = [self.single(item, preview) for item in requests]
+                    return {"kind":"batch","message":" ".join(r["message"] for r in results)}
+        return self.single(text, preview)
+
+    def single(self, text, preview):
+        key = text.strip(" .!?").lower()
+        if key in MEDIA:
+            return {"kind":"preview" if preview else "media",
+                    "message":"Preview only. " + key if preview else media_command(key)}
         command = parse_command(text)
         if command is None:
             return {"kind":"question"}
@@ -206,10 +213,16 @@ class DesktopActions:
             return {"kind":"clarify", "message":command.clarification}
         name = command.target.name
         if preview:
-            detail = "Search Google for “" + command.query + "”" if command.query else "Open " + name
+            detail = ("Search " + name + " for “" + command.query + "”" if command.query
+                      else command.verb.capitalize() + " " + name)
             return {"kind":"preview","message":"Preview only. " + detail + "."}
         if command.target.program == "picker":
-            return {"kind":"picker"}
+            if command.verb == "open":
+                return {"kind":"picker"}
+            try:
+                return {"kind":"window","message":study_window(self.study_file, command.verb)}
+            except (OSError, RuntimeError, pywintypes.error):
+                return {"kind":"error","message":"I could not verify the active document."}
         with self.lock:
             # Remember only a process-local hash for immediate duplicate suppression.
             fingerprint = hash(command)
@@ -222,4 +235,4 @@ class DesktopActions:
             except (OSError, pywintypes.error, pythoncom.com_error):
                 return {"kind":"error","message":"Windows could not open or focus " + name + ". Check the taskbar."}
             self.last, self.completed = fingerprint, time.monotonic()
-            return {"kind":"launch","message":message}
+            return {"kind":"launch","target":name,"verb":command.verb,"message":message}

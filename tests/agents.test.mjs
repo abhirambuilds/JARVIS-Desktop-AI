@@ -25,6 +25,8 @@ test('keep the question intact and ignore incidental names in standby', () => {
   assert.equal(address('See you Friday.'), null)
   assert.deepEqual(address('Jarvis, open ChatGPT.'),{speaker:'jarvis',command:'open ChatGPT.'})
   assert.deepEqual(address('Friday, search Google for C++.'),{speaker:'friday',command:'search Google for C++.'})
+  assert.equal(address('Jarvis switch off.')?.command,'switch off.')
+  assert.equal(address('Friday close calculator')?.command,'close calculator')
   assert.equal(address('On Friday open Google.'),null)
   assert.equal(address('Wake up Justin.'), null)
   assert.equal(address('Wake up Fridaynight.'), null)

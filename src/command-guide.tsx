@@ -3,7 +3,8 @@ import {X} from 'lucide-react'
 import {deskCommands,transforms} from './desk-commands'
 import type {VoiceController} from './voice'
 
-export function CommandGuide({voice,close}:{voice:VoiceController;close:()=>void}){
+export function CommandGuide({voice,close,section}:{voice:VoiceController;close:()=>void;section:string}){
+  const [tab,setTab]=useState(section)
   const [apps,setApps]=useState<string[]>([])
   useEffect(()=>{
     void voice.targets().then(setApps).catch(()=>setApps(['List unavailable']))
@@ -17,24 +18,44 @@ export function CommandGuide({voice,close}:{voice:VoiceController;close:()=>void
       <button data-gesture="dismiss" aria-label="Close commands" onClick={close}><X/></button>
       <small>JARVIS　/　VOICE REFERENCE</small>
       <h2>Available commands</h2>
-      <p>Start Hands-Free.cmd or enable the mic. Say “Jarvis, wake up” or “Friday, wake up”, then speak naturally.</p>
-      <div className="guide-columns"><div>
+      <div className="guide-tabs">{Object.entries({guide:'Everyday',apps:'Apps',tasks:'Tasks',tools:'Halo Desk'}).map(([id,label])=>
+        <button key={id} data-gesture={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>
+      {tab==='guide' && <div className="guide-columns"><div>
         <h3>Conversation</h3>
-        {phrases(['Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Hello','Who are you?','Time','Date','Status','Help','Ask a local question'])}
-        <p>Optional wake gesture — enable Clap after name, say the name and clap once.</p>
+        {phrases(['Jarvis, wake up','Friday, wake up','Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Hello','Who are you?','Time','Date','Status','Help'])}
+        <p>With Clap after name enabled, say either name and clap once.</p>
         <h3>Workspace</h3>
-        {phrases([deskCommands.halo[0],deskCommands.normal[0],deskCommands.guide[0],deskCommands.dismiss[0],deskCommands.hide[0],deskCommands.mute[0]])}
-        <h3>Halo Desk · camera on</h3>
-        {phrases(transforms.map(key=>deskCommands[key][0]))}
-        <p>Pinch to drag. Two pinches resize and rotate. Point and pinch a control to select it.</p>
+        {phrases(['Activate Halo Desk','Normal mode','Background mode','Mute microphone','Jarvis, switch off'])}
       </div><div>
-        <h3>Open or switch to</h3>
-        {phrases(apps.map(name=>'Open '+name))}
-        <p>“Switch to Calculator” focuses an existing window when supported. Study material opens a file picker.</p>
-        <h3>Web search</h3>
-        {phrases(['Search Google for …','Open Google and search for …'])}
-        <p>Search terms go to Google. Say “Hide commands” to return.</p>
-      </div></div>
+        <h3>App control</h3>
+        {phrases(['Open WhatsApp','Close WhatsApp','Open Calculator and Notepad','Switch to Calculator','Minimize Calculator','Restore Calculator'])}
+        <h3>Find a command</h3>
+        {phrases(['Show commands','Show app commands','Show task commands','Show halo commands','Hide commands'])}
+        <p>Ask a question at any time while listening. Say “Jarvis, stop” to interrupt either voice.</p>
+      </div></div>}
+      {tab==='apps' && <>
+        <h3>Choose an action and a destination</h3>
+        {phrases(['Open','Close','Switch to','Minimize','Maximize','Restore'])}
+        <p>For example, “Close Calculator” or “Open Notepad and Paint”. For websites, select the matching tab first.</p>
+        <div className="app-list">{phrases(apps.map(name=>'Open '+name))}</div>
+      </>}
+      {tab==='tasks' && <div className="guide-columns"><div>
+        <h3>Dictate a task</h3>
+        {phrases(['Ask ChatGPT to …','Ask Claude to …','Type this prompt …','Draft an email','Draft a WhatsApp message','Change the message to …','Yes, confirm','Cancel'])}
+        <p>Review the request before sharing. Your browser opens the prompt or draft after confirmation. Send messages in the destination app.</p>
+      </div><div>
+        <h3>Search and study</h3>
+        {phrases(['Search Google for …','Search YouTube for …','Open study material','Close study material'])}
+        <h3>Media</h3>
+        {phrases(['Volume up','Volume down','Toggle mute','Play pause','Next track','Previous track'])}
+      </div></div>}
+      {tab==='tools' && <>
+        <h3>Activate Halo Desk</h3>
+        {phrases(transforms.map(key=>deskCommands[key][0]))}
+        <p>Pinch away from controls to move. Pinch with both hands to scale and turn. Point and pinch over a tool to select it.</p>
+        <p>Say “Normal mode” to exit and release the camera.</p>
+      </>}
+      <p className="guide-tip">Say “Hide commands” to return.</p>
     </section>
   </div>
 }

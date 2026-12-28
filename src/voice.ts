@@ -1,5 +1,6 @@
 import {address, agents, assistantName, isClapAfterName, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
+import {TaskFlow} from './tasks'
 import {deskAction, type DeskAction} from './desk-commands'
 import {localRequest, routingApi, type RouteResult} from './routing'
 
@@ -20,6 +21,7 @@ export interface VoiceStatus {
   wakeStatus: string
   previewActions: boolean
   latency?: number
+  audioLatency?: number
 }
 
 export const initialVoice: VoiceStatus = {
@@ -74,6 +76,7 @@ export class VoiceController {
   private recognition: AbortController | null = null
   private interrupt: AbortController | null = null
   private endedAt = 0
+  private speechEnd = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
   private player: HTMLAudioElement | null = null
@@ -91,6 +94,7 @@ export class VoiceController {
               private signal: (level: number, voiced: boolean) => void = () => {},
               private ui: (action:DeskAction|'wake'|'sleep')=>void = ()=>{}) {}
 
+  private tasks = new TaskFlow()
   continuous = false
 
   private cue() {
@@ -121,7 +125,22 @@ export class VoiceController {
     try {
       const res=await requestVoice('recognize?hint=stop',clip.pcm,'application/octet-stream',request.signal)
       const {text}=await res.json()
-      if (!request.signal.aborted && stopCommand(text,this.status.speaker)) {
+      if(request.signal.aborted) return
+      const command = address(text,true)?.command ?? text
+      const action = deskAction(normalizeSpeech(command))
+      if (action && ['guide','dismiss','apps','tasks','tools'].includes(action)) {
+        this.tasks.reset()
+        this.listen()
+        this.ui(action)
+        return
+      }
+      if (/^(?:switch off|power off|shut down)$/.test(normalizeSpeech(command)) && address(text,true)) {
+        this.listen()
+        await this.respond(normalizeSpeech(command),command)
+        return
+      }
+      if (stopCommand(text,this.status.speaker)) {
+        this.tasks.reset()
         this.listen()
         this.endedAt=clip.endedAt
         this.timing()
@@ -207,6 +226,7 @@ export class VoiceController {
   }
 
   mute() {
+    this.tasks.reset()
     this.setup?.abort()
     this.setup = null
     this.stopRecognition()
@@ -236,6 +256,7 @@ export class VoiceController {
   }
 
   setSpeaker(speaker: Speaker) {
+    this.tasks.reset()
     if (speaker === this.status.speaker || this.setup) return
     this.sleep()
     this.patch({speaker})
@@ -261,7 +282,8 @@ export class VoiceController {
     if (!this.continuous) this.timer = window.setTimeout(() => this.sleep(), 20000)
   }
 
-  sleep() {
+  sleep(preserveTypedTask = false) {
+    if (!preserveTypedTask) this.tasks.reset()
     this.stopRecognition()
     this.stopPlayback()
     clearTimeout(this.timer)
@@ -323,10 +345,21 @@ export class VoiceController {
       this.recognition = null
       const words = normalizeSpeech(text)
       this.endedAt=clip.endedAt
+      this.speechEnd=clip.endedAt
+      this.patch({audioLatency:undefined,latency:undefined})
       if (stage === 'standby' && this.status.stage === 'standby') {
         const wake = address(text)
         const name = assistantName(text)
+        const guide = deskAction(words)
+        if (!wake && guide && ['guide','dismiss','apps','tasks','tools'].includes(guide)) {
+          this.tasks.reset()
+          this.listen(true)
+          this.ui(guide)
+          this.timing()
+          return
+        }
         if (wake) {
+          this.tasks.reset()
           this.ui('wake')
           this.patch({speaker:wake.speaker})
           this.listen(true)
@@ -346,13 +379,16 @@ export class VoiceController {
           }
         } else {
           this.clearClap()
-          this.patch({wakeStatus:words ? 'Wake phrase not matched. Try again or press Talk.' :
+          this.patch({wakeStatus:words ? 'Heard “'+text+'”. Say “Jarvis” before your request.' :
             'Sound detected, but the words were unclear. Try moving closer to the mic.'})
         }
       }
       if (stage === 'listening') {
         const named = address(text, true)
-        if (named) this.patch({speaker:named.speaker})
+        if (named) {
+          if (named.speaker!==this.status.speaker) this.tasks.reset()
+          this.patch({speaker:named.speaker})
+        }
         if (!words || named?.command === '') {
           this.listen()
           if (!words) this.patch({error:'No clear words detected. Try the command again.'})
@@ -374,6 +410,7 @@ export class VoiceController {
   }
 
   setPreviewActions(enabled:boolean) {
+    this.tasks.reset()
     this.patch({previewActions:enabled})
   }
 
@@ -383,20 +420,33 @@ export class VoiceController {
 
   async runCommand(text:string) {
     if (this.setup || this.status.stage==='processing' || !text.trim()) return
-    this.sleep()
-    this.endedAt=0
-    await this.respond(normalizeSpeech(text), text.trim(), true)
+    this.sleep(true)
+    this.endedAt=this.speechEnd=0
+    const command=address(text,true)?.command ?? text.trim()
+    await this.respond(normalizeSpeech(command), command, true)
   }
 
   private async respond(words: string, text: string, typed=false) {
     this.pending = []
     if (stopCommand(words,this.status.speaker)) {
+      this.tasks.reset()
       this.listen()
       this.timing()
       return
     }
+    if (/^(?:switch off|shut down|power off|exit|quit|close)(?: jarvis| friday)?$/.test(words)
+        && /(?:jarvis|friday|switch off|power off|shut down)/.test(words)) {
+      if(this.status.previewActions) {
+        this.patch({stage:this.status.mic?'standby':'off',reply:'Preview only. Quit JARVIS.'})
+      } else {
+        this.mute()
+        await window.jarvis.quit()
+      }
+      return
+    }
     const action = deskAction(words)
     if (action) {
+      this.tasks.reset()
       if(action==='hide' && !this.status.mic){
         this.patch({reply:'Enable the microphone or run Start Hands-Free.cmd before using background mode.'})
         return
@@ -414,15 +464,29 @@ export class VoiceController {
       return
     }
     if (/^(go to sleep|sleep|standby|stand by)$/.test(words)) {
+      this.tasks.reset()
       this.ui('sleep')
       this.sleep()
       this.patch({reply:'Back in standby.'})
       return
     }
-    const reply = typed ? null : localReply(words, this.status)
+    const turn=this.tasks.turn(text,this.status.previewActions)
+    if(turn){
+      let message=turn.message
+      if(turn.task){
+        try {message=await window.jarvis.handoff(turn.task)}
+        catch {message='Could not open the destination.'}
+      }
+      this.patch({heard:text,reply:message})
+      this.timing()
+      if(!typed)await this.speak(message,message.length>230?'Review the request on screen. Say confirm or cancel.':message)
+      return
+    }
+    const reply = localReply(words, this.status)
     if (reply) {
       this.patch({heard:text})
-      await this.speak(reply)
+      if (typed) this.patch({reply})
+      else await this.speak(reply)
       return
     }
     clearTimeout(this.timer)
@@ -432,8 +496,9 @@ export class VoiceController {
     try {
       const response = await requestVoice('command',
         JSON.stringify({text,preview:this.status.previewActions}), 'application/json', request.signal)
-      const action = await response.json() as {kind:string;message?:string}
+      const action = await response.json() as {kind:string;message?:string;target?:string;verb?:string}
       if (request.signal.aborted) return
+      if(action.kind==='launch' && action.target && action.verb==='open')this.tasks.opened(action.target)
       if (action.kind!=='question' || typed) {
         const message = action.kind==='picker' ? await window.jarvis.openStudyFile() :
           action.message ?? 'Try “Open Calculator” or “Search Google for Kirchhoff’s laws”.'
@@ -443,22 +508,29 @@ export class VoiceController {
         if (typed || action.kind==='picker') {
           this.patch({stage:this.status.mic?'standby':'off',reply:message})
         } else {
-          await this.speak(message.length<=240 ? message : 'Preview only. Review the search in the voice panel.')
+          const success = action.kind==='launch' && /^(Opening |Closing |Minimizing |Searching )| is in front\.$/.test(message)
+          const cached = /^(Opening|Closing) (WhatsApp|ChatGPT|Gmail|Google|Calculator)\.$|^Opening (Notepad|Chrome|YouTube|Claude)\.$|^Searching Google\.$/.test(message)
+          await this.speak(message,success && !cached ? 'Done.' : message)
         }
         return
       }
+      const stream=this.speechStream()
       const outcome = await routingApi<RouteResult>('run',localRequest(text, this.status.speaker),request.signal,
-        reply=>{if (!request.signal.aborted && reply) {this.patch({reply});this.timing()}})
+        reply=>{if (!request.signal.aborted && reply) {this.patch({reply});this.timing();stream(reply)}})
       if (request.signal.aborted) return
       this.reasoning = null
       if (!outcome.result) {
+        this.stopPlayback()
         this.patch({stage:'standby',reply:'',error:outcome.reason})
         return
       }
       const {answer,steps}=outcome.result
       const fullReply=steps.length ? [answer,...steps].join(' ') : answer
-      await this.speak(fullReply)
+      this.patch({reply:fullReply})
+      this.timing()
+      stream(fullReply,true)
     } catch(error) {
+      if (!request.signal.aborted) this.stopPlayback()
       if (!request.signal.aborted) this.patch({
         stage:this.status.mic?'standby':'off',reply:'',error:error instanceof Error ? error.message : 'Local request failed.',
       })
@@ -470,53 +542,99 @@ export class VoiceController {
   async preview() {
     if (this.setup) return
     this.sleep()
+    this.speechEnd=0
     await this.speak(agents[this.status.speaker].preview)
   }
 
-  private async speak(text: string) {
+  private async speak(text: string, spoken = text) {
+    this.patch({reply:text, error:''})
+    this.timing()
+    const stream = this.speechStream()
+    stream(spoken,true)
+  }
+
+  // Start speaking a stable phrase while the rest of the answer is generated.
+  // Keep at most one rendered clip ahead and cancel the entire queue on stop.
+  private speechStream() {
     clearTimeout(this.timer)
     this.stopPlayback()
     this.gate.reset()
-    this.patch({reply:text, error:''})
-    this.timing()
-    if (!this.status.output) {
-      this.patch({stage:this.status.mic ? 'standby' : 'off', error:'Offline voices are missing. Run Setup.cmd.'})
-      return
-    }
     const request = new AbortController()
     this.synthesis = request
+    const speaker = this.status.speaker
+    let emitted = ''
+    let finished = false
+    let rendering = false
+    let queued:Blob|null=null
+    const phrases:string[]=[]
+    const finish=(error='')=>{
+      if(request.signal.aborted)return
+      this.stopPlayback()
+      this.gate.reset()
+      this.patch({stage:this.status.mic?'listening':'off',error})
+      if(this.status.mic && !this.continuous) this.timer=window.setTimeout(()=>this.sleep(),20000)
+    }
+    const pump=async()=>{
+      if(request.signal.aborted)return
+      if(!this.status.output){finish('Offline voices are missing. Run Setup.cmd.');return}
+      if(!this.player && queued){
+        this.audioUrl=URL.createObjectURL(queued)
+        queued=null
+        const player=new Audio(this.audioUrl)
+        this.player=player
+        player.onplaying=()=>{
+          if(this.player!==player)return
+          const audioLatency=this.speechEnd ? Math.round(performance.now()-this.speechEnd) : undefined
+          this.speechEnd=0
+          this.patch({stage:'speaking',...(audioLatency ? {audioLatency} : {})})
+        }
+        player.onended=()=>{
+          if(this.player!==player)return
+          if(this.audioUrl)URL.revokeObjectURL(this.audioUrl)
+          this.audioUrl=null
+          this.player=null
+          void pump()
+        }
+        player.onerror=()=>finish('Voice playback failed.')
+        void player.play().catch(()=>finish('Voice playback failed.'))
+      }
+      if(rendering || queued)return
+      const text=phrases.shift()
+      if(!text){
+        if(finished && !this.player)finish()
+        return
+      }
+      rendering=true
+      try{
+        const response=await requestVoice('speak',JSON.stringify({voice:speaker,text}),'application/json',request.signal)
+        queued=await response.blob()
+        rendering=false
+        void pump()
+      } catch(error){
+        finish(error instanceof Error ? error.message : 'Speech output failed.')
+      }
+    }
     this.patch({stage:'processing'})
-    try {
-      const spoken = text.length <= 240 ? text :
-        text.slice(0,198).replace(/\s+\S*$/,'') + '. The full reply is in the voice panel.'
-      const response = await requestVoice('speak', JSON.stringify({voice:this.status.speaker,text:spoken}), 'application/json', request.signal)
-      const blob = await response.blob()
-      if (request.signal.aborted) return
-      this.audioUrl = URL.createObjectURL(blob)
-      const player = new Audio(this.audioUrl)
-      this.player = player
-      player.onended = () => {
-        if (this.player !== player) return
-        this.stopPlayback()
-        this.gate.reset()
-        if (this.status.mic) {
-          this.patch({stage:'listening'})
-          if (!this.continuous) this.timer=window.setTimeout(()=>this.sleep(),20000)
-        } else this.patch({stage:'off'})
+    return (text:string, final=false)=>{
+      if(request.signal.aborted || finished)return
+      // Only speak the model's answer. Desktop commands always come from the mic.
+      const limited=text.length>240 ? text.slice(0,198).replace(/\s+\S*$/,'')+'. The full reply is on screen.' : text
+      if(!limited.startsWith(emitted)){
+        if(final){finished=true;void pump()}
+        return
       }
-      player.onerror = () => {
-        if (this.player !== player) return
-        this.stopPlayback()
-        this.patch({stage:this.status.mic ? 'standby' : 'off', error:'Voice playback failed.'})
+      const remaining=limited.slice(emitted.length)
+      if(final){
+        if(remaining.trim())phrases.push(remaining.trim())
+        finished=true
+      } else if(!emitted && remaining.length<198){
+        const part=remaining.match(/^.{12,60}?[.!?,;:]\s/)?.[0] ??
+          remaining.match(/^(?:\S+\s+){5}(?=\S)/)?.[0] ?? ''
+        if(!part || !remaining.startsWith(part))return
+        emitted=part
+        phrases.push(part.trim().replace(/([a-z])$/i,'$1,'))
       }
-      this.patch({stage:'speaking'})
-      await player.play()
-    } catch (error) {
-      if (!request.signal.aborted) {
-        this.stopPlayback()
-        this.patch({stage:this.status.mic ? 'standby' : 'off',
-          error:error instanceof Error ? error.message : 'Speech output failed.'})
-      }
+      void pump()
     }
   }
 

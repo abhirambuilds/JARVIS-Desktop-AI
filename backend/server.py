@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+from difflib import SequenceMatcher
 import json
 import os
 import platform
@@ -18,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from workload import HOME, Inference, Speech, payload
+from command_speech import CommandSpeech
 from voice import VOICES, VOICE_HOME, VoiceOutput
 from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
@@ -28,6 +30,7 @@ speech = Speech()
 quick_input = Speech(cpu_threads=4) if (HOME / "tiny.en" / "model.bin").is_file() else None
 voice_input = Speech(VOICE_HOME / "small.en", cpu_threads=4) if (VOICE_HOME / "small.en" / "model.bin").is_file() else speech
 voice_output = VoiceOutput()
+command_input = CommandSpeech(VOICE_HOME / "parakeet")
 routing = Router(inference)
 desktop = DesktopActions()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -192,6 +195,16 @@ async def desktop_command(request: Request):
     return await asyncio.to_thread(desktop.run, data["text"], preview)
 
 
+@app.post("/voice/study-window")
+async def study_window(request: Request):
+    require_local_token(request)
+    name = (await read_local_body(request, 1200)).decode("utf-8")
+    if Path(name).name != name or Path(name).suffix.lower() not in (".ppt", ".pptx", ".pdf"):
+        raise HTTPException(422)
+    desktop.study_file = name
+    return {"ok": True}
+
+
 @app.post("/voice/targets")
 async def desktop_targets(request: Request):
     require_local_token(request)
@@ -203,12 +216,11 @@ async def voice_ready(request: Request, background: BackgroundTasks):
     require_local_token(request)
     if not (voice_input.model_path / "model.bin").is_file():
         raise HTTPException(503, "Offline recognition is missing. Run Setup.cmd.")
-    async with speech_input_busy:
-        if quick_input:
-            await asyncio.to_thread(quick_input.warm)
+    await asyncio.to_thread(command_input.recognize, bytes(16000))
+    if not command_input.available:
         await asyncio.to_thread(voice_input.warm)
     if voice_output.installed:
-        background.add_task(voice_output.render, "Opening WhatsApp.", "jarvis")
+        background.add_task(voice_output.render, "Ready.", "jarvis")
     background.add_task(warm_local)
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
@@ -221,7 +233,12 @@ def quick_command(text):
     if not command:
         return words.startswith(("wake up ", "hey "))
     if re.fullmatch(r"wake up|(?:just )?(?:activate|open) (?:halo|holo) desk|"
-                    r"(?:show|hide|close) commands|normal mode|background mode|go to sleep|"
+                    r"(?:show|hide|open|list|close|display)(?: me)?(?: the| all| available| app| halo| task| voice)? (?:commands?|comments?|menu)|"
+                    r"(?:spin|freeze|scan) model|(?:solid|wireframe) mode|next track|previous track|play pause|toggle mute|"
+                    r"normal mode|background mode|go to sleep|switch off|shut down|power off|"
+                    r"what time is it|what is the time|what is the date|time|date|hello|help|status|"
+                    r"(?:draft|write|compose)(?: an?| the)? (?:email|e mail|mail|gmail|whats ?app message)|"
+                    r"yes(?: confirm)?|confirm|cancel|no|volume (?:up|down)|"
                     r"stop(?: speaking)?|be quiet|systems? check|daily briefing|"
                     r"reset view|zoom in|zoom out|next model|previous model|rotate (?:left|right)", command):
         return True
@@ -235,14 +252,30 @@ async def voice_recognize(request: Request):
     require_local_token(request)
     if request.headers.get("content-type") != "application/octet-stream":
         raise HTTPException(415)
-    pcm = await read_local_body(request, 16000 * 2 * 7)
+    pcm = await read_local_body(request, 16000 * 2 * 16)
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
     hint = request.query_params.get("hint")
+    first = ""
+    if hint == "stop" or len(pcm) <= 32000 * 4:
+        first = await asyncio.to_thread(command_input.recognize, pcm)
+        if quick_command(first):
+            return {"text": first}
+    if hint == "stop" and first and first.lower().strip(".! ") in {"stop", "stop speaking", "be quiet"}:
+        return {"text": first}
     if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
         fast = await asyncio.to_thread(quick_input.recognize, pcm)
-        if hint == "stop" or quick_command(fast):
+        # If two independent local recognizers agree, skip the large decoder.
+        agree = first and re.findall(r"\w+", first.lower()) == re.findall(r"\w+", fast.lower())
+        # Use the punctuated transcript for near-identical short questions.
+        # Never apply approximate matching to app actions or external requests.
+        question = r"^(?:why|what|when|where|who|how)\b"
+        similar = (re.match(question, first, re.I) and re.match(question, fast, re.I)
+                   and not re.search(r"\d", first + fast)
+                   and SequenceMatcher(None, first.lower(), fast.lower()).ratio() > .88)
+        if hint == "stop" or quick_command(fast) or agree or similar:
             return {"text": fast}
+    # Restore trailing silence for Whisper without waiting for it at the mic.
     async with speech_input_busy:
         text = await asyncio.to_thread(voice_input.recognize, pcm + bytes(8320), hint == "name")
     return {"text": text}
@@ -260,8 +293,11 @@ async def voice_speak(request: Request):
         raise HTTPException(422, "Select a local voice and enter up to 240 characters.") from None
     if not voice_output.installed:
         raise HTTPException(503, "Offline voices are missing. Run Setup.cmd.")
-    async with speech_output_busy:
+    if voice_output.cached(message, speaker):
         audio = await asyncio.to_thread(voice_output.render, message, speaker)
+    else:
+        async with speech_output_busy:
+            audio = await asyncio.to_thread(voice_output.render, message, speaker)
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 

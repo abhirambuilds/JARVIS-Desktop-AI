@@ -28,11 +28,11 @@ const chapters = [
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
-  initialStandby:boolean;onArmed:()=>void;onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
+export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+  initialLaunch:string;onArmed:()=>void;onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
   voiceShortcut:number;onVoiceShortcutHandled:()=>void;
 }) {
-  const [started,setStarted]=useState<number|null>(()=>initialStandby||reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
+  const [started,setStarted]=useState<number|null>(()=>initialLaunch||reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
   const [elapsed,setElapsed]=useState(0)
   const [mode,setMode]=useState(0)
   const [timing,setTiming]=useState('')
@@ -45,9 +45,10 @@ export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReduced
   const [voiceOpen,setVoiceOpen]=useState(false)
   const [voiceStatus,setVoiceStatus]=useState(initialVoice)
   const voice=useRef<VoiceController|null>(null)
-  const [hidden,setHidden]=useState(initialStandby)
+  const [hidden,setHidden]=useState(initialLaunch==='arm')
   const [halo,setHalo]=useState(false)
   const [guide,setGuide]=useState(false)
+  const [section,setSection]=useState('guide')
   const [action,setAction]=useState<{key:DeskAction}|null>(null)
   const ui=useRef<(key:DeskAction|'wake'|'sleep')=>void>(()=>{})
   ui.current=key=>{
@@ -59,9 +60,14 @@ export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReduced
       setVoiceOpen(true)
       return
     }
-    if(key==='guide' || key==='dismiss'){
+    if(['guide','dismiss','apps','tasks','tools'].includes(key)){
       finishOpening()
-      setGuide(key==='guide')
+      setSection(key)
+      if (key!=='dismiss'){
+        setHidden(false)
+        if (hidden || !document.hasFocus()) void window.jarvis.setVisible(true)
+      }
+      setGuide(key!=='dismiss')
       return
     }
     if(key!=='sleep' && transforms.includes(key)){
@@ -110,23 +116,23 @@ export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReduced
       }
     },key=>ui.current(key))
     voice.current = controller
-    function arm(){
+    function arm(background:boolean){
       finishOpening()
       controller.sleep()
       setVoiceOpen(true)
       setGuide(false)
       setHalo(false)
       controller.continuous=false
-      setHidden(true)
-      void window.jarvis.setVisible(false)
-      void controller.enable()
+      setHidden(background)
+      if (background) void window.jarvis.setVisible(false)
+      void controller.enable().then(()=>{if(!background) controller.listen()})
     }
     const remove=window.jarvis.onDeskState(state=>{
-      if(state==='arm')arm()
+      if(state==='arm'||state==='listen')arm(state==='arm')
       if(state==='visible')setHidden(false)
       if(state==='mute'){controller.mute();ui.current('mute')}
     })
-    if(initialStandby){arm();onArmed()}
+    if(initialLaunch){arm(initialLaunch==='arm');onArmed()}
     return ()=>{remove();controller.dispose();voice.current=null}
   },[])
   useEffect(()=>{
@@ -327,8 +333,8 @@ export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReduced
   }
 
   if(hidden)return <div data-standby={voiceStatus.stage}/>
-  const reference=guide&&voice.current&&<CommandGuide voice={voice.current} close={()=>setGuide(false)}/>
-  if(halo)return <div ref={shell} className={'reveal halo-mode'+(reduced?' reduced':'')}>
+  const reference=guide&&voice.current&&<CommandGuide key={section} section={section} voice={voice.current} close={()=>setGuide(false)}/>
+  if(halo)return <div ref={shell} className={'reveal halo-mode '+voiceStatus.stage+(reduced?' reduced':'')}>
     <HaloDesk action={action} reduced={reduced} status={voiceStatus} dispatch={deskClick}
       enable={()=>{void voice.current?.enable().then(()=>voice.current?.listen())}}/>
     {reference}

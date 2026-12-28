@@ -37,8 +37,9 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
     <div className="voice-status" aria-live="polite">
       <span className={status.mic ? 'voice-lamp live' : 'voice-lamp'}/>
       {labels[status.stage]}
-      {status.mic && <small>{status.latency ? status.latency+' ms' : 'Mic on'}</small>}
+      {status.mic && <small>{status.latency ? 'Text '+status.latency+' ms' : 'Mic on'}</small>}
     </div>
+    {status.audioLatency && <small className="voice-timing">Speech began in {status.audioLatency} ms</small>}
     {status.mic && <div className="mic-feedback">
       <div className="mic-level" aria-hidden="true"><i/></div>
       <small>{status.inputDetected?'Microphone signal detected':'Waiting for microphone signal'}</small>

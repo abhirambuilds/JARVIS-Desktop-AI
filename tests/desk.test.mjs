@@ -24,3 +24,33 @@ test('camera mapping, pinch hysteresis, drag, two-hand scaling and release',()=>
   hold();hold(100)
   assert.equal(p.x,.6)
 })
+
+import {TaskFlow} from '../src/tasks.ts'
+
+test('guide tolerates common speech variants without interpreting unrelated phrases',()=>{
+  for(const text of ['show command','show comments','show me all the commands','show voice commands','display commands','show me the commands']){
+    assert.equal(deskAction(text),'guide',text)
+  }
+  assert.equal(deskAction('never show commands'),undefined)
+})
+
+test('a task is shared only on one explicit confirmation',()=>{
+  const tasks=new TaskFlow()
+  tasks.opened('ChatGPT')
+  assert.match(tasks.turn('type this prompt build a clock',false).message,/build a clock/)
+  assert.equal(tasks.turn('Yes, confirm.',false).task.content,'build a clock')
+  assert.equal(tasks.turn('yes',false).task,undefined)
+  tasks.turn('Ask Claude to write tests',false)
+  tasks.turn('cancel',false)
+  assert.equal(tasks.turn('yes',false).task,undefined)
+  tasks.turn('Ask ChatGPT to write tests',true)
+  assert.equal(tasks.turn('confirm',false).task,undefined)
+})
+
+test('email draft asks for each field and uses the corrected version',()=>{
+  const tasks=new TaskFlow()
+  for(const text of ['draft an email','sam at example dot com','Exam','See you Monday','change the message to See you Friday']){
+    assert.equal(tasks.turn(text,false).task,undefined)
+  }
+  assert.deepEqual(tasks.turn('yes',false).task,{service:'Gmail',recipient:'sam@example.com',subject:'Exam',content:'See you Friday'})
+})

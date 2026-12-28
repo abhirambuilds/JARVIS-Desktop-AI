@@ -118,6 +118,7 @@ module.exports = async function voiceSmoke(win, app, root) {
     await stage('Listening for a command')
     await say('Why does the moon have phases?')
     await until("document.querySelector('.voice-status')?.innerText.includes('Speaking')", 85000)
+    console.log('Local answer',await ui("document.querySelector('.voice-status small')?.innerText+' / '+document.querySelector('.voice-timing')?.innerText"))
     assert.match(await reply(), /FRIDAY.*(moon|sun|illuminat)/is)
     await click('Stop reply')
     await stage('Listening for a command')

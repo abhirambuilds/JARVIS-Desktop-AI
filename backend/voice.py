@@ -43,6 +43,19 @@ def master_ai_voice(samples, rate, female):
     return .91 * np.tanh(filtered / .91)
 
 
+CUES = ("Opening WhatsApp.", "Opening ChatGPT.", "Opening Gmail.", "Opening Google.",
+        "Searching Google.", "Opening Calculator.", "Closing Calculator.", "Done.",
+        "Opening YouTube.", "Opening Chrome.", "Opening Notepad.", "Opening Claude.",
+        "Closing WhatsApp.", "Closing ChatGPT.", "Closing Gmail.", "Closing Google.",
+        "Switching off.", "Cancelled.", "What should I ask?", "What should I type?",
+        "What email address should I use?", "What phone number, including country code?",
+        "What is the subject?", "What should the message say?",
+        "I am Jarvis. Standing by for your command.", "I am Friday. How can I help?",
+        "Local voice services are running. Your microphone audio stays on this device.",
+        "Systems check complete. Microphone active. Local recognition online. Clap detection is enabled.",
+        "Systems check complete. Microphone active. Local recognition online. Clap detection is disabled.")
+
+
 class VoiceOutput:
     def __init__(self):
         self.lock = threading.Lock()
@@ -55,23 +68,36 @@ class VoiceOutput:
                 and (VOICE_HOME / "kokoro-v1.0.int8.onnx").is_file()
                 and (VOICE_HOME / "voices-v1.0.bin").is_file())
 
+    def cached(self, text, voice):
+        return text in CUES and (VOICE_HOME / "cues-v1" / f"{voice}-{CUES.index(text)}.wav").is_file()
+
     def render(self, text, voice):
+        cache = None
+        if text in CUES:
+            cache = VOICE_HOME / "cues-v1" / f"{voice}-{CUES.index(text)}.wav"
+            if (voice, text) in self.cues:
+                return self.cues[voice, text]
+            if cache.is_file():
+                return cache.read_bytes()
         from kokoro_onnx import Kokoro
         from onnxruntime import InferenceSession, SessionOptions
 
         speaker, language, speed = VOICES[voice]
         with self.lock:
-            if (voice, text) in self.cues:
-                return self.cues[voice, text]
             if self.engine is None:
                 options = SessionOptions()
-                options.intra_op_num_threads = 4
+                options.intra_op_num_threads = min(8, os.cpu_count() or 4)
+                options.add_session_config_entry("session.intra_op.allow_spinning", "0")
                 options.inter_op_num_threads = 1
                 session = InferenceSession(str(VOICE_HOME / "kokoro-v1.0.int8.onnx"), options,
                                            providers=["CPUExecutionProvider"])
                 self.engine = Kokoro.from_session(session, str(VOICE_HOME / "voices-v1.0.bin"))
             samples, rate = self.engine.create(text, voice=speaker, speed=speed, lang=language)
 
+        # Preserve the consonant attack while trimming model padding between phrases.
+        active = np.flatnonzero(np.abs(samples) > .003)
+        if active.size:
+            samples = samples[max(0, active[0] - rate // 35):active[-1] + rate // 24]
         samples = master_ai_voice(samples, rate, female=voice == "friday")
 
         audio = io.BytesIO()
@@ -80,8 +106,14 @@ class VoiceOutput:
             stream.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
         result = audio.getvalue()
         # Only fixed cues are cached. Never retain questions or search text.
-        if text in ("Opening WhatsApp.", "Opening ChatGPT.", "Opening Gmail.",
-                    "Opening Google.", "Searching Google.", "Opening Calculator."):
+        if cache:
             with self.lock:
                 self.cues[voice, text] = result
+                try:
+                    cache.parent.mkdir(exist_ok=True)
+                    temp = cache.with_suffix(f".{os.getpid()}.part")
+                    temp.write_bytes(result)
+                    temp.replace(cache)
+                except OSError:
+                    pass
         return result

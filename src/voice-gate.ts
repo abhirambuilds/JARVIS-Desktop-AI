@@ -1,6 +1,6 @@
 const frameMs = 20
-const silenceFrames = 16
-const maxFrames = 294
+const silenceFrames = 13
+const maxFrames = 740
 const preRollFrames = 13
 
 export interface Utterance {
@@ -36,7 +36,7 @@ export function address(text: string, listening = false) {
   if (tail !== command) return {speaker,command}
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
-  const desktop = /^(?:please )?(?:(?:just )?activate|show commands|normal mode|open|launch|switch (?:back )?to|search google for|go to)(?:\s|[.!?]*$)/i.test(command)
+  const desktop = /^(?:please )?(?:(?:just )?activate|show|hide|list|display|normal mode|open|launch|close|exit|quit|switch off|shut down|power off|minimize|maximize|restore|switch (?:back )?to|search|go to|ask|type|draft|write|volume|play|pause|next|previous|zoom|rotate|reset|background mode|mute|start|stop speaking|repeat|cancel|confirm|yes)(?:\s|[.!?]*$)/i.test(command)
   if (!match[1] && !signature && !desktop && !(listening && command)) return null
   return {speaker, command}
 }
@@ -138,7 +138,7 @@ export class VoiceGate {
       } else {
         this.silence++
       }
-      if (this.silence >= (interrupt ? 10 : silenceFrames) || this.speech.length >= maxFrames) {
+      if (this.silence >= (interrupt ? 9 : (this.speech.length > 130 ? 21 : silenceFrames)) || this.speech.length >= maxFrames) {
         const frames = this.speech
         const endedAt = this.lastVoiceAt
         const longEnough = this.voices * frameMs >= 100

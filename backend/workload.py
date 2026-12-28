@@ -156,6 +156,8 @@ class Speech:
             # Whisper can echo its entire vocabulary hint on a short name plus clap.
             # Retry that clip without the hint before accepting a transcript.
             hint = "Jarvis, Friday, systems check, daily briefing"
+            if not name_hint and self.model_path.name == "small.en":
+                hint = "Show commands. Halo Desk. Open WhatsApp. ChatGPT. Gmail. Calculator."
             for vocabulary in (hint, None):
                 segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
                                                     temperature=0, condition_on_previous_text=False,
@@ -163,7 +165,7 @@ class Speech:
                                                     hotwords=vocabulary)
                 text = " ".join(segment.text.strip() for segment in segments
                                 if segment.no_speech_prob < .65).strip()
-                if text.lower().rstrip(".!") != hint.lower():
+                if text.lower().rstrip(".!") != hint.lower().rstrip(".!"):
                     return text
             return ""
 

@@ -231,7 +231,9 @@ class Router:
         if self.inference.model is None or self.inference.client is None:
             raise RouteUnavailable("The local Qwen model is unavailable. Run Setup.cmd or start Ollama.")
         try:
-            brief = not study and short_question(prompt)
+            quick_voice = voice and len(prompt) < 130 and not re.search(
+                r"(?i)\b(steps?|explain|code|write|detailed|list|compare|examples?)\b", prompt)
+            brief = not study and (short_question(prompt) or quick_voice)
             instructions = SHORT_PROMPT if brief else PROMPT
             if study:
                 instructions += (

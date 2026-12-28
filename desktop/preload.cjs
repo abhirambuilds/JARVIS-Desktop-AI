@@ -1,6 +1,7 @@
 const {contextBridge, ipcRenderer} = require('electron')
 contextBridge.exposeInMainWorld('jarvis', {
   standby: process.argv.includes('--jarvis-listener'),
+  quit: () => ipcRenderer.invoke('quit-assistant'),
   deskReady: () => ipcRenderer.send('desk-ready'),
   setVisible: visible => ipcRenderer.invoke('desk-visibility',visible),
   onDeskState: callback => {
@@ -12,6 +13,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   setCompact: value => ipcRenderer.invoke('compact', value),
   setFullscreen: value => ipcRenderer.invoke('fullscreen', value),
   getReducedMotion: () => ipcRenderer.invoke('read-reduced-motion'),
+  handoff: task => ipcRenderer.invoke('task-handoff', task),
   openStudyFile: () => ipcRenderer.invoke('study-file'),
   setReducedMotion: value => ipcRenderer.invoke('write-reduced-motion', value),
   onVoiceShortcut: callback => {
