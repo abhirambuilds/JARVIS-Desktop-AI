@@ -27,6 +27,16 @@ Phase 04 adds local Qwen3 answers and optional Groq planning for explicitly appr
 
 The opening moves from a target through an orbital tunnel to the Earth and Moon. A scan crosses the night side as city lights appear. Orbital discs separate and dock as the workspace unfolds. An original cinematic sound track follows the opening, with controls to mute and replay. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
 
+### Hands-free desktop and screen help
+
+When tray startup is enabled, say **“Wake up Jarvis”** or **“Wake up Friday”** after Windows sign-in. Try **“Show keyboard commands”** to filter 211 named mouse, keyboard, navigation and editing actions. Shortcuts act on the foreground app. Use **“Write in Notepad”** for guided dictation.
+
+Ask **“Explain the problem on my screen”** for a floating, spoken note. The local Ollama model `qwen3-vl:2b` reads one active-window snapshot. Ask a follow-up or say **“Refresh screen”** to capture again. **“Search this on ChatGPT”** prepares a text review. Check the content before approving any handoff. For tiny symbols and equations, use **“Study screen”** to select and check a crop.
+
+<p align="center"><img src="docs/assets/live-study-note.png" width="480" alt="Live Screen Note answering a question about a generated two-box diagram"></p>
+
+[Try the owner checklist](docs/OWNER-REVIEW.md) · [Record your trials offline](tests/owner-trials.html)
+
 ### Halo Desk
 
 Run **Start Hands-Free.cmd** to open the window and start listening. Say **“Activate Halo Desk.”** The animated Entity starts in voice-only mode. Say **“Activate cam”** to use the mirrored camera and hand tracking, or **“Camera off”** to return to voice-only mode. Say “Hide preview” to keep the camera active without showing the feed. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
@@ -139,8 +149,14 @@ $env:PYTHONPATH = 'backend'
 npm.cmd run smoke
 ```
 
-The smoke test uses simulated media devices and real local models. Close the desktop app before running it. Reports and screenshots generated during testing remain local under `tmp/`.
+- `npm.cmd run build`: TypeScript checks (`tsc --noEmit`) and production bundle (`dist/`).
+- `npm.cmd test`: 114 Node unit & regression tests including the 234-case speech corpus, 42 Phase 06 conversation journeys, 55 Phase 07 synthetic gesture sequences, Phase 08 ML trainer audit, Phase 09 STL/OBJ/simulator checks, and Phase 10 `study-target` / `study-checks` tests.
+- Python suite (`PYTHONPATH=backend`): 95 unittest checks covering intent recognition, session memory, approval replay/invalidation, desktop actions, routing, accessible selection, review routes, and Kokoro end-to-end speech.
+- `./tests/ocr-scenes.ps1`: 20/20 exact Windows OCR matches on generated text crops.
+- Sequential Electron smoke checks (documented in [Testing guide](docs/TESTING.md)): `--standby`, `--hands-free`, `JARVIS_REVEAL_ONLY`, `JARVIS_VOICE_ONLY`, `JARVIS_HALO_ONLY`, `JARVIS_ROUTING_ONLY`, `JARVIS_REVIEW_ONLY`, `JARVIS_WORKSPACE_ONLY`, and `JARVIS_STUDY_ONLY` (with `JARVIS_TEST_VISION=1` using local `qwen3-vl:2b`).
+
+The smoke test uses simulated media devices and real local models. Close the desktop app before running it. Reports and screenshots generated during testing remain local under `tmp/`. For manual laptop testing across Phases 05–10, open the standalone offline trial sheet [tests/owner-trials.html](tests/owner-trials.html).
 
 ---
 
-<div align="center">JARVIS · 4 of 20 phases complete</div>
+<div align="center">JARVIS · Phases 01–04 approved · Phases 05–10 in owner review</div>

@@ -1,6 +1,23 @@
 # JARVIS owner review
 
-Run [Start Hands-Free.cmd](../Start%20Hands-Free.cmd) on Windows. Start with **Preview only** enabled when testing app commands and drafts. To test wake from the tray, the camera, and actual app launches, turn off preview when needed.
+Windows sign-in can start the local listener in the tray. After sign-in, say **“Wake up Jarvis.”** If you deliberately quit the tray process, use [Start Hands-Free.cmd](../Start%20Hands-Free.cmd) once or sign in again. Allow Windows desktop microphone access. Enable camera access only for photos and hand control. The laptop must be awake and unlocked.
+
+Use **Preview only** for the first round of desktop commands. Turn it off when testing real focus, editor typing, camera capture or a handoff. Use a blank document, a test recipient and a window without private information. Keep unrelated chats and unsaved work closed. The listener returns to standby after three idle minutes in normal mode. Say “Go to sleep” to return sooner.
+
+## Quick acceptance run
+
+| Check | Try it | Expected result |
+| --- | --- | --- |
+| Wake and interrupt | Say “Wake up Jarvis”, ask for a long explanation, then “Friday, stop”. Repeat with the names reversed. | Opening plays from standby. Speech stops and listening resumes. Record first text, first sound and any gaps. |
+| Launch and focus | “Now, open Calculator and Notepad.” Then “Open Notepad”, “Minimize it”, “Bring it back”, “Write in Notepad”, “Meeting at five”, “Close it”. Repeat the window controls with Calculator and Word if installed. | The intended window changes. Text goes only to the editor. Handle Windows save prompts yourself. |
+| Search and controls | “Electrical vehicles on Google”, “Search this on YouTube”, “Close YouTube, Friday”, “Full screen”, “Remove full screen”, “Show keyboard commands”. | The search contains only the topic. Fullscreen toggles JARVIS. Filter the actions by scroll, tab or select. |
+| Draft without sending | “Draft a new email”, “Ana dot Lee at the rate example dot org”, “Subject is lab results”, “Message is please review the data”, “Read it back”, “Cancel”. Repeat and try “Yes, confirm” once the review is visible and the prompt finishes. | Verify ana.lee@example.org and all text before approval. Gmail opens a draft. Nothing sends automatically. Repeating approval cannot reopen it. |
+| Conversation | Ask why the moon has phases, then “Make it shorter”, “Explain more simply”, “Repeat that”. | Check each answer refers to the last explanation. |
+| Camera | “Take a photo of me”, then “Activate Halo Desk”, “Activate cam”, “Right hand” or “Left hand”, “Calibrate reach”. Sweep for four seconds. Open Workspace → Gesture practice. | Check Pictures/JARVIS. Practice opens Study notes. Try pinch, move, release, hand loss and two-hand resize. Say “Camera off” and verify the camera light turns off. |
+| Model inspection | “Open model library”, “Next part”, “Show wireframe”, “Start turntable”, “Pause turntable”, “Fine layers”, “Strong infill”, “Preview print”, “Start simulation”, “Rotate left”, “Cancel print”. | Layer height becomes 0.12 mm and infill 40%. Rotating preserves progress. Printing stays virtual. |
+| Current window | Focus a page with a known problem. Ask “What is the equation on my screen?” Then “Explain the second term”, “Repeat that”, “Refresh screen”, “Search this on ChatGPT”, “Cancel”, “Close note”. | A small always-on-top note displays and reads the local answer. Follow-ups reuse that snapshot until refreshed. Review contains text only. Closing restores the prior window. Verify every sign and unit. |
+
+The expanded input catalogue contains 211 named actions and 471 matching phrases including aliases. The app in focus interprets keyboard shortcuts. Use a browser for duplicate tab, VS Code for editor commands, and Notepad or Office for Enter and deletion. Free-text typing is limited to Notepad, Word and WordPad. A protected or unavailable window can block capture. Use the deliberate selection workflow below if the model cannot read the active window.
 
 ## Phase 05 · Hands-free foundation
 
@@ -21,20 +38,26 @@ Run [Start Hands-Free.cmd](../Start%20Hands-Free.cmd) on Windows. Start with **P
 
 | Phase | Owner trial | Acceptance check |
 | --- | --- | --- |
-| 07 | In Halo Desk, say “Activate cam,” choose your dominant hand and say “Calibrate reach.” Say “Show study panel.” Point and pinch to move it, then use both hands to resize it. Try “Snap right” and “Lock panel.” | At least 9 of 10 intended drops land correctly. Losing a tracked hand during a two-hand grab rolls back the move. A locked panel stays put. |
-| 08 | Say “Train gestures.” Grant local storage consent and record all three labels in separate sessions. Hold out a later session recorded in a different position or lighting. | Compare held-out accuracy, false triggers per minute and trigger delay. A learned model must beat the rules without increasing false triggers. Restart to check persistence. Delete data and restart to confirm removal. |
-| 09 | Say “Open model library,” “Next part,” “Rotate left,” “Preview print,” “Start simulation,” then “Cancel print.” Import a supported local STL or OBJ. | Units and rotated bounds update. Unsupported files are rejected. The print status says simulated, and cancellation stops the virtual progress. |
-| 10 | Highlight a line in a Windows app and press Ctrl + Shift + U. Or say “Study screen,” box one problem, verify the OCR text, then ask a question. Include a repeated formula and a partly hidden equation. | The selected evidence matches the intended problem. Ambiguity calls for clarification. Crop, text and tutor stay local. Record target selection and answer separately. |
+| 07 | In Halo Desk, say “Activate cam,” choose your dominant hand and say “Calibrate reach.” Say “Show study panel.” Point and pinch to move it, then use both hands to resize it. Try “Snap right,” “Lock panel,” and the optional **Gesture practice** panel in the Workspace menu. | At least 9 of 10 intended drops land correctly. Live snap guides match 23% / 50% / 77% lanes and the 44% midline. Losing a tracked hand cancels and rolls back the move. A locked panel stays put. Both Study notes and Parts library stay accessible via tabs when open together. |
+| 08 | Say “Train gestures.” Grant local storage consent and record all three labels in separate sessions. Hold out a later session recorded in a different position or lighting. | Compare held-out accuracy, 3×3 confusion matrix, false triggers per minute, single-frame prediction latency, and trigger delay (`≥420 ms` hold). A learned model must beat rules without increasing false triggers. Recording/editing/deleting data invalidates stale models. Restart to check encrypted persistence; delete all data and restart to confirm removal. |
+| 09 | Say “Open model library,” “Next part,” “Rotate left,” “Preview print,” “Start simulation,” then “Cancel print.” Use **Reset / Fit** and import a supported local STL or OBJ (then test **Remove** on the imported part). | Units (`mm`/`cm`/`in`) and rotated bounds update. Material estimates display the closed-mesh caveat. Oversized/unsupported files are rejected before reading into memory. The print status says simulated, and cancellation stops virtual progress. |
+| 10 | Highlight a line in a Windows app and press Ctrl + Shift + U. Or say “Study screen,” box one problem or diagram, click **Describe diagram** (`qwen3-vl:2b`), verify OCR text and uncertainty warnings, then ask a question. Include a repeated formula and a partly hidden equation. | The selected evidence matches the intended problem (`19/20` text targets + `1` text-free diagram in automated checks). Ambiguity flags uncertainty warnings and blocks asking until acknowledged. Crop, OCR, vision, and tutor stay strictly local. |
 
-The gesture and screen workflows are implemented and available for testing. Real webcam accuracy, personalized gestures across days and the roadmap's automatic screen target benchmark still need validation. Screen study currently reads selected text or a manually drawn crop. For a diagram, add a description before asking the tutor.
+The gesture, model simulator, and screen workflows are implemented and verified with automated tests and local models (`qwen3:4b`, `qwen3-vl:2b`). Real microphone accuracy in Indian English, real webcam framing across lighting/days, and physical sign-in foregrounding still require owner testing using the offline standalone trial sheet [tests/owner-trials.html](../tests/owner-trials.html) (no network, no recording, no auto-pass, exports JSON locally).
 
 For a failed trial, record the exact phrase or gesture, the heard text, active mode, expected result and actual result. Note background noise or lighting if relevant.
 
 
-## Independent automated checks
+## Independent checks on this Windows laptop
 
-- The Windows app smoke tests exercised cold start, tray wake, opening animation, both voices, correct local date, camera transitions and interruption using generated voice and simulated devices.
-- The spoken approval smoke exercised an invalid correction, a corrected draft, a single simulated handoff, duplicate confirmation and cancel. Unit regressions checked expiry, draft replacement and concurrent confirmation.
-- The Halo test measured 476 ms from detected speech end to a previewed app result, 517 ms to the start of speech, and 476 ms to stop a reply on one run. A separate local answer took 2.75 seconds to show text and 4.02 seconds to begin speaking. Real-room timings vary with speech recognition, model warm-up and system load.
-- Gesture tests exercise synthetic tracking, held-out classification, and a hand-order swap. The [gesture evaluation](GEMINI-GESTURE-EVALUATION.md) includes the personal webcam trial.
-- A desktop smoke test opened the trainer and simulator by voice, cancelled a simulated print, boxed a synthetic screen and verified the local tutor asked for the missing voltage. Windows OCR also read all 20 generated text crops exactly. The [screen study evaluation](GEMINI-STUDY-EVALUATION.md) scores selection and explanation separately on 20 different cases. Those cases are an acceptance fixture set.
+The production build completed. All 114 JavaScript checks and 95 Python checks passed. The Windows OCR test matched 20 of 20 generated text crops. All 211 primary desktop phrases returned previews. Preview checks do not prove the shortcuts work in every application.
+
+| Desktop test | Observation |
+| --- | --- |
+| Start and standby | Cold hidden tray startup, wake animation, visible hands-free startup, microphone mute and secondary launch passed with simulated devices. |
+| Voice and model | Both agents, local date, quiet wake, negative wake, named interruptions and return to listening passed. A warm local question took 1,657 ms to text and 2,687 ms to first audio. One simulated WhatsApp result took 486 ms to text and 516 ms to audio. These are individual measurements from detected speech end. |
+| Actions and approval | Fullscreen, two apps in one request, trailing agent names, cross-site search, Notepad follow-ups, literal dictation, fake photo, modified draft, cancellation and duplicate approval passed in the desktop harness. No real email, prompt, photo or desktop action was sent by these tests. |
+| Gestures and model desk | A simulated camera exercised practice, no-hand calibration feedback and camera release. Tests covered tracking loss, two-hand swaps and held-out classifier evaluation. The primary hand starts a grab so a second pinch on an unrelated panel cannot acquire it. The workspace test checked trainer consent removal, model preview and virtual print cancellation. |
+| Screen assistance | Local qwen3-vl:2b identified both labels on a generated diagram. The live note answered a follow-up, repeated the answer aloud, accepted a named interruption, opened a review card and restored listening and the prior window size. Local qwen3:4b identified the missing voltage for a selected resistor problem. |
+
+Owner checks remain for personal speech and acoustic echo, sustained speech gaps, physical sign-in, focus after real app launches, actual camera framing and calibration, gesture accuracy, and real-world screen contents. Local image interpretation can take longer than ordinary voice answers. Check signs, units and numbers independently before relying on them.
