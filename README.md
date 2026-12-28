@@ -29,11 +29,13 @@ The opening moves from a target through an orbital tunnel to the Earth and Moon.
 
 ### Halo Desk
 
-Run **Start Hands-Free.cmd** once to arm the local tray listener. Say **“Jarvis, wake up”** and then **“Activate Halo Desk.”** The camera view mirrors your movements. Pinch to move a model or pinch with both hands to resize and turn it. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
+Run **Start Hands-Free.cmd** to open the window and start listening. Say **“Activate Halo Desk.”** The camera view mirrors your movements. Pinch to move a model or pinch with both hands to resize and turn it. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
 
 ![Voice reference with available commands in Halo Desk](docs/assets/commands.png)
 
-The listener needs a running Windows session. The tray menu offers optional sign-in startup, mute and quit. Regular **Start JARVIS.cmd** keeps the mic off on launch. [Review privacy, controls and tests](docs/PHASE-05.md).
+Say **“Show app commands”** for all 26 destinations. Try **“Open Calculator and Notepad”**, **“Close Calculator”**, **“Ask ChatGPT to explain a circuit”** or **“Draft an email.”** Review prompts and drafts before confirming. Your browser opens the destination. Complete message sending in Gmail or WhatsApp.
+
+Use **“Background mode”** to hide the window, **“Jarvis, wake up”** to bring it back and **“Jarvis, switch off”** to quit. The listener needs a running Windows session. The tray menu offers optional sign-in startup, mute and quit. Regular **Start JARVIS.cmd** keeps the mic off on launch. [Review privacy, controls and tests](docs/PHASE-05.md).
 
 ## Architecture
 
@@ -56,7 +58,7 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | Rendering | Three.js, WebGL 2, GLSL |
 | Hand tracking | MediaPipe Hand Landmarker, local WASM |
 | Backend | Python, FastAPI, WebSockets, psutil |
-| Speech | faster-whisper, Kokoro ONNX and microphone voice activity detection |
+| Speech | Local Parakeet CTC, faster-whisper, Kokoro ONNX and microphone voice activity detection |
 | Local inference | Ollama, Qwen3 4B Q4_K_M |
 
 ## Roadmap

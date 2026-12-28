@@ -60,6 +60,7 @@ Build with `npm.cmd run build`. In PowerShell, run each smoke test with one flag
 
 ```powershell
 npm.cmd run smoke -- --standby
+npm.cmd run smoke -- --hands-free
 $env:JARVIS_VOICE_ONLY='1'
 npm.cmd run smoke
 Remove-Item Env:JARVIS_VOICE_ONLY
