@@ -1,10 +1,12 @@
-# JARVIS · Phase 01
+# JARVIS · Testing guide
 
-Windows 11 performance lab, build 0.1.0. Phase 01 is ready for hands-on review. The assistant features and opening sequence are later milestones.
+## Phase 01 performance lab
+
+Windows 11 performance lab, build 0.1.0. Open the performance lab from the Normal mode workspace. The hands-free checks are at the end of this guide.
 
 ## Your test
 
-1. Plug in the laptop and close any other programs using the webcam. Double-click **Start JARVIS.cmd**. Wait for **Local service online**. The app starts with the camera and microphone off.
+1. Plug in the laptop and close any other programs using the webcam. Double-click **Start JARVIS.cmd**. Choose **Open lab** and wait for **Local service online**. The app starts with the camera and microphone off.
 2. Click **Check mic** and speak for four seconds. Confirm **Mic detected**. If you see **Mic blocked**, check Windows Settings → Privacy & security → Microphone → Let desktop apps access your microphone. Check Camera permissions there too.
 3. Select **High** and **Full test**, then click **Start benchmark**. Keep the window visible. Watch the scene for 30 seconds. Confirm the webcam preview appears and the speech and token measurements begin updating after warm-up. The CPU stage runs for five minutes. A 30-second Vulkan trial follows when detected. Allow extra time for model loading.
 4. Check the preview disappears at the end. Select **Light** and repeat. Keep the same app window open to retain both sets of readings. Click **Export JSON** and save the comparison. Results only persist if exported.
@@ -51,3 +53,21 @@ npm.cmd run smoke
 ```
 
 The smoke test saves diagnostic screenshots and JSON under tmp/. After changing the UI, rebuild before launching. To recover a missing model, run the setup script again and reopen the app.
+
+## Phase 05 voice and camera checks
+
+Build with `npm.cmd run build`. In PowerShell, run each smoke test with one flag set at a time. These checks use synthetic speech, fake devices and forced desktop previews.
+
+```powershell
+npm.cmd run smoke -- --standby
+$env:JARVIS_VOICE_ONLY='1'
+npm.cmd run smoke
+Remove-Item Env:JARVIS_VOICE_ONLY
+$env:JARVIS_HALO_ONLY='1'
+npm.cmd run smoke
+Remove-Item Env:JARVIS_HALO_ONLY
+```
+
+The Halo Desk test arms standby, checks window visibility, runs local tracking, changes and resizes a model by voice, opens the command guide, checks camera release, previews WhatsApp and interrupts playback and a pending model request. `npm.cmd test` separately checks pinch hysteresis, mirror mapping, movement and two-hand scaling from synthetic coordinates. Check physical hands, room acoustics, camera framing and Windows sign-in separately. Follow [Phase 05](PHASE-05.md).
+
+When adding a command, update the relevant destination or desk command registry and its tests. Add conversational phrases to the guide with their handlers. Check both modes and document whether microphone or camera access is needed.

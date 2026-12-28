@@ -1,8 +1,8 @@
-# JARVIS · 15-phase plan
+# JARVIS · 20-phase plan
 
-[Download the illustrated plan](JARVIS_15_Phase_Plan.pdf) · [Study plan and model table](STUDY-PLAN.md) · [Project overview](../README.md)
+[Download the illustrated plan](JARVIS_20_Phase_Plan.pdf) · [Study plan and model table](STUDY-PLAN.md) · [Project overview](../README.md)
 
-**4 completed · [Phase 05 in review](PHASE-05.md) · 10 planned**
+**4 completed · [Phase 05 in review](PHASE-05.md) · 15 planned**
 
 Build a personal Windows assistant that listens, understands the active screen and carries out familiar tasks. JARVIS and FRIDAY handle the conversation. You choose which app or AI service does the work. Start with about ten daily apps and measure success on specific tasks in each one.
 
@@ -15,13 +15,13 @@ Build a personal Windows assistant that listens, understands the active screen a
 
 ## Build order
 
-### 05 · Open apps and search by voice
+### 05 · Hands-free launch, Halo Desk and app commands
 
-Launch approved apps, focus existing native windows and open sites and searches in Chrome. “Open study material” brings up a local PDF or PowerPoint picker. In Routing, choose “Study a line” to ask about a pasted excerpt locally. Preview commands before trying them live.
+Keep the Earth interface as Normal mode. Add a tray listener, local camera overlay, three 3D models, a command guide and faster interruptions. Preserve app previews, the PDF picker and the pasted-line tutor.
 
-**Try it** — “Open ChatGPT.” Then “Open Google and search for beginner React projects.” Then “Open Chess.com.”
+**Try it** — Say “Jarvis, wake up”, “Activate Halo Desk”, then “Next model”. Pinch to move it. Return to Normal mode, open WhatsApp and interrupt a reply.
 
-**Pass when** — The correct app, tab or search opens in at least 19 of 20 trials. Ambiguous names trigger a question. Unknown commands never run as shell code.
+**Pass when** — Wake from the tray, release the camera on exit and pass 19 of 20 spoken app trials. Measure end-of-speech delay and incorrect actions on the real laptop.
 
 ### 06 · Natural conversation and spoken approval
 
@@ -31,7 +31,31 @@ Keep the current task active across turns. Ask one useful question at a time. Ha
 
 **Pass when** — Only one current, unchanged action can use an approval. A correction, timeout, cancellation or switch of context invalidates it. Test silence, unrelated speech, playback and duplicate confirmations with simulated actions.
 
-### 07 · Screen understanding and problem selection
+### 07 · Two-hand control across the workspace
+
+Extend Halo Desk beyond the built-in 3D scene. Calibrate reach and handedness. Point to a panel, pinch to lift, use both hands to size it, snap it into a layout and lock it. Let voice choose the active object.
+
+**Try it** — Move a study panel beside the model. Let go, then move out of view midway through another grab.
+
+**Pass when** — At least nine of ten intended drops land correctly. Lost tracking cancels a grab. Gestures cannot authorize external actions.
+
+### 08 · Personal gesture training
+
+Collect labeled landmarks with permission across lighting and seating changes. Compare rules against a classifier on a held-out session. Include a no-action class, a pause pose and a delete control.
+
+**Try it** — Teach a gesture for opening the tool wheel. Test it the next day alongside ordinary hand movements.
+
+**Pass when** — Report accuracy by gesture, false triggers per minute and latency. Keep a learned model only if it beats the rules without increasing false triggers.
+
+### 09 · 3D model library and print preview
+
+Browse local 3D files in Halo Desk, inspect dimensions, orient parts and preview a print job. Add a simulator first. A physical printer needs a supported connection, device checks and separate approval.
+
+**Try it** — Pick a sample part by voice, rotate it with two hands, inspect its size and cancel a simulated print.
+
+**Pass when** — Unsupported files fail safely. Show units and distinguish simulated status from verified printer status. Never start hardware from a gesture.
+
+### 10 · Screen understanding and problem selection
 
 Read selected text and accessible controls first. Let the student box a problem, formula or diagram on screen. Show the exact selection and context. Use local OCR and vision where needed. Verify uncertain symbols and keep the screen local by default.
 
@@ -39,31 +63,23 @@ Read selected text and accessible controls first. Let the student box a problem,
 
 **Pass when** — The agent locates the right target in at least 18 of 20 test scenes and pauses on uncertainty. It treats text in messages and web pages as content, never as permission to act.
 
-### 08 · Gmail and WhatsApp conversations
+### 11 · PDF and PowerPoint reading desk
 
-Use Gmail’s visible signed-in window or Chrome tab, without a Gmail API key. Ask whether to read, search or compose. Collect the recipient, subject, message and optional attachments. Use the same conversation pattern for WhatsApp chats. Resolve duplicate names before drafting.
+Open selected notes in a side-by-side reader. Preserve page and slide numbers, figures, nearby text and speaker notes. Add OCR for scans with uncertain symbols highlighted.
 
-**Try it** — “Open Gmail.” Answer the follow-up questions, correct one word, hear the draft, then cancel. Repeat with a test recipient and confirm once.
+**Try it** — Select the same equation on two different slides and ask “Explain this line.” Follow the source link back to the original.
 
-**Pass when** — No message leaves before approval. Recheck the account, recipient, content and attachments immediately before sending. Verify the sent state. If delivery is unclear, report uncertainty and never resend automatically.
+**Pass when** — Match at least 18 of 20 reviewed selections to the right page or slide. Request clarification on unreadable symbols.
 
-### 09 · Delegate work to other AI tools
+### 12 · Engineering tutor and exam practice
 
-Open the chosen assistant and prepare dictated prompts verbatim. Offer rewriting only on request. Use permitted integrations for automated handoffs and leave unsupported steps to the user. For coding tasks, inspect generated files, show changes and run approved checks in a dedicated project folder.
+Explain each step from definitions and assumptions. Check substitutions, dimensions and arithmetic with constrained tools. Turn weak topics into flashcards, viva questions, formula sheets and timed tests.
 
-**Try it** — “Open ChatGPT. Ask it to build a basic expense tracker.” Then “Show me the files, run the tests and open the preview.”
+**Try it** — Ask why a capacitor carries zero steady-state current. Change the voltage ramp and check your answer. Request another practice problem.
 
-**Pass when** — The user can see the destination and prompt. The assistant distinguishes a submitted request from a working project. Only claim completion after checking files, test results and the running preview.
+**Pass when** — Pass 18 of 20 known numerical solutions with units. Flag all five incomplete problems. Let the student try before revealing the solution.
 
-### 10 · Repeatable routines for ten daily apps
-
-Build a small library of named workflows for tasks that are unreliable when improvised. Each routine defines the starting screen, required inputs, allowed steps, approval points, expected result and a safe way to stop. Support shortcuts such as “Start my workday.”
-
-**Try it** — “Start my workday.” Open the saved browser tabs, project folder and editor. Repeat with an app already open and a missing file.
-
-**Pass when** — Each chosen app has at least two tested routines. Skip completed steps, pause at unexpected screens and explain what needs attention. A saved routine never counts as permission to send a future message.
-
-### 11 · Engineering study, exam practice and memory
+### 13 · Local retrieval and personal memory
 
 Index selected notes, PDFs and slides locally. Explain a highlighted line using nearby definitions, figures and preceding steps. Cite the exact page or slide. Offer hints, worked solutions, unit checks, flashcards and timed revision. Let the student inspect and forget saved preferences.
 
@@ -71,7 +87,31 @@ Index selected notes, PDFs and slides locally. Explain a highlighted line using 
 
 **Pass when** — Find supporting passages in the top five for at least 12 of 15 answerable questions. Acknowledge missing evidence on at least four of five unanswerable ones. Forgotten information stays removed after restart.
 
-### 12 · Game room and offline opponents
+### 14 · Gmail and WhatsApp conversations
+
+Use Gmail’s visible signed-in window or Chrome tab, without a Gmail API key. Ask whether to read, search or compose. Collect the recipient, subject, message and optional attachments. Use the same conversation pattern for WhatsApp chats. Resolve duplicate names before drafting.
+
+**Try it** — “Open Gmail.” Answer the follow-up questions, correct one word, hear the draft, then cancel. Repeat with a test recipient and confirm once.
+
+**Pass when** — No message leaves before approval. Recheck the account, recipient, content and attachments immediately before sending. Verify the sent state. If delivery is unclear, report uncertainty and never resend automatically.
+
+### 15 · Delegate work to other AI tools
+
+Open the chosen assistant and prepare dictated prompts verbatim. Offer rewriting only on request. Use permitted integrations for automated handoffs and leave unsupported steps to the user. For coding tasks, inspect generated files, show changes and run approved checks in a dedicated project folder.
+
+**Try it** — “Open ChatGPT. Ask it to build a basic expense tracker.” Then “Show me the files, run the tests and open the preview.”
+
+**Pass when** — The user can see the destination and prompt. The assistant distinguishes a submitted request from a working project. Only claim completion after checking files, test results and the running preview.
+
+### 16 · Repeatable routines for ten daily apps
+
+Build a small library of named workflows for tasks that are unreliable when improvised. Each routine defines the starting screen, required inputs, allowed steps, approval points, expected result and a safe way to stop. Support shortcuts such as “Start my workday.”
+
+**Try it** — “Start my workday.” Open the saved browser tabs, project folder and editor. Repeat with an app already open and a missing file.
+
+**Pass when** — Each chosen app has at least two tested routines. Skip completed steps, pause at unexpected screens and explain what needs attention. A saved routine never counts as permission to send a future message.
+
+### 17 · Game room and offline opponents
 
 Add an original game room with tic-tac-toe, four-in-a-row and chess. Offer two people sharing the laptop or one person playing against a local computer opponent. Let either voice announce moves, explain legal choices and adjust difficulty. Keep the game rules in code.
 
@@ -79,15 +119,7 @@ Add an original game room with tic-tac-toe, four-in-a-row and chess. Offer two p
 
 **Pass when** — Both game modes work without internet. Reject illegal or ambiguous moves and support pause, rematch and restart. The local opponent plays only in the offline game, never in live online matches.
 
-### 13 · Two-hand gestures and gesture training
-
-Add optional pointing, pinch, drag, drop and two-hand resizing. Stop camera capture on demand. With permission, save labeled hand landmarks from separate sessions. Compare gesture rules with a trained classifier on a held-out session.
-
-**Try it** — Point at a document, pinch to select it and say “Summarize this.” Move a hand out of frame and switch the camera off.
-
-**Pass when** — At least nine of ten intended drops succeed. Lost tracking cancels a grab. Report classification quality, false actions and latency. Keep the trained model only if it improves control without more accidental actions.
-
-### 14 · Complete tasks across apps and recover
+### 18 · Complete tasks across apps and recover
 
 Combine voice, selection, screen context, saved routines and model handoffs. Track completed steps, verify each result and support interruption, resume and rollback where possible. Keep a visible stop control. Ask what “this” means when more than one target fits.
 
@@ -95,7 +127,15 @@ Combine voice, selection, screen context, saved routines and model handoffs. Tra
 
 **Pass when** — A lost connection, closed tab or failed test leads to a clear recovery choice. Resume without repeating completed actions. A rejected patch leaves files untouched. The email remains a draft until separately confirmed.
 
-### 15 · Package, evaluate and showcase
+### 19 · Reliability, privacy and response time
+
+Run realistic sessions across voice, gestures, study and daily apps. Measure wake rate, wrong actions, camera load and delays to the first visible and audible response. Separate warm and cold starts.
+
+**Try it** — Repeat the same short command in a quiet room and with background noise. Interrupt both voices. Disconnect the camera and network.
+
+**Pass when** — Publish median and 95th percentile timings, failure cases and recovery steps. Verify mute, stop, data deletion and zero unapproved sends.
+
+### 20 · Windows release and interview demo
 
 Package the Windows build and document setup, permissions and model choices. Include a demo workspace with fictional contacts, sample files and a practice inbox. Publish a short video, architecture diagram, test results and limitations alongside the README.
 
@@ -124,4 +164,4 @@ This is an example using a fictional contact. A final “yes” applies only to 
 
 Start with Google Search in Chrome, ChatGPT, Gmail and WhatsApp. Suggested additions are Claude, File Explorer, VS Code, YouTube, Google Calendar and Chess.com. These six can change after a week of real usage. Pick two high-value routines for each app and test the exact workflow before expanding.
 
-All pass criteria for Phases 05–15 are proposed targets. Voice and keyboard control remain available with the camera off. Each phase ends with a personal review and fixes before the next begins.
+All pass criteria for Phases 05–20 are proposed targets. Voice and keyboard control remain available with the camera off. Each phase ends with a personal review and fixes before the next begins.

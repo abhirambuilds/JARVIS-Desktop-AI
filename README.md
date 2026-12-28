@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phases-4_of_15_complete-1680bb)
+![Phase](https://img.shields.io/badge/Phases-4_of_20_complete-1680bb)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
@@ -17,7 +17,7 @@
 
 ## Overview
 
-JARVIS is a 15-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. Choose **JARVIS** for a spoken systems check or **FRIDAY** for a daily briefing. Both have offline voice previews, individual wake phrases and optional clap activation. See the [Phase 03 voice review](docs/PHASE-03.md).
+JARVIS is a 20-phase Windows desktop AI project combining local inference, speech, gestures, retrieval and controlled desktop actions. The current build includes the hardware performance lab, a cinematic interface and an offline voice console. Choose **JARVIS** for a spoken systems check or **FRIDAY** for a daily briefing. Both have offline voice previews, individual wake phrases and optional clap activation. See the [Phase 03 voice review](docs/PHASE-03.md).
 
 Phase 04 adds local Qwen3 answers and optional Groq planning for explicitly approved public text. The [routing review](docs/PHASE-04.md) includes a repeatable model comparison and the results of the live desktop test.
 
@@ -26,6 +26,14 @@ Phase 04 adds local Qwen3 answers and optional Groq planning for explicitly appr
 ![JARVIS cinematic interface](docs/assets/interface.png)
 
 The opening moves from a target through an orbital tunnel to the Earth and Moon. A scan crosses the night side as city lights appear. Orbital discs separate and dock as the workspace unfolds. An original cinematic sound track follows the opening, with controls to mute and replay. Frame timing appears after the full reveal. See the [Phase 02 review path](docs/PHASE-02.md).
+
+### Halo Desk
+
+Run **Start Hands-Free.cmd** once to arm the local tray listener. Say **“Jarvis, wake up”** and then **“Activate Halo Desk.”** The camera view mirrors your movements. Pinch to move a model or pinch with both hands to resize and turn it. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
+
+![Voice reference with available commands in Halo Desk](docs/assets/commands.png)
+
+The listener needs a running Windows session. The tray menu offers optional sign-in startup, mute and quit. Regular **Start JARVIS.cmd** keeps the mic off on launch. [Review privacy, controls and tests](docs/PHASE-05.md).
 
 ## Architecture
 
@@ -45,14 +53,15 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | Component | Technology |
 | --- | --- |
 | Desktop | Electron, React, TypeScript, Vite |
-| Rendering | WebGL 2, GLSL |
+| Rendering | Three.js, WebGL 2, GLSL |
+| Hand tracking | MediaPipe Hand Landmarker, local WASM |
 | Backend | Python, FastAPI, WebSockets, psutil |
 | Speech | faster-whisper, Kokoro ONNX and microphone voice activity detection |
 | Local inference | Ollama, Qwen3 4B Q4_K_M |
 
 ## Roadmap
 
-[Read the 15-phase plan](docs/ROADMAP.md) · [Illustrated PDF](docs/JARVIS_15_Phase_Plan.pdf) · [Model guide and engineering study plan](docs/STUDY-PLAN.md)
+[Read the 20-phase plan](docs/ROADMAP.md) · [Illustrated PDF](docs/JARVIS_20_Phase_Plan.pdf) · [Model guide and engineering study plan](docs/STUDY-PLAN.md)
 
 **Phase 05 is ready to try.** Open **Voice** and type “Open Calculator” or say “Jarvis, open study material” after enabling the microphone. Use **Preview only** to check a destination without opening it. [See the supported commands and review steps](docs/PHASE-05.md).
 
@@ -64,17 +73,22 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | 02 | Cinematic desktop | ✅ Complete |
 | 03 | JARVIS and FRIDAY | ✅ Complete |
 | 04 | Local and cloud routing | ✅ Complete |
-| 05 | Open apps and search by voice | In review |
+| 05 | Hands-free launch, Halo Desk and app commands | In review |
 | 06 | Natural conversation and spoken approval | Planned |
-| 07 | Screen understanding and problem selection | Planned |
-| 08 | Gmail and WhatsApp conversations | Planned |
-| 09 | Delegate work to other AI tools | Planned |
-| 10 | Repeatable routines for ten daily apps | Planned |
-| 11 | Engineering study, exam practice and memory | Planned |
-| 12 | Game room and offline opponents | Planned |
-| 13 | Two-hand gestures and gesture training | Planned |
-| 14 | Complete tasks across apps and recover | Planned |
-| 15 | Package, evaluate and showcase | Planned |
+| 07 | Two-hand control across the workspace | Planned |
+| 08 | Personal gesture training | Planned |
+| 09 | 3D model library and print preview | Planned |
+| 10 | Screen understanding and problem selection | Planned |
+| 11 | PDF and PowerPoint reading desk | Planned |
+| 12 | Engineering tutor and exam practice | Planned |
+| 13 | Local retrieval and personal memory | Planned |
+| 14 | Gmail and WhatsApp conversations | Planned |
+| 15 | Delegate work to other AI tools | Planned |
+| 16 | Repeatable routines for ten daily apps | Planned |
+| 17 | Game room and offline opponents | Planned |
+| 18 | Complete tasks across apps and recover | Planned |
+| 19 | Reliability, privacy and response time | Planned |
+| 20 | Windows release and interview demo | Planned |
 
 ## Phase 01 benchmarks
 
@@ -125,4 +139,4 @@ The smoke test uses simulated media devices and real local models. Close the des
 
 ---
 
-<div align="center">JARVIS · 4 of 15 phases complete</div>
+<div align="center">JARVIS · 4 of 20 phases complete</div>

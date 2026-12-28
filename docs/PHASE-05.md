@@ -1,4 +1,31 @@
-# Phase 05 · App commands and a first study session
+# Phase 05 · Hands-free JARVIS and Halo Desk
+
+## Start by voice
+
+1. Run **[Start Hands-Free.cmd](../Start%20Hands-Free.cmd)** once and wait for a short ready sound. Windows may require microphone permission. The tray listener uses the default microphone. For future sessions, right-click the tray icon and opt into **Start listening at Windows sign-in**. Uncheck that option to turn it off.
+2. Say **“Jarvis, wake up”** or **“Friday, wake up.”** The Normal mode Earth interface appears. You can combine the name and request, for example “Jarvis, open WhatsApp.” The launch, search and study commands below still work.
+3. Say **“Activate Halo Desk.”** This enables a mirrored camera view, a local clock and an interactive 3D model. “Activate Holo Desk” works too. If the camera is unavailable, voice controls still work. Say **“Normal mode”** or **“Camera off”** to release the camera.
+4. Say **“Background mode”** to hide JARVIS, release the camera and return to wake listening. **“Go to sleep”** leaves the window visible in standby. **“Mute microphone”** ends capture. The tray menu also has **Mute and show** and **Quit JARVIS**.
+
+A fully closed app cannot hear you. A locked or sleeping laptop needs to be unlocked or resumed first. Closing the voice panel, entering Routing or opening the performance lab ends the assistant mic session. Run the hands-free launcher again to rearm it. The ordinary launcher starts with the microphone off.
+
+## Voice and finger controls
+
+| Say or do | Result |
+| --- | --- |
+| “Show commands” / “Hide commands” | Open or dismiss the reference in either mode. The destination list comes from the same registry that launches apps. |
+| “Jarvis, stop” / “Friday, stop” | Interrupt either voice or discard a pending reply. This requires a live mic. An app launch already dispatched cannot be undone by stopping speech. |
+| “Next model” / “Previous model” | Cycle through Orbital drive, Flux knot and Crystal lattice. These are built-in 3D demonstrations. |
+| “Zoom in”, “Zoom out”, “Rotate left”, “Rotate right”, “Reset view” | Transform the current model. |
+| “Show menu” / “Hide menu” | Toggle the circular tool wheel. |
+| Point your index finger, then touch thumb to index | Select a highlighted tool. Pinch away from the tools to move the model. Release to drop it. |
+| Pinch with both hands | Spread or close your hands to scale. Tilt the line between them to turn the model. |
+
+Normal mode listens for a follow-up for 20 seconds after a spoken answer. Halo Desk stays in command mode while listening. Other voices nearby could trigger actions. Use **Preview only** for a practice session. Turn it off before activating the camera by voice. The camera and hand tracking run locally. The app restricts network connections from the camera view to its local service. In testing, the browser blocked a MediaPipe telemetry request to Google and hand tracking continued. The build fetches the pinned hand model once and verifies its checksum. No camera frames are saved.
+
+The first response time in the voice panel runs from the last detected speech frame to a visible answer, command result or interruption. It includes silence detection and recognition. App loading and full spoken playback take additional time. Short commands use a lightweight recognizer first. Searches and unfamiliar words go through the larger local recognizer when installed.
+
+## Standard launcher and preview
 
 Run **Start JARVIS.cmd → Voice** or press **Ctrl + Shift + J**. Type a command without enabling the microphone, or enable it and say “Jarvis, open Calculator.” Either agent accepts “Wake up” followed by its name and a command. Try **Preview only** first. It checks the command locally without launching apps, opening the picker or sending a search. The separate **Preview** button plays the selected voice.
 
@@ -31,6 +58,8 @@ The local model receives only your pasted study input and instructions for the c
 Web destinations request a browser tab and may open another copy. Opening a destination does not submit a prompt or send a message. Only approved destinations and explicit search syntax are supported. Search queries are encoded as data. A launch acknowledgement means the request was dispatched. Checking page content is a later phase.
 
 ## Evidence and limits
+
+The automated cold-start test opened the listener with a simulated mic and checked tray creation, window reveal and mute. The Halo Desk test used synthetic speech and a simulated camera. It verified wake, switching, model changes, zoom, the command guide, camera release, WhatsApp preview and stop during playback and a pending question. The gesture tests used synthetic hand coordinates. Real hand tracking, voice accuracy in your room and automatic launch after a Windows sign-in still need a personal trial.
 
 The command tests matched all 20 sample phrases to the intended destination. That measures parsing. The desktop voice test used simulated speech and forced previews. It checked both agents, spoken launch and search, file-picker intent, interruption, clap, mute and local answers. A separate live Windows test opened Calculator and verified that switching reused the same window. The study test used the real local model with the example above and no cloud calls.
 
