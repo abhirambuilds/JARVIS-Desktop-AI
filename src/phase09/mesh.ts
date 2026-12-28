@@ -122,6 +122,7 @@ function finalizeGeometry(
   const normals = new Float32Array(rawCoords.length)
   let signedVolume6 = 0
   let surfaceArea = 0
+  let invalidFace = false
 
   for (let t = 0; t < rawCoords.length; t += 9) {
     const ax = rawCoords[t] - cx
@@ -156,6 +157,9 @@ function finalizeGeometry(
     const ny = uz * vx - ux * vz
     const nz = ux * vy - uy * vx
     const nLen = Math.hypot(nx, ny, nz)
+    if (source === 'file' && (!Number.isFinite(nLen) || nLen <= 1e-10)) {
+      invalidFace = true
+    }
     surfaceArea += 0.5 * nLen
     const invLen = nLen > 1e-10 ? 1 / nLen : 0
     const fnx = nx * invLen
@@ -179,6 +183,9 @@ function finalizeGeometry(
     signedVolume6 += ax * crossX + ay * crossY + az * crossZ
   }
 
+  if (invalidFace && surfaceArea !== 0) {
+    return {ok:false,error:'Model contains a degenerate or zero-area face. Repair the mesh before importing.'}
+  }
   if (surfaceArea === 0) {
     return { ok: false, error: 'Model geometry has no nonzero-area faces.' }
   }

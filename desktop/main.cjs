@@ -1,4 +1,4 @@
-const { app, Tray, Menu, nativeImage, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell } = require('electron')
+const { app, Tray, Menu, nativeImage, screen, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
@@ -15,7 +15,7 @@ if (smoke) {
 }
 let backend, win, service, quitting = false
 const standby = process.argv.includes('--standby')
-let tray, previousBounds
+let tray, previousBounds, overlayState
 let deskReady = false
 let pendingLaunch = process.argv.includes('--hands-free') ? 'listen' : (!standby && !smoke ? 'autostart' : undefined)
 let focusTimer
@@ -57,7 +57,7 @@ function foreground() {
     win.setAlwaysOnTop(true)
     focusTimer = setTimeout(() => {
       focusTimer = undefined
-      if (!win.isDestroyed() && !previousBounds) win.setAlwaysOnTop(false)
+      if (!win.isDestroyed() && !previousBounds && !overlayState) win.setAlwaysOnTop(false)
     }, 650)
   }
   win.show()
@@ -206,7 +206,8 @@ async function start() {
     try {
       checkFrame(event)
       if(op==='read'){
-        event.returnValue=smoke?mockProfile:disk.existsSync(profileFile)?safeStorage.decryptString(disk.readFileSync(profileFile)):null
+        if(!smoke && (!safeStorage.isEncryptionAvailable() || !disk.existsSync(profileFile))){event.returnValue=null;return}
+        event.returnValue=smoke?mockProfile:safeStorage.decryptString(disk.readFileSync(profileFile))
         return
       }
       if(op==='delete'){
@@ -218,6 +219,7 @@ async function start() {
         if(profile?.consent?.granted!==true||profile.consent.scope!=='local-features-only'||!Array.isArray(profile.sessions))throw Error()
         if(smoke)mockProfile=data
         else {
+          if(!safeStorage.isEncryptionAvailable())throw Error('Encryption unavailable')
           disk.writeFileSync(profileFile+'.tmp',safeStorage.encryptString(data))
           disk.renameSync(profileFile+'.tmp',profileFile)
         }
@@ -226,12 +228,31 @@ async function start() {
     }catch{event.returnValue=null}
   })
   let capturing=false
-  ipcMain.handle('study-capture',async event=>{
+  ipcMain.handle('study-capture',async (event,opts)=>{
     checkFrame(event)
-    if(capturing || !win.isFocused())throw Error('Focus JARVIS before capturing')
+    const allowUnfocused=Boolean(opts && typeof opts==='object' && opts.unfocused===true)
+    if(capturing || (!allowUnfocused && !win.isFocused()))throw Error('Focus JARVIS before capturing')
     capturing=true
-    try{return await study.snapshot(win,smoke)}
+    try{
+      if(smoke && allowUnfocused && process.env.JARVIS_TEST_VISION && win.fixtureImage)return win.fixtureImage
+      return await study.snapshot(win,smoke,allowUnfocused?{maxSide:1280,windowOnly:true}:{})
+    }
     finally{capturing=false}
+  })
+  ipcMain.handle('save-photo',async (event,dataUrl)=>{
+    checkFrame(event)
+    if(smoke)return {saved:true,path:'JARVIS-photo-simulated.png'}
+    if(typeof dataUrl!=='string'||dataUrl.length>16000000||!dataUrl.startsWith('data:image/png;base64,'))
+      throw Error('Invalid photo payload')
+    const bytes=Buffer.from(dataUrl.slice(22),'base64')
+    if(bytes.length<33||!bytes.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])))
+      throw Error('Expected PNG photo')
+    const folder=path.join(app.getPath('pictures'),'JARVIS')
+    await fs.mkdir(folder,{recursive:true})
+    const stamp=new Date().toISOString().replace(/[:.]/g,'-')
+    const filePath=path.join(folder,`photo-${stamp}.png`)
+    await fs.writeFile(filePath,bytes)
+    return {saved:true,fileName:path.basename(filePath),path:filePath}
   })
   ipcMain.handle('study-ocr',(event,data)=>{checkFrame(event);return study.readCrop(data)})
   ipcMain.on('desk-ready', event => {
@@ -333,6 +354,29 @@ async function start() {
     }
     return error ? 'Windows could not open that document.' : 'Opening your study material.'
   })
+  ipcMain.handle('study-overlay', (event,on)=>{
+    checkFrame(event)
+    if(typeof on!=='boolean')throw Error('Invalid request')
+    if(on && !overlayState){
+      overlayState={bounds:win.getNormalBounds(),minimum:win.getMinimumSize(),top:win.isAlwaysOnTop(),
+        maximized:win.isMaximized(),fullscreen:win.isFullScreen()}
+      if(overlayState.fullscreen)win.setFullScreen(false)
+      if(overlayState.maximized)win.unmaximize()
+      const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+      const width=Math.min(490,area.width),height=Math.min(446,area.height)
+      win.setMinimumSize(360,310)
+      win.setBounds({x:area.x+Math.max(0,area.width-width-14),y:area.y+12,width,height})
+      win.setAlwaysOnTop(true)
+    }else if(!on && overlayState){
+      const saved=overlayState
+      overlayState=null
+      win.setAlwaysOnTop(saved.top)
+      win.setMinimumSize(...saved.minimum)
+      win.setBounds(saved.bounds)
+      if(saved.maximized)win.maximize()
+      if(saved.fullscreen)win.setFullScreen(true)
+    }
+  })
   ipcMain.handle('compact', (event, compact) => {
     if (!trusted(event.sender) || typeof compact !== 'boolean') throw Error('Invalid request')
     if (compact) {
@@ -353,8 +397,10 @@ async function start() {
   })
   ipcMain.handle('report', async (event, data) => {
     if (!trusted(event.sender) || typeof data !== 'string') throw Error('Invalid report')
-    const routingReport = JSON.parse(data).phase === 4
-    if (smoke && !routingReport) data = JSON.stringify({...JSON.parse(data), devices:'Simulated camera and microphone'},null,2)
+    let parsed
+    try { parsed = JSON.parse(data) } catch { throw Error('Invalid report') }
+    const routingReport = parsed?.phase === 4
+    if (smoke && !routingReport) data = JSON.stringify({...parsed, devices:'Simulated camera and microphone'},null,2)
     const result = smoke ? {filePath:path.join(root,'tmp',routingReport?'routing-smoke.json':'smoke.json')} :
       await dialog.showSaveDialog(win, {title:'Export comparison', defaultPath:
         path.join(app.getPath('documents'), (routingReport?'Jarvis-routing-':'Jarvis-') + Date.now() + '.json'),
@@ -389,7 +435,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
+    const test = process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)

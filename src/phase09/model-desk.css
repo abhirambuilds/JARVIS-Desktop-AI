@@ -34,6 +34,22 @@
   cursor: grabbing;
 }
 
+.p9-viewport.is-drag-over {
+  border-color: rgba(114, 238, 255, 0.9);
+  box-shadow: inset 0 0 0 2px rgba(90, 224, 255, 0.45), 0 0 24px rgba(52, 198, 255, 0.25);
+}
+
+.p9-library-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.p9-library-row .p9-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .p9-viewport canvas {
   display: block;
   width: 100%;
@@ -296,6 +312,11 @@
   color: #ffbeb0;
 }
 
+.p9-note.p9-warn {
+  color: #ffd59e;
+  font-size: 10.5px;
+}
+
 .p9-file-label {
   position: relative;
   overflow: hidden;
@@ -308,13 +329,39 @@
   cursor: pointer;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   .p9-desk {
     grid-template-columns: 1fr;
     overflow-y: auto;
+    padding: 10px;
+    gap: 9px;
   }
   .p9-viewport {
-    min-height: 240px;
+    min-height: 220px;
+  }
+  .p9-side {
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
+
+@media (max-height: 700px) {
+  .p9-desk {
+    inset: 60px 12px 12px;
+    padding: 9px;
+    gap: 8px;
+  }
+  .p9-card {
+    padding: 8px 9px;
+    gap: 5px;
+  }
+  .p9-viewport {
+    min-height: 185px;
+  }
+  .p9-btn {
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 11px;
   }
 }
 

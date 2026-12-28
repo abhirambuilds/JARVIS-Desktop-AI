@@ -130,11 +130,14 @@ export function conversationCommand(words: string): ConversationPreferenceComman
   if (/^(?:back to )?normal speed|reset (?:voice |speaking )?speed$/.test(words)) {
     return { kind: 'speed', delta: 'normal' }
   }
-  if (/^(?:keep it short|be brief|shorter answers?|short answers?|concise mode)$/.test(words)) {
+  if (/^(?:keep it short|make it shorter|shorter|be brief|shorter answers?|short answers?|concise mode)$/.test(words)) {
     return { kind: 'verbosity', value: 'short' }
   }
   if (/^(?:explain in detail|more detail|detailed answers?|longer answers?|full detail)$/.test(words)) {
     return { kind: 'verbosity', value: 'detailed' }
+  }
+  if (/^(?:explain (?:it |that )?more simply|simplify (?:it|that)|in simpler (?:terms|words))$/.test(words)) {
+    return { kind: 'verbosity', value: 'short' }
   }
   if (/^(?:normal detail|balanced answers?|normal answers?)$/.test(words)) {
     return { kind: 'verbosity', value: 'normal' }

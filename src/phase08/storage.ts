@@ -253,7 +253,17 @@ export function appendFeatureSample(
   }
   const sessions = [...state.sessions]
   sessions[idx] = updated
-  return { ...state, sessions }
+  const usedInModel = state.model?.trainedSessionIds.includes(sessionId) ?? false
+  const usedInEval =
+    state.evaluation?.holdoutSessionId === sessionId ||
+    (state.evaluation?.trainedSessionIds.includes(sessionId) ?? false)
+  return {
+    ...state,
+    sessions,
+    model: usedInModel ? null : state.model,
+    evaluation: usedInEval || usedInModel ? null : state.evaluation,
+    useLearned: usedInModel || usedInEval ? false : state.useLearned,
+  }
 }
 
 export function deleteSession(state: StoredPhase08State, sessionId: string): StoredPhase08State {

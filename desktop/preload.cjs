@@ -7,7 +7,8 @@ contextBridge.exposeInMainWorld('jarvis', {
     setItem:(_key,data)=>{if(!ipcRenderer.sendSync('gesture-profile','save',data))throw Error('Could not store profile')},
     removeItem:()=>{if(!ipcRenderer.sendSync('gesture-profile','delete'))throw Error('Could not clear profile')}
   },
-  screenCapture:()=>ipcRenderer.invoke('study-capture'),
+  screenCapture:opts=>ipcRenderer.invoke('study-capture',opts),
+  savePhoto:dataUrl=>ipcRenderer.invoke('save-photo',dataUrl),
   readCrop:data=>ipcRenderer.invoke('study-ocr',data),
   onStudy:callback=>{
     const listener=(_,selection)=>callback(selection)
@@ -22,6 +23,7 @@ contextBridge.exposeInMainWorld('jarvis', {
     return () => ipcRenderer.removeListener('desk-state',listener)
   },
   onMinimize: callback => ipcRenderer.on('minimize', () => callback()),
+  setStudyOverlay: on => ipcRenderer.invoke('study-overlay', on),
   setCompact: value => ipcRenderer.invoke('compact', value),
   setFullscreen: value => ipcRenderer.invoke('fullscreen', value),
   getReducedMotion: () => ipcRenderer.invoke('read-reduced-motion'),

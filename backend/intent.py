@@ -42,9 +42,10 @@ SourceType = Literal["user_voice", "user_text", "model_output", "document", "web
 
 ALLOWED_SOURCES = frozenset({"user_voice", "user_text"})
 ALLOWED_APP_ACTIONS = frozenset({"open", "close", "focus", "minimize", "maximize", "restore"})
-ALLOWED_CAMERA_ACTIONS = frozenset({"halo", "normal", "camOn", "camOff", "preview", "noPreview", "retry"})
+ALLOWED_CAMERA_ACTIONS = frozenset({"halo", "normal", "camOn", "camOff", "preview", "noPreview", "retry", "takePhoto"})
 ALLOWED_VOICE_ACTIONS = frozenset({
     "wake", "sleep", "mute", "hide", "stop", "quit", "guide", "dismiss", "apps", "tasks", "tools", "skip",
+    "fullscreen", "exitFullscreen",
 })
 DESTRUCTIVE_APP_ACTIONS = frozenset({"close"})
 CONFIRMABLE_VOICE_ACTIONS = frozenset({"quit"})
@@ -61,12 +62,15 @@ _WAKE_PREFIX = re.compile(
     r"(?:(?:wake|make)[ -]?up\b[\s,.!?:-]*)?"
 )
 _POLITE_PREFIX = re.compile(
-    r"(?i)^(?:(?:uh|um|well|actually|one second|just a second|hold on)[, ]+)*"
+    r"(?i)^(?:(?:uh|um|now|ok|okay|alright|all right|so|then|well|and|actually|one second|just a second|hold on)[, ]+)*"
     r"(?:(?:can|could|would|will) you (?:please |kindly |just )?|"
     r"(?:please|kindly|just) )*"
 )
 _POLITE_SUFFIX = re.compile(
     r"(?i)(?:[, ]+(?:please|for me|right now|now|if you can|yaar|bro|buddy|thanks|thank you))+$"
+)
+_VOCATIVE_SUFFIX = re.compile(
+    r"(?i)(?:,\s*|\s+)(?:jarvis|jervis|jarves|jar vis|jarvs|jaarvis|friday|fri day|fryday|fridey|fraiday)(?:\s+ji)?$"
 )
 
 # Questions *about* commands or capabilities must never execute actions.
@@ -97,8 +101,15 @@ _NEGATION = re.compile(
     r"^(?:no|not) (?:that|this|chrome|edge|whatsapp|gmail|youtube|calculator|notepad|halo desk)\b)"
 )
 
-_APPROVAL = re.compile(r"(?i)^(?:yes(?:,? (?:please|confirm|go ahead|do it|proceed))?|confirm|go ahead|approved?)$")
-_CANCEL = re.compile(r"(?i)^(?:cancel|never ?mind|forget it|discard|abort|leave it|drop it)$")
+_APPROVAL = re.compile(
+    r"(?i)^(?:(?:uh|um|okay|ok|well) )?"
+    r"(?:yes(?:,? (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|"
+    r"yeah(?:,? confirm(?: it)?)?|yep(?:,? confirm(?: it)?)?|"
+    r"sure(?:,? confirm(?: it)?)?|"
+    r"okay confirm(?: it)?|ok confirm(?: it)?|"
+    r"confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$"
+)
+_CANCEL = re.compile(r"(?i)^(?:cancel(?: it)?|never ?mind|forget it|discard|abort|leave it|drop it)$")
 
 # Corrections referencing the previous turn.
 _CORRECTION_PREFIX = re.compile(
@@ -140,10 +151,10 @@ _RESTORE_PHRASE = re.compile(
     r"(?i)^(?:restore|unminimi[sz]e)\s+(.+)$|^bring\s+(.+?)\s+back$"
 )
 _SEARCH_SAME = re.compile(
-    r"(?i)^(?:search|look up|find)(?: (?:the )?(?:same thing|that|it))?(?: on| in) (youtube|google)$"
+    r"(?i)^(?:search|look up|find)(?: (?:the )?(?:same thing|same query|this|that|it))?(?: on| in) (youtube|google)$"
 )
 _FOLLOWUP_PATTERNS = (
-    ("simplify", re.compile(r"(?i)^(?:explain (?:it|that) more simply|simplify (?:it|that)|in simpler (?:terms|words)|make it simpler|eli5)$")),
+    ("simplify", re.compile(r"(?i)^(?:explain (?:it|that) more simply|explain more simply|simplify (?:it|that)|in simpler (?:terms|words)|make it simpler|make it shorter|eli5)$")),
     ("explain_again", re.compile(r"(?i)^(?:explain (?:it|that) again|re[- ]?explain(?: (?:it|that))?)$")),
     ("example", re.compile(r"(?i)^(?:give me an example|show an example|for example|example please|another example)$")),
     ("numerical", re.compile(r"(?i)^(?:what about a numerical(?: problem| example)?|give me a numerical(?: problem| example)?|try a numerical(?: problem)?|solve a numerical(?: example)?|with numbers)$")),
@@ -151,11 +162,17 @@ _FOLLOWUP_PATTERNS = (
 )
 
 _SEARCH_YOUTUBE = re.compile(
-    r"(?i)^(?:(?:please )?(?:search|find|look up)(?: on)? youtube(?: for)?|youtube(?: search)?(?: for)?|look for .+ on youtube)\s*(.*)$"
+    r"(?i)^(?:(?:please )?(?:search|find|look up)(?: on)? youtube(?: for)?|youtube(?: search)?(?: for)?)\s*(.*)$"
+)
+_SEARCH_YOUTUBE_TRAILING = re.compile(
+    r"(?i)^(?:search(?: for)?\s+|find\s+|look up\s+|look for\s+)?(.+?)\s+(?:on|in)\s+you ?tube$"
 )
 _SEARCH_GOOGLE = re.compile(
     r"(?i)^(?:(?:open|launch|go to) (?:google(?: chrome)?|chrome)(?:[, ]+and)?[, ]+)?"
     r"(?:search(?: (?:on )?google)?(?: for)?|google(?: search)?(?: for)?|look up(?: on google)?(?: for)?|find(?: on google)?(?: for)?)\s*(.*)$"
+)
+_SEARCH_GOOGLE_TRAILING = re.compile(
+    r"(?i)^(?:search(?: for)?\s+|find\s+|look up\s+|look for\s+)?(.+?)\s+(?:on|in)\s+google$"
 )
 
 _DESTRUCTIVE_UNKNOWN = re.compile(r"(?i)^(?:delete|remove|erase|format|uninstall|wipe)\b")
@@ -224,6 +241,8 @@ def _strip_chrome(text: str) -> str:
     clean = clean.rstrip("?.!")
     clean = _POLITE_PREFIX.sub("", clean).strip()
     clean = _POLITE_SUFFIX.sub("", clean).strip()
+    if not re.match(r"(?i)^(?:hide|quit|exit|stop|switch (?:off|to)|shut down|power off|talk to|use|change to|hello|hi|hey|be quiet|who is)\b", clean):
+        clean = _VOCATIVE_SUFFIX.sub("", clean).strip(" ,")
     clean = re.sub(r"(?i)^(?:me|for me)\s+", "", clean).strip()
     return clean
 
@@ -318,6 +337,12 @@ def _match_camera(norm: str) -> StructuredIntent | None:
         return StructuredIntent(intent_type="camera_control", action="preview", confidence=0.95)
     if re.fullmatch(r"(?:retry|restart|reconnect) (?:the )?camera", norm):
         return StructuredIntent(intent_type="camera_control", action="retry", confidence=0.95)
+    if re.fullmatch(
+        r"(?:take|capture|snap|click)(?: me)?(?: a| my)? (?:photo|picture|selfie|pic|snapshot)(?: of me)?|"
+        r"(?:take|click) my (?:photo|picture|pic)",
+        norm,
+    ):
+        return StructuredIntent(intent_type="camera_control", action="takePhoto", confidence=0.96)
     # Fuzzy phonetic recovery for Halo Mode / Activate Cam commands.
     if re.search(r"\b(?:activate|open|start|turn on)\b", norm):
         if any(SequenceMatcher(None, norm, cand).ratio() >= 0.80 for cand in (
@@ -352,6 +377,17 @@ def _match_voice(norm: str) -> StructuredIntent | None:
         )
     if re.fullmatch(r"skip (?:opening|intro|startup)", norm):
         return StructuredIntent(intent_type="voice_control", action="skip", confidence=0.96)
+    if re.fullmatch(
+        r"(?:(?:go|enter|make(?: (?:the )?screen)?|switch to|enable|turn on|put(?: it)? (?:in|into)) )?full ?screen(?: mode)?",
+        norm,
+    ):
+        return StructuredIntent(intent_type="voice_control", action="fullscreen", confidence=0.96)
+    if re.fullmatch(
+        r"(?:remove|exit|leave|close|disable|turn off|stop|cancel|quit)(?: the)? full ?screen(?: mode)?|"
+        r"un ?full ?screen|normal screen|windowed mode",
+        norm,
+    ):
+        return StructuredIntent(intent_type="voice_control", action="exitFullscreen", confidence=0.96)
     if re.fullmatch(
         r"(?:show|display|list|open)(?: me)?(?: all)?(?: the| my| your)?(?: available| voice)? (?:commands?|menu|guide)|"
         r"what can you do|command list|voice commands|commands?",
@@ -489,7 +525,7 @@ def recognize_intent(
         return StructuredIntent(intent_type="memory_control", action="clear", confidence=0.96, source=source)
     if re.fullmatch(r"what were we talking about|what was our topic|recap", norm):
         return StructuredIntent(intent_type="memory_control", action="summary", confidence=0.95, source=source)
-    if re.fullmatch(r"repeat (?:your|the) (?:answer|last answer|response)|say that again", norm):
+    if re.fullmatch(r"repeat(?: (?:your|the|that)(?: last)?(?: answer| response)?)?|say(?: that)? again|come again", norm):
         return StructuredIntent(intent_type="memory_control", action="repeat", confidence=0.95, source=source)
 
     # Replay last safe repeatable action ("Do it again").
@@ -583,8 +619,9 @@ def recognize_intent(
             source=source,
         )
 
-    # Refuse destructive verbs we do not support ("delete files", "erase disk", etc.).
-    if _DESTRUCTIVE_UNKNOWN.match(norm):
+    # Refuse destructive verbs we do not support ("delete files", "erase disk", etc.),
+    # while still allowing safe "remove full screen" / "exit full screen".
+    if _DESTRUCTIVE_UNKNOWN.match(norm) and not re.fullmatch(r"remove(?: the)? full ?screen(?: mode)?", norm):
         return StructuredIntent(
             intent_type="clarify",
             confidence=0.90,
@@ -654,7 +691,7 @@ def recognize_intent(
     # Search intents (preserve exact original casing/symbols/numbers in query).
     yt = _SEARCH_YOUTUBE.match(clean)
     if yt and "youtube" in clean.lower():
-        query = yt[1].strip(" ,:")
+        query = re.sub(r"(?i)\s+(?:on|in)\s+you ?tube$", "", yt[1]).strip(" ,:")
         if not query or query.lower() in {"for", "youtube", "on youtube"}:
             return StructuredIntent(
                 intent_type="clarify", application="YouTube", action="search", confidence=0.90,
@@ -670,9 +707,23 @@ def recognize_intent(
             parameters={"query": query}, confidence=0.94, source=source,
         )
 
+    trail_yt = _SEARCH_YOUTUBE_TRAILING.fullmatch(clean)
+    if trail_yt and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|switch|how|what|why|when|where|who|explain|tell|check|is|are|do|does|did|can|could)\b", clean):
+        query = trail_yt[1].strip(" ,:")
+        if query:
+            if PROTECTED.search(query):
+                return StructuredIntent(
+                    intent_type="clarify", application="YouTube", action="search", confidence=0.95,
+                    requires_clarification=True, clarification="Remove private details before searching.", source=source,
+                )
+            return StructuredIntent(
+                intent_type="search", application="YouTube", action="search",
+                parameters={"query": query}, confidence=0.92, source=source,
+            )
+
     gg = _SEARCH_GOOGLE.match(clean)
     if gg:
-        query = gg[1].strip(" ,:")
+        query = re.sub(r"(?i)\s+(?:on|in)\s+google$", "", gg[1]).strip(" ,:")
         if not query or query.lower() in {"for", "google", "on google"}:
             return StructuredIntent(
                 intent_type="clarify", application="Google", action="search", confidence=0.90,
@@ -687,6 +738,20 @@ def recognize_intent(
             intent_type="search", application="Google", action="search",
             parameters={"query": query}, confidence=0.94, source=source,
         )
+
+    trail_gg = _SEARCH_GOOGLE_TRAILING.fullmatch(clean)
+    if trail_gg and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|switch|how|what|why|when|where|who|explain|tell|check|is|are|do|does|did|can|could)\b", clean):
+        query = trail_gg[1].strip(" ,:")
+        if query:
+            if PROTECTED.search(query):
+                return StructuredIntent(
+                    intent_type="clarify", application="Google", action="search", confidence=0.95,
+                    requires_clarification=True, clarification="That search looks sensitive. Remove private details before searching.", source=source,
+                )
+            return StructuredIntent(
+                intent_type="search", application="Google", action="search",
+                parameters={"query": query}, confidence=0.92, source=source,
+            )
 
     # Multi-app batch commands ("Open Calculator and Notepad", "Close Word and Excel").
     batch = re.fullmatch(r"(?i)(open|close|minimi[sz]e|maximi[sz]e|restore)\s+(.+)", clean)

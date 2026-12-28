@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 import psutil
+import pywintypes
 from faster_whisper import WhisperModel
 
 from command_speech import collapse_repetitions, prepare_speech
@@ -49,9 +50,35 @@ def payload(engine):
                 keep_alive="3m", options=options)
 
 
+def _model_job(process):
+    # Only the private server spawned by this instance belongs to the job.
+    # When Windows closes the backend handle after a crash or forced exit,
+    # Ollama and its GPU/CPU workers cannot keep the model resident.
+    import win32api
+    import win32con
+    import win32job
+
+    job = win32job.CreateJobObject(None, f"Local\\JARVIS-Ollama-{process.pid}")
+    try:
+        info = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
+        info["BasicLimitInformation"]["LimitFlags"] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, info)
+        handle = win32api.OpenProcess(win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE,
+                                      False, process.pid)
+        try:
+            win32job.AssignProcessToJobObject(job, handle)
+        finally:
+            handle.Close()
+        return job
+    except Exception:
+        job.Close()
+        raise
+
+
 class Inference:
     def __init__(self):
         self.process = None
+        self.model_job = None
         self.vulkan = False
         self.model = None
         self.version = None
@@ -75,7 +102,13 @@ class Inference:
             env={**{key: value for key, value in os.environ.items() if key.upper() != "GROQ_API_KEY"},
                  "OLLAMA_HOST": host, "OLLAMA_VULKAN": "1",
                  "OLLAMA_IGPU_ENABLE": "1", "OLLAMA_NO_CLOUD": "1", "OLLAMA_NOPRUNE": "1",
-                 "OLLAMA_MAX_LOADED_MODELS": "1"})
+                 "OLLAMA_MAX_LOADED_MODELS": "2"})
+        try:
+            self.model_job = _model_job(self.process)
+        except (OSError, pywintypes.error, psutil.Error):
+            # Some managed Windows environments disallow nested jobs.
+            # Normal shutdown still terminates the owned process tree.
+            self.model_job = None
         threading.Thread(target=self._logs, args=(self.process.stderr,), daemon=True).start()
         self.client = httpx.AsyncClient(base_url="http://" + host, timeout=90, trust_env=False)
         for _ in range(100):
@@ -126,7 +159,12 @@ class Inference:
     async def close(self):
         if self.client:
             await self.client.aclose()
-        stop_tree(self.process)
+        try:
+            stop_tree(self.process)
+        finally:
+            if self.model_job is not None:
+                self.model_job.Close()
+                self.model_job = None
 
 
 class Speech:
@@ -205,4 +243,3 @@ class Speech:
             if "system" not in words or "report" not in words:
                 raise RuntimeError("Speech sample did not match the reference.")
             return round((time.perf_counter() - start) * 1000, 1)
-

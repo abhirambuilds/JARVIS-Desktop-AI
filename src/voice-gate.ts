@@ -28,7 +28,7 @@ const jarvisNamePattern = new RegExp(`^(?:${jarvisNames})$`)
 const fridayNamePattern = new RegExp(`^(?:${fridayNames})$`)
 const wakeVerb = '(?:wake|make|back|pick|take|break)[\\s-]+up|wakeup|makeup'
 const addressPattern = new RegExp(
-  `^\\s*((?:(?:hey|hi|hello)[\\s,]+)?(?:${wakeVerb})[\\s,]+|(?:hey|hi|hello)[\\s,]+)?(${jarvisNames}|${fridayNames})\\b[\\s,.!?;:-]*(.*)$`,
+  `^\\s*((?:(?:hey|hi|hello|okay|ok)[\\s,]+)?(?:${wakeVerb})[\\s,]+|(?:hey|hi|hello|okay|ok)[\\s,]+)?(${jarvisNames}|${fridayNames})(?:\\s+ji)?\\b[\\s,.!?;:-]*(.*)$`,
   'i',
 )
 
@@ -49,16 +49,23 @@ export function address(text: string, listening = false) {
   if (tail !== command) return {speaker,command}
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
-  const desktop = /^(?:please )?(?:(?:just )?activate|deactivate|show|hide|list|display|what|what[’\x27]s|whats|who|how|when|why|where|tell me|time|date|cam(?:era)?|skip|normal mode|desktop mode|halo (?:desk|mode)|holo (?:desk|mode)|hallow (?:desk|mode)|hello desk|entity mode|commands?|open|launch|close|exit|quit|switch off|shut down|power off|minimize|maximize|restore|switch (?:back )?to|search|go to|sleep|stand ?by|help|status|ask|type|draft|write|volume|play|pause|next|previous|background mode|mute|toggle mute|retry camera|start|stop|be quiet|repeat|cancel|confirm|yes|no)(?:\s|[.!?]*$)/i.test(command)
+  const desktop = /^(?:please )?(?:(?:just )?activate|deactivate|show|hide|list|display|what|what[’\x27]s|whats|who|how|when|why|where|tell me|time|date|cam(?:era)?|skip|normal mode|desktop mode|halo (?:desk|mode)|holo (?:desk|mode)|hallow (?:desk|mode)|hello desk|entity mode|commands?|open|launch|close|exit|quit|remove|switch off|shut down|power off|full ?screen|minimize|maximize|restore|switch (?:back )?to|search|go to|sleep|stand ?by|help|status|ask|type|dictate|draft|new|fresh|compose|write|take|capture|click|photo|picture|selfie|scroll|page|copy|paste|cut|undo|redo|save|refresh|reload|zoom|press|hit|find|bookmark|tab|arrow|make|explain|simplify|say|volume|play|pause|next|previous|background mode|mute|toggle mute|retry camera|study screen|study panel|read my screen|what is on my screen|train gestures|gesture practice|practice gestures|calibrate|right hand|left hand|print preview|snap|lock panel|unlock panel|start|stop|be quiet|repeat|cancel|confirm|yes|yeah|yep|ok|okay|sure|no)(?:\s|[.!?]*$)/i.test(command)
   if (!match[1] && !signature && !desktop && !(listening && command)) return null
   return {speaker, command}
 }
 
 export function stopCommand(text: string, _speaker: Speaker) {
   const words = normalizeSpeech(text)
+  if (!words) return false
   const named = address(words, true)
-  const candidate = named?.command ?? words
-  return /^(?:please )?(?:stop|stop speaking|be quiet|that s enough|thats enough)(?: (?:jarvis|friday))?(?: please)?$/.test(candidate)
+  const candidate = (named?.command ?? words)
+    .replace(/^(?:(?:hey|hi|hello|okay|ok|hold on|wait|no|please|just) )+/, '')
+    .replace(/ (?:please|now|right now)$/, '')
+    .trim()
+  const names = `(?:${jarvisNames}|${fridayNames})`
+  return new RegExp(
+    `^(?:stop(?: (?:speaking|talking|it|now))?(?: ${names})?|${names} stop(?: (?:speaking|talking|now))?|be quiet(?: ${names})?|quiet(?: ${names})?|shut up(?: ${names})?|that s enough|thats enough|enough(?: ${names})?)$`,
+  ).test(candidate)
 }
 
 export function isSelfEcho(heard: string, spoken: string) {
@@ -158,7 +165,7 @@ export class VoiceGate {
       previous = sample
     }
     const rms = Math.sqrt(sum / frame.length)
-    const threshold = Math.max(.0019, this.floor * (this.speech.length ? 1.65 : 2.65))
+    const threshold = Math.max(.0018, this.floor * (this.speech.length ? 1.62 : 2.35))
     const clapThreshold = Math.max(.023, this.floor * 7)
     const transient = rms > clapThreshold && peak > .075 && peak > rms * 2.1 &&
       high > sum * .46 && this.previousRms < rms * .48
@@ -225,7 +232,8 @@ export class VoiceGate {
       } else {
         this.silence++
       }
-      if (this.silence >= (interrupt ? 9 : (this.speech.length > 130 ? 21 : silenceFrames)) || this.speech.length >= maxFrames) {
+      const silenceLimit = interrupt ? 9 : (this.speech.length > 130 ? 21 : this.speech.length > 55 ? 16 : silenceFrames)
+      if (this.silence >= silenceLimit || this.speech.length >= maxFrames) {
         const frames = this.speech
         const endedAt = this.lastVoiceAt
         const longEnough = this.voices * frameMs >= 100

@@ -10,7 +10,7 @@ export const deskCommands = {
   normal: [
     'Normal mode','desktop mode','return to normal mode','exit halo desk','exit holo desk',
     'exit halo mode','exit hallow mode','exit entity mode','close halo desk','deactivate halo desk',
-    'deactivate holo desk','deactivate halo mode','deactivate hallow mode','disable halo desk',
+    'deactivate holo desk','deactivate halo mode','deactivate hallow mode','deactivate entity mode','disable halo desk',
     'disable halo mode','switch to normal mode','switch to desktop mode',
   ],
   camOn: [
@@ -23,6 +23,7 @@ export const deskCommands = {
     'turn off the camera','close cam','close camera','disable cam','disable camera',
     'exit camera','stop camera','hand control off',
   ],
+  keyboard: ['Show keyboard commands','show mouse commands','show input commands','list keyboard shortcuts','show keyboard shortcuts','show desktop actions'],
   guide: ['Show commands','commands','command list','command center','show command list','show me what you can do','voice commands','show voice commands','show options','available commands','list commands','show all commands','what are my commands','open commands','show me the commands'],
   dismiss: ['Hide commands','hide command','close command','close guide','hide guide','close command list','close commands','dismiss commands'],
   apps: ['Show app commands','app commands','show apps'],
@@ -33,14 +34,34 @@ export const deskCommands = {
   modelPanel:['Open model library','show model library','select model','open 3d library'],
   trainer:['Train gestures','open gesture training','gesture training'],
   clearPanels:['Close panels','close panel','hide panels','close workspace','close model library','close study panel','close training'],
-  lock:['Lock panel','lock the panel','log panel','luck panel','luck panels','lock panels','lock it','lock selection'], unlock:['Unlock panel','unlock the panel','unlock it','unlock selection'],
+  lock:['Lock panel','lock the panel','log panel','luck panel','luck panels','knock panel','look panel','lock panels','lock it','lock selection'], unlock:['Unlock panel','unlock the panel','unlock it','unlock selection'],
   snapLeft:['Snap left','dock left'],snapRight:['Snap right','dock right'],center:['Center panel','centre panel'],
-  calibrate:['Calibrate reach','calibrate hands'],rightHand:['Right hand','use right hand'],leftHand:['Left hand','use left hand'],
+  calibrate:['Calibrate reach','calibrate hands','calibrate hand'],rightHand:['Right hand','use right hand','switch to right hand'],leftHand:['Left hand','use left hand','switch to left hand'],
+  practice:['Gesture practice','practice gestures','show gesture practice','open gesture practice'],
   pauseHands:['Pause gestures','pause hands'],resumeHands:['Resume gestures','resume hands'],
   resetLayout:['Reset layout','reset workspace'],
   samplePart:['Sample part','show sample part'],nextPart:['Next part'],turnLeft:['Rotate left'],turnRight:['Rotate right'],
+  previousPart:['previous part'],
+  meshView:['show wireframe', 'wireframe'],
+  solidView:['solid model', 'hide wireframe', 'solid view'],
+  spinPart:['start turntable', 'start spinning'],
+  stopSpin:['pause turntable', 'stop turntable', 'stop spinning'],
+  tiltPart:['tilt model', 'pitch model'],
+  rollPart:['roll model', 'roll part'],
+  closerPart:['zoom into model', 'zoom model in', 'move closer'],
+  fartherPart:['zoom out of model', 'zoom model out', 'move farther'],
+  fineLayers:['fine layers', 'fine print quality'],
+  normalLayers:['standard layers', 'standard print quality'],
+  draftLayers:['draft layers', 'draft print quality'],
+  lightFill:['light infill', 'set infill to fifteen percent', 'set infill to 15 percent'],
+  normalFill:['standard infill', 'set infill to twenty percent', 'set infill to 20 percent'],
+  strongFill:['strong infill', 'set infill to forty percent', 'set infill to 40 percent'],
+  solidFill:['solid infill', 'set infill to one hundred percent', 'set infill to 100 percent'],
   resetPart:['Reset model'],printPreview:['Preview print','print preview'],simulate:['Start simulation'],cancelPrint:['Cancel print','cancel simulation'],
   screen:['Study screen','select problem','select a problem','explain my screen','open screen study'],
+  fullscreen:['Full screen','fullscreen','enter full screen','enter fullscreen','go full screen','make screen full screen','full screen mode'],
+  exitFullscreen:['Exit full screen','remove full screen','leave full screen','exit fullscreen','remove fullscreen','close full screen','windowed mode'],
+  takePhoto:['Take a photo','take a photo of me','take a picture','take a picture of me','take a selfie','click a photo','capture photo','take my photo'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],
   preview: ['Show camera preview','show preview','show camera'],
@@ -51,14 +72,24 @@ export const deskCommands = {
 export type DeskAction = keyof typeof deskCommands
 export const workspaceActions=new Set<DeskAction>([
   'studyPanel','corePanel','modelPanel','trainer','clearPanels','lock','unlock','snapLeft','snapRight','center',
-  'calibrate','rightHand','leftHand','pauseHands','resumeHands','resetLayout','samplePart','nextPart','turnLeft',
+  'calibrate','rightHand','leftHand','practice','pauseHands','resumeHands','resetLayout','samplePart','nextPart','turnLeft',
+  'previousPart','meshView','solidView','spinPart','stopSpin','tiltPart','rollPart','closerPart','fartherPart','fineLayers','normalLayers','draftLayers','lightFill','normalFill','strongFill','solidFill',
   'turnRight','resetPart','printPreview','simulate','cancelPrint'
 ])
 export function deskAction(words:string) {
-  const name = words.replace(/^(?:(?:can|could|would) you )?(?:please |just )?/,'').replace(/ please$/,'')
+  const normalized = words.toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim()
+  const name = normalized.replace(/^(?:(?:can|could|would) you )?(?:please |just )?/,'').replace(/ please$/,'')
+  // Strip optional wake name strictly for read-only guide commands so "Jarvis show commands" works without risking sensitive actions.
+  const guideCandidate = name.replace(/^(?:(?:hey|hi|hello|okay|ok) )?(?:jarvis|jervis|jarves|friday|fryday) /,'')
   // Permit sound-alikes only for opening this read-only panel or unhiding an already-live preview.
-  if (/^(?:show|sho|sure|shore|so|showed|display|list|open)(?: me)?(?: all)?(?: the| my| your)?(?: available| voice)? (?:commands?|comments?|commence|commons|come on|comands?|com mons|com mands?)(?: list)?$/.test(name)) return 'guide'
+  if (/^(?:show|sho|sure|shore|so|showed|display|list|open)(?: me)?(?: all)?(?: the| my| your)?(?: available| voice)? (?:commands?|comments?|commence|commons|come on|comands?|com mons|com mands?)(?: list)?$/.test(guideCandidate)) return 'guide'
   if (/^(?:show|sho|sure|shore|so|showed) (?:the )?(?:camera )?preview$/.test(name)) return 'preview'
-  return (Object.keys(deskCommands) as DeskAction[]).find(key =>
+  const direct = (Object.keys(deskCommands) as DeskAction[]).find(key =>
     deskCommands[key].some(alias=>alias.toLowerCase()===name))
+  if (direct) return direct
+  if (guideCandidate !== name) {
+    return (['guide','dismiss','apps','tasks','tools','keyboard'] as DeskAction[]).find(key =>
+      deskCommands[key].some(alias=>alias.toLowerCase()===guideCandidate))
+  }
+  return undefined
 }

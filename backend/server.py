@@ -20,12 +20,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from workload import HOME, Inference, Speech, payload
-from command_speech import CommandSpeech, contains_speech, greeting, is_phantom, prepare_speech, repair_transcript
+from command_speech import CommandSpeech, detect_and_prepare, greeting, is_phantom, repair_transcript
 from voice import VOICES, VOICE_HOME, VoiceOutput
 from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
 from intent import ConversationContext, execute_intent, recognize_intent, validate_intent, StructuredIntent
 from approval import ApprovalEngine
+from input_actions import available_actions, execute_input_action
+from study_vision import describe, stream_screen_answer, validate_crop
 
 approvals = ApprovalEngine()
 
@@ -253,24 +255,44 @@ async def desktop_command(request: Request):
     except (ValueError, TypeError):
         raise HTTPException(422, "Enter a command of up to 400 characters.") from None
     preview = data["preview"] or os.environ.get("JARVIS_ACTION_PREVIEW") == "1"
+    if re.match(r"(?i)^(?:write|type)(?: this)? (?:in|into|on) notepad\b", data["text"].strip()):
+        result = await asyncio.to_thread(execute_input_action, data["text"], preview)
+        return result or {"kind":"clarify","message":"Say write in Notepad followed by the text."}
     intent = recognize_intent(data["text"], conversation, source="user_voice")
     if intent.intent_type == "camera_control":
         if intent.action == "camOn" and intent.parameters.get("predicted"):
             return {"kind":"clarify","message":"To start the camera, say Activate cam."}
-        if intent.action in {"halo", "normal", "camOff", "camOn"}:
+        if intent.action in {"halo", "normal", "camOff", "camOn", "takePhoto"}:
             labels = {
                 "halo": "Switching to Halo mode.",
                 "camOn": "Activating camera.",
                 "camOff": "Turning camera off.",
                 "normal": "Returning to normal mode.",
+                "takePhoto": "Taking a photo.",
             }
             return {"kind": "desk", "action": intent.action, "message": labels.get(intent.action, "")}
         return {"kind": "question"}
     if intent.intent_type == "voice_control":
+        if intent.action in {"fullscreen", "exitFullscreen"}:
+            return {
+                "kind": "desk",
+                "action": intent.action,
+                "message": "Entering fullscreen." if intent.action == "fullscreen" else "Exiting fullscreen.",
+            }
         return {"kind": "question"}
     if intent.intent_type == "system_info":
         return {"kind": "info", "message": intent.parameters.get("answer", "")}
+    if intent.intent_type in {"question", "clarify"}:
+        input_result = await asyncio.to_thread(execute_input_action, data["text"], preview)
+        if input_result is not None:
+            return input_result
     return await dispatch_command(intent, preview)
+
+
+@app.post("/voice/input-actions")
+async def list_input_actions(request: Request):
+    require_local_token(request)
+    return {"actions": available_actions()}
 
 
 def review_card(ticket, fields):
@@ -312,6 +334,11 @@ async def review_draft(request: Request):
         kind, fields = {"ChatGPT":("ai_prompt", {"content"}), "Claude":("ai_prompt", {"content"}),
                         "WhatsApp":("whatsapp_draft", {"recipient","content"}),
                         "Gmail":("email_draft", {"recipient","subject","content"})}[target]
+        if target == "Gmail" and (len(draft.get("subject", "")) > 400 or
+                                  not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}", draft.get("recipient", ""), re.I)):
+            raise ValueError
+        if target == "WhatsApp" and not re.fullmatch(r"[1-9]\d{7,14}", draft.get("recipient", "")):
+            raise ValueError
         if set(draft)!=fields:
             raise ValueError
     except (KeyError,TypeError,ValueError):
@@ -326,7 +353,7 @@ async def review_decision(request: Request):
     try:
         body = json.loads(await read_local_body(request, 1024))
         nonce, text = body["id"], body["text"]
-        if not isinstance(nonce,str) or not nonce or not isinstance(text,str):
+        if set(body) != {"id","text"} or not isinstance(nonce,str) or not nonce or not isinstance(text,str):
             raise ValueError
     except (KeyError,TypeError,ValueError):
         raise HTTPException(422) from None
@@ -370,6 +397,10 @@ async def voice_ready(request: Request, background: BackgroundTasks):
         await asyncio.to_thread(voice_input.warm)
     if voice_output.installed:
         background.add_task(voice_output.render, "Ready.", "jarvis")
+        for cue in ("Opening WhatsApp.", "Opening Calculator.", "Closing Calculator.", "Searching Google.", "Cancelled.", "Done."):
+            for speaker in ("jarvis", "friday"):
+                if voice_output.cached(cue, speaker):
+                    background.add_task(voice_output.render, cue, speaker)
     background.add_task(warm_local)
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
@@ -402,7 +433,9 @@ def is_destructive_command(text):
 
 
 def _is_stop_phrase(text):
-    return _strip_wake(text) in _STOP_PHRASES
+    words = re.sub(r" (?:jarvis|jervis|jarves|friday|fri day|fryday)$", "", _strip_wake(text))
+    words = re.sub(r"^(?:please|just) | (?:please|now)$", "", words)
+    return words in _STOP_PHRASES or words in {"stop talking", "stop it", "quiet", "enough", "shut up"}
 
 
 def quick_command(text):
@@ -424,6 +457,17 @@ def quick_command(text):
                     r"(?:show|sho|sure|shore|so|showed|hide|open|list|close|display|dismiss)(?: me)?(?: all)?(?: the| my| your)?(?: available| app| halo| task| voice| gesture)? (?:commands?|comments?|menu|guide)|"
                     r"show (?:apps|tasks)|(?:command|voice) list|commands?|"
                     r"skip opening|skip intro|skip startup|next track|previous track|play pause|toggle mute|"
+                    r"study screen|show study panel|snap (?:left|right)|(?:un)?lock (?:the )?panel|center panel|reset (?:layout|workspace)|"
+                    r"train gestures|gesture practice|practice gestures|right hand|left hand|calibrate (?:reach|hands)|"
+                    r"show (?:keyboard|mouse) commands|show wireframe|solid model|(?:start|pause) turntable|(?:tilt|roll) model|"
+                    r"(?:fine|standard|draft) layers|(?:light|standard|strong|solid) infill|zoom (?:into|out of) model|"
+                    r"open model library|sample part|previous part|next part|rotate (?:left|right)|reset model|"
+                    r"full ?screen|remove full ?screen|exit full ?screen|take (?:a )?(?:photo|picture|selfie)(?: of me)?|"
+                    r"scroll (?:up|down|left|right|to top|to bottom)|page (?:up|down)|copy|paste|cut|undo|redo|select all|save|refresh|reload|new tab|close tab|reopen tab|next tab|previous tab|zoom (?:in|out|reset)|"
+                    r"print preview|preview print|start simulation|cancel (?:print|simulation)|"
+                    r"close panels|pause gestures|resume gestures|read (?:it )?back|close study|repeat(?: that)?|say again|"
+                    r"speak (?:slower|faster)|back to normal speed|keep it short|make it shorter|explain(?: it)? more simply|explain in detail|"
+                    r"switch to (?:jarvis|friday)|forget that|start over|clear conversation|"
                     r"normal mode|switch to normal mode|background mode|go to sleep|sleep|standby|stand by|"
                     r"switch off|shut down|power off|mute (?:mic|microphone|mike|the microphone)|"
                     r"(?:what is|what s|whats) (?:the |our )?(?:current |local )?time(?: is it| now| here| right now)?|"
@@ -434,8 +478,8 @@ def quick_command(text):
                     r"(?:what )?(?:this|next|last) (?:month|year)|"
                     r"what (?:month|year) (?:is it|are we in)|"
                     r"(?:hide|show|sho|sure|shore|so|showed) (?:camera|preview)|retry camera|restart camera|"
-                    r"(?:draft|write|compose)(?: an?| the)? (?:email|e mail|mail|gmail|whats ?app message)|"
-                    r"yes(?: confirm)?|confirm|cancel|no|"
+                    r"(?:draft|write|compose|new)(?: a| an| the)?(?: new| fresh| quick)? (?:email|e mail|mail|gmail|whats ?app message)|"
+                    r"yes(?: confirm(?: it)?| confirmed| please)?|yeah confirm|ok confirm|okay confirm|confirm(?: yes| it)?|go ahead|proceed|do it|cancel|no|"
                     r"(?:increase|decrease|raise|lower) volume|turn (?:up|down)(?: the)? volume|"
                     r"volume (?:up|down|higher|lower)|(?:mute|unmute)(?: audio| sound| system)?|"
                     r"(?:next|previous|last|skip) (?:track|song)|(?:resume|play|pause) music|"
@@ -459,12 +503,12 @@ async def voice_recognize(request: Request):
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
     ignored = {"text": "", "ignored": True}
-    if not await asyncio.to_thread(contains_speech, pcm):
+    # Run rumble removal, Silero VAD, denoising and normalization in one shared pass across all decoders.
+    prepared = await asyncio.to_thread(detect_and_prepare, pcm, True, 1600, 3200)
+    if prepared is None:
         return ignored
     hint = request.query_params.get("hint")
     name_hint = hint == "name"
-    # Condition audio once per request so Parakeet, tiny.en and small.en share it without redundant FFT/STFT passes.
-    prepared = await asyncio.to_thread(prepare_speech, pcm, True, 1600, 3200)
     first = ""
     if hint == "stop" or len(pcm) <= 32000 * 4:
         first = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
@@ -571,6 +615,81 @@ async def stream_route(item):
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+
+@app.post("/study/diagram")
+async def study_diagram(request: Request):
+    require_local_token(request)
+    if active.locked() or routing_busy.locked():
+        raise HTTPException(409, "Wait for the current model request to finish.")
+    try:
+        image = validate_crop(await read_local_body(request, 7_000_000))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if inference.client is None:
+        raise HTTPException(503, "Local vision is unavailable. Describe the diagram manually.")
+    async with routing_busy:
+        try:
+            description = await describe(inference.client, image)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            raise HTTPException(503, "Local vision unavailable. Check qwen3-vl:2b or enter a description.") from None
+    return {"description": description}
+
+
+@app.post("/study/ask")
+async def study_ask(request: Request):
+    require_local_token(request)
+    if active.locked() or routing_busy.locked():
+        raise HTTPException(409, "Wait for the current model request to finish.")
+    try:
+        payload = json.loads(await read_local_body(request, 10_000_000))
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid request.")
+        question = str(payload.get("question", "")).strip()
+        raw_image = str(payload.get("image", ""))
+        history = payload.get("history", [])
+        if not 1 <= len(question) <= 600:
+            raise ValueError("Enter a question of up to 600 characters.")
+        if raw_image.startswith("data:image/png;base64,"):
+            raw_image = raw_image[22:]
+        import base64
+        image = validate_crop(base64.b64decode(raw_image))
+        if not isinstance(history, list):
+            history = []
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Invalid screen study request.") from None
+    if inference.client is None:
+        raise HTTPException(503, "Local vision is unavailable.")
+
+    async def stream():
+        events = asyncio.Queue()
+
+        async def generate():
+            try:
+                answer = await stream_screen_answer(
+                    inference.client,
+                    image,
+                    question,
+                    history=history,
+                    on_delta=lambda partial: events.put_nowait({"partial": partial}),
+                )
+                events.put_nowait({"final": answer})
+            except (httpx.HTTPError, KeyError, TypeError, ValueError):
+                events.put_nowait({"error": "Local vision unavailable. Verify qwen3-vl:2b is installed."})
+            finally:
+                events.put_nowait(None)
+
+        async with routing_busy:
+            task = asyncio.create_task(generate())
+            try:
+                while (event := await events.get()) is not None:
+                    yield json.dumps(event) + "\n"
+                await task
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/routing/run")

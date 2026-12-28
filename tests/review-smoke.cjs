@@ -22,11 +22,44 @@ module.exports=async function reviewSmoke(win,app){
     await ui("(()=>{const input=document.querySelector('#desktop-command');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(text)+");input.dispatchEvent(new Event('input',{bubbles:true}));input.form.requestSubmit()})()")
     await wait(200)
   }
-  await type('Draft an email')
+  win.webContents.setAudioMuted(true)
+  await type('Full screen')
+  await wait(350)
+  assert.ok(win.isFullScreen())
+  await type('Remove full screen')
+  await wait(350)
+  assert.ok(!win.isFullScreen())
+  await type('Show keyboard commands')
+  await until("document.querySelectorAll('.input-guide span').length>=200")
+  await type('Hide commands')
+  const transcript="document.querySelector('.voice-transcript[role=status]')?.innerText"
+  for (const [phrase,pattern] of [
+    ['Now, Open Calculator and Notepad.',/Calculator.*Notepad/s],
+    ['Close YouTube, Friday.',/Close YouTube/i],
+    ['electrical vehicles on Google',/Google for .electrical vehicles./i],
+    ['Search this on YouTube',/YouTube for .electrical vehicles./i],
+    ['Open Notepad',/Open Notepad/i],
+    ['Minimize it',/Minimize Notepad/i],
+    ['Bring it back',/Restore Notepad/i],
+    ['Type this in Notepad, Hello there!',/Hello there!/],
+    ['Write in Notepad',/What should I type/i],
+    ['Open Calculator',/Type .Open Calculator. into/i],
+    ['Close it',/Close Notepad/i],
+  ]){
+    await type(phrase)
+    assert.match(await ui(transcript),pattern,phrase)
+  }
+  await type('Take a photo of me')
+  await until(transcript+"?.includes('Photo saved')")
+  await until("document.querySelector('.voice-status').innerText.includes('Microphone off')")
+  console.log('Fullscreen, input guide, compound opening, closing, search context, editor and fake camera passed')
+  await type('Draft a new email.')
   await type('student@example.org')
   await type('Circuits')
   await type('Lab report')
   await until(card)
+  await type('Read it back')
+  assert.equal(await ui(card+"?.innerText.includes('student@example.org')"),true)
   await type('change the recipient to incomplete')
   await until('!'+card)
   await type('yes')

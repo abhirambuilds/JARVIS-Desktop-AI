@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {CommandGuide} from './command-guide'
 import {ApprovalCard} from './approval-card'
 import {ScreenStudy,type Selection} from './screen-study'
+import {LiveStudyNote} from './live-study-note'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -32,7 +33,8 @@ const chapters = [
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+  studySelection:Selection|null;onStudyHandled:()=>void;
   initialLaunch:string;onArmed:()=>void;onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
   voiceShortcut:number;onVoiceShortcutHandled:()=>void;
 }) {
@@ -53,16 +55,65 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   const [halo,setHalo]=useState(false)
   const [camOn,setCamOn]=useState(false)
   const [selection,setSelection]=useState<(Selection & {revision:number})|null>(null)
+  const [liveNote,setLiveNote]=useState<{image:string;question:string;revision:number;share:boolean}|null>(null)
   const selectionRevision=useRef(0)
+  const noteRevision=useRef(0)
   const [guide,setGuide]=useState(false)
   const [section,setSection]=useState('guide')
   const [action,setAction]=useState<{key:DeskAction;seq:number}|null>(null)
+  async function captureUserPhoto(){
+    const v=voice.current
+    let stream:MediaStream|undefined
+    try{
+      let videoEl=document.querySelector('.halo video') as HTMLVideoElement|null
+      if(!videoEl || videoEl.readyState<2 || !videoEl.videoWidth){
+        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false})
+        videoEl=document.createElement('video')
+        videoEl.muted=true
+        videoEl.playsInline=true
+        videoEl.srcObject=stream
+        await videoEl.play()
+        // Wait briefly for auto-exposure to settle before snapping.
+        await new Promise(r=>setTimeout(r,350))
+      }
+      const w=videoEl.videoWidth||640
+      const h=videoEl.videoHeight||480
+      const canvas=document.createElement('canvas')
+      canvas.width=w;canvas.height=h
+      const ctx=canvas.getContext('2d')!
+      ctx.translate(w,0);ctx.scale(-1,1)
+      ctx.drawImage(videoEl,0,0,w,h)
+      const dataUrl=canvas.toDataURL('image/png')
+      const res=await window.jarvis.savePhoto(dataUrl)
+      sfx.play('pinch')
+      v?.speakPublic(res.fileName?`Photo saved to Pictures, JARVIS, as ${res.fileName}.`:'Photo saved.')
+    }catch{
+      v?.speakPublic('I could not take a photo. Check camera permissions and try again.')
+    }finally{
+      stream?.getTracks().forEach(t=>t.stop())
+    }
+  }
   const ui=useRef<(key:DeskAction|'wake'|'sleep')=>void>(()=>{})
   ui.current=key=>{
     const v=voice.current
     if(!v)return
+    if(key==='hide'||key==='normal'||key==='halo'||key==='mute')setLiveNote(null)
+    if(key==='fullscreen'||key==='exitFullscreen'){
+      const on=key==='fullscreen'
+      if(!windowChanging.current){
+        windowChanging.current=true
+        void window.jarvis.setFullscreen(on).then(()=>setFullscreen(on)).finally(()=>{windowChanging.current=false})
+      }
+      return
+    }
+    if(key==='takePhoto'){
+      void captureUserPhoto()
+      return
+    }
     if(key==='screen'){
+      setLiveNote(null)
       if(v.status.pendingApproval)return
+      v.leaveTask()
       finishOpening()
       setGuide(false)
       setHidden(false)
@@ -74,12 +125,12 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     if(key==='skip'){finishOpening();return}
     if(key==='wake'){
       if(!reduced && (hidden || (document.hidden && !halo))) beginOpening(true)
-      if(hidden || document.hidden || !document.hasFocus()) void window.jarvis.setVisible(true)
+      void window.jarvis.setVisible(true)
       setHidden(false)
       setVoiceOpen(true)
       return
     }
-    if(['guide','dismiss','apps','tasks','tools'].includes(key)){
+    if(['guide','dismiss','apps','tasks','tools','keyboard'].includes(key)){
       finishOpening()
       setSection(key)
       if (key!=='dismiss'){
@@ -134,15 +185,16 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     }
   }
   function deskClick(key:DeskAction){
+    voice.current?.leaveTask()
     ui.current(key)
-    if(key==='halo' && !voice.current?.status.mic)void voice.current?.enable().then(()=>voice.current?.listen())
+    if(key==='halo' && !voice.current?.status.mic)void voice.current?.enable().then(()=>{if(voice.current?.status.mic)voice.current?.listen()})
     else if(key==='halo'||key==='normal'||key==='camOn'||key==='camOff')voice.current?.listen()
   }
   const voiceMode = {off:0, starting:2, standby:0, listening:1, processing:2, speaking:3}[voiceStatus.stage]
   const current = modes[voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode]
   const opening=started!==null
   const workspaceVisible=showWorkspace&&!compact&&(!opening||elapsed>=10650)
-  const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)!
+  const chapter=chapters.filter(item=>elapsed>=item.from).at(-1)??chapters[0]
   const sceneInput=useRef<CoreInput>({openingAt:started,level:0,mode:0,voiceWaves:[]})
   const entityInput=useRef<EntityInput>({voiceLevel:0,micLevel:0,mode:0,tiltX:0,tiltY:0,pulses:[]})
   const reducedRef=useRef(reduced)
@@ -179,6 +231,19 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
       }
     })
     voice.current = controller
+    controller.onScreenAsk = async (question, _typed, share) => {
+      try {
+        const image = await window.jarvis.screenCapture({unfocused: true})
+        setSelection(null)
+        setGuide(false)
+        setHidden(false)
+        setLiveNote({image, share, question:share?'Transcribe the main question or topic visible here for a tutor. Include only relevant facts.':question, revision: ++noteRevision.current})
+        return true
+      } catch {
+        controller.speakPublic('Could not capture your screen right now. Try Study screen from the interface.')
+        return true
+      }
+    }
     function arm(background:boolean, autoGreet=false){
       if(background || reducedRef.current)finishOpening()
       else beginOpening(true)
@@ -193,17 +258,11 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
       setHidden(background)
       if (background) void window.jarvis.setVisible(false)
       void controller.enable(background).then(()=>{
-        if(background)return
+        if(background || !controller.status.mic)return
         if(autoGreet)void controller.greet()
         else controller.listen()
       })
     }
-    const unbindStudy=window.jarvis.onStudy(payload=>{
-      if(controller.status.pendingApproval)return
-      ui.current('screen')
-      setSelection({...payload,revision:++selectionRevision.current})
-      if(controller.status.mic)controller.listen()
-    })
     const remove=window.jarvis.onDeskState(state=>{
       if(state==='arm'||state==='listen'||state==='autostart')arm(state==='arm',state==='autostart')
       if(state==='visible')setHidden(false)
@@ -215,7 +274,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
       if(state==='mute'){controller.mute();ui.current('mute')}
     })
     if(initialLaunch){arm(initialLaunch==='arm');onArmed()}
-    return ()=>{unbindStudy();remove();controller.dispose();voice.current=null}
+    return ()=>{remove();controller.dispose();voice.current=null}
   },[])
   useEffect(()=>{
     if(hidden && voiceStatus.stage==='off' && voiceStatus.error){
@@ -226,7 +285,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   },[hidden,halo,voiceStatus.error,voiceStatus.stage])
   useEffect(()=>{
     if(!halo)return
-    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!guide&&!document.querySelector('.p8-trainer,.p9-desk,.approval-card'))deskClick('normal')}
+    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!guide&&!document.querySelector('.p8-trainer,.p9-desk,.approval-card,.screen-study,.live-study-note'))deskClick('normal')}
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[halo,guide])
@@ -238,6 +297,16 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   useEffect(()=>{
     if (!voiceStatus.mic) sceneInput.current.voiceWaves.length=0
   },[voiceStatus.mic])
+  useEffect(()=>{
+    if(!studySelection)return
+    const controller=voice.current
+    if(controller && !controller.status.pendingApproval){
+      ui.current('screen')
+      setSelection({...studySelection,revision:++selectionRevision.current})
+      if(controller.status.mic)controller.listen()
+    }
+    onStudyHandled()
+  },[studySelection])
   useEffect(()=>{
     if (!voiceShortcut) return
     finishOpening()
@@ -311,7 +380,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     const checkVisibility=()=>{if(document.hidden) interrupted=true}
     document.addEventListener('visibilitychange',checkVisibility)
     const tick=(now:number)=>{
-      const duration=now-started
+      const duration=Math.max(0,now-started)
       if(previous && now>previous) {
         frames++
         if(now-previous<=33) within++
@@ -357,7 +426,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     setOpeningAudible(withAudio)
     setTiming('')
     setElapsed(0)
-    const now=performance.now()
+    const now=Math.max(0,performance.now())
     sceneInput.current.openingAt=now
     setStarted(now)
   }
@@ -436,6 +505,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
   if(hidden)return <div data-standby={voiceStatus.stage}/>
   const reference=guide&&voice.current&&<CommandGuide key={section} section={section} voice={voice.current} close={()=>setGuide(false)}/>
   const study=selection&&voice.current&&<ScreenStudy key={selection.revision} initial={selection} close={()=>setSelection(null)} voice={voice.current}/>
+  const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
       approval={voiceStatus.pendingApproval}
@@ -447,16 +517,18 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
     <HaloDesk action={action} camActive={camOn} status={voiceStatus} entityInput={entityInput} reduced={reduced}
       dispatch={deskClick}
       launchApp={target=>{void voice.current?.runCommand('Open '+target)}}
-      stopSpeech={()=>{voice.current?.listen()}}
+      stopSpeech={()=>{if(voice.current?.status.pendingApproval)voice.current.cancelPending();else voice.current?.listen()}}
       enable={()=>{void voice.current?.enable().then(()=>voice.current?.listen())}}/>
     {reference}
     {study}
+    {liveStudyNote}
     {approvalCard}
   </div>
   return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
     reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':'',voiceOpen?'voice-open':''].join(' ')}>
     {reference}
     {study}
+    {liveStudyNote}
     {approvalCard}
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
@@ -500,7 +572,7 @@ export function Reveal({initialLaunch,onArmed,onLab,onRouting,reduced,onReducedC
         <div className="opening-rail right">
           <span>OPTICS · CALIBRATED</span>
           <span>SECURITY · AIR-GAP</span>
-          <span>LATENCY · &lt;400 MS</span>
+          <span>LOCAL · LOOPBACK</span>
           <span>STATUS · {chapter.id.toUpperCase()}</span>
         </div>
         <div className="opening-matrix">

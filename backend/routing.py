@@ -407,8 +407,8 @@ class Router:
         if self.inference.model is None or self.inference.client is None:
             raise RouteUnavailable("The local Qwen model is unavailable. Run Setup.cmd or start Ollama.")
         try:
-            quick_voice = voice and len(prompt) < 130 and not re.search(
-                r"(?i)\b(steps?|explain|code|write|detailed|list|compare|examples?)\b", prompt)
+            quick_voice = voice and len(prompt) < 160 and not re.search(
+                r"(?i)\b(steps?|code|write|detailed|list|compare|paragraphs?|table)\b", prompt)
             brief = not study and (short_question(prompt) or quick_voice)
             instructions = SHORT_PROMPT if brief else PROMPT
             if study:
@@ -426,7 +426,9 @@ class Router:
             options = self.local_options()
             if brief:
                 # Keep num_ctx identical to warm() so Ollama reuses the KV cache; cap output length for fast replies.
-                options = {**options, "num_predict": 140}
+                options = {**options, "num_predict": 150}
+            elif voice and not study:
+                options = {**options, "num_predict": 220}
             body = {
                 "model": LOCAL_MODEL, "stream": progress is not None, "think": False,
                 "format": SHORT_SCHEMA if brief else SCHEMA,

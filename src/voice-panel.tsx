@@ -56,7 +56,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
       <button className="voice-primary" onClick={()=>enabled?voice.mute():void voice.enable()}>
         {enabled?<MicOff/>:<Mic/>}{enabled?'Mute mic':'Enable mic'}
       </button>
-      {interruptible ? <button onClick={()=>status.mic?voice.listen():voice.sleep()}>Stop reply</button> :
+      {interruptible ? <button onClick={()=>status.pendingApproval?voice.cancelPending():status.mic?voice.listen():voice.sleep()}>Stop reply</button> :
         <button disabled={!status.mic || status.stage==='starting'} onClick={()=>voice.listen()}><Radio/>Talk</button>}
       <button disabled={!status.mic || status.stage==='starting'} onClick={()=>voice.sleep()}><Moon/>Sleep</button>
     </div>

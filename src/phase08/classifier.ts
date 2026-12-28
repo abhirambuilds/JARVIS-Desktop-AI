@@ -492,7 +492,7 @@ function emptyPerClass(): Record<GestureLabel, ClassMetrics> {
   return { tools: make(), pause: make(), 'no-action': make() }
 }
 
-function percentile(sorted: readonly number[], p: number): number {
+export function percentile(sorted: readonly number[], p: number): number {
   if (sorted.length === 0) return 0
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
   return sorted[idx]

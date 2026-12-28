@@ -271,10 +271,17 @@
   .reveal-bottom button { padding-inline: 7px; font-size: 11px; }
   .mode-buttons, .reveal-actions { gap: 4px; }
 }
+@media (max-height: 740px) {
+  .workspace-panel { top: 43%; padding: 14px 16px; }
+  .workspace-panel h2 { margin: 10px 0 5px; }
+  .workspace-panel p { min-height: 0; }
+  .reveal .workspace-panel button { margin-top: 9px; }
+  .workspace-foot { margin-top: 10px; }
+}
 @media (max-height: 690px) {
   .reveal { grid-template-rows: 52px minmax(0,1fr) 64px; }
   .reveal-timing { bottom: 66px; font-size: 9px; }
-  .workspace-panel { top: 44%; }
+  .workspace-panel { top: 42%; }
   .reveal-caption { bottom: 3%; }
 }
 .reveal .flight-deck i {

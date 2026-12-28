@@ -102,7 +102,9 @@ class VoiceOutput:
             if (voice, text) in self.cues:
                 return self.cues[voice, text]
             if cache.is_file():
-                return cache.read_bytes()
+                result = cache.read_bytes()
+                self.cues[voice, text] = result
+                return result
         from kokoro_onnx import Kokoro
         from onnxruntime import InferenceSession, SessionOptions
 

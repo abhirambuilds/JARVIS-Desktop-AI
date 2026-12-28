@@ -64,6 +64,16 @@ GOOGLE = ALIASES["google"]
 SEARCH = re.compile(
     r"(?i)^(?:(?:open|launch|go to) (?:google(?: chrome)?|chrome)(?:[, ]+and)?[, ]+)?"
     r"(?:search(?: (?:on )?google)?(?: for)?|google(?: search)?(?: for)?)(?:[\s,:]+(.+))?$")
+TRAILING_YOUTUBE = re.compile(r"(?i)^(?:search(?: for)?\s+|find\s+|look up\s+)?(.+?)\s+(?:on|in)\s+you ?tube$")
+TRAILING_GOOGLE = re.compile(r"(?i)^(?:search(?: for)?\s+|find\s+|look up\s+)?(.+?)\s+(?:on|in)\s+google$")
+FILLER_PREFIX = re.compile(
+    r"(?i)^(?:(?:uh|um|now|ok|okay|alright|all right|so|then|well|and|actually|hey|hi|hello)[, ]+)*"
+    r"(?:(?:can|could|would|will) you (?:please |kindly |just )?)?(?:please[, ]+|kindly[, ]+|just[, ]+)*"
+)
+TRAILING_VOCATIVE = re.compile(
+    r"(?i)(?:[, ]+(?:please|for me|right now))+$"
+)
+_VOCATIVE_END = re.compile(r"(?i)(?:,\s*|\s+)(?:jarvis|jervis|jarves|friday|fri day|fryday)(?:\s+ji)?$")
 LAUNCH = re.compile(r"(?i)^(?:open(?: up)?|launch|start|go to|switch (?:back )?to|bring (?:up|back)|focus)(?: (.+))?$")
 
 
@@ -75,23 +85,43 @@ class Command:
     verb: str = "open"
 
 
-def parse_command(text):
+def _clean_phrase(text):
     clean = " ".join(text.split()).strip(" .!?")
-    clean = re.sub(r"(?i)^(?:(?:can|could|would) you )?(?:please[, ]+)?", "", clean)
-    clean = re.sub(r"(?i)[, ]+please$", "", clean)
+    clean = FILLER_PREFIX.sub("", clean).strip(" ,")
+    clean = TRAILING_VOCATIVE.sub("", clean).strip(" ,")
+    if not re.match(r"(?i)^(?:hide|quit|exit|stop|switch (?:off|to)|shut down|power off|talk to|use|change to|hello|hi|hey)\b", clean):
+        clean = _VOCATIVE_END.sub("", clean).strip(" ,")
+    return clean
+
+
+def parse_command(text):
+    clean = _clean_phrase(text)
+    if not clean:
+        return None
     youtube = re.fullmatch(r"(?i)(?:search (?:on )?youtube (?:for )?|find on youtube )(.+)", clean)
     if youtube:
         if PROTECTED.search(youtube[1]):
             return Command(clarification="Remove private details before searching.")
-        return Command(ALIASES["youtube"], youtube[1])
+        return Command(ALIASES["youtube"], youtube[1].strip())
+    trail_yt = TRAILING_YOUTUBE.fullmatch(clean)
+    if trail_yt and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who)\b", clean):
+        query = trail_yt[1].strip(" ,:")
+        if query and not PROTECTED.search(query):
+            return Command(ALIASES["youtube"], query)
     search = SEARCH.fullmatch(clean)
     if search:
         query = (search[1] or "").strip()
+        query = re.sub(r"(?i)\s+(?:on|in)\s+google$", "", query).strip(" ,:")
         if not query or query.lower() in {"for", "google", "on google"}:
             return Command(clarification="What should I search for? Say search Google for, followed by the topic.")
         if PROTECTED.search(query):
             return Command(clarification="That search looks sensitive. Remove private details before searching.")
         return Command(GOOGLE, query)
+    trail_gg = TRAILING_GOOGLE.fullmatch(clean)
+    if trail_gg and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who)\b", clean):
+        query = trail_gg[1].strip(" ,:")
+        if query and not PROTECTED.search(query):
+            return Command(GOOGLE, query)
     operation = re.fullmatch(r"(?i)(close|quit|exit|shut down|switch off|minimi[sz]e|maximi[sz]e|restore|focus|switch (?:back )?to) (.+)", clean)
     verb = "open"
     if operation:
@@ -189,9 +219,7 @@ class DesktopActions:
         self.completed = 0.
 
     def run(self, text, preview=False):
-        cleaned = " ".join(text.split()).strip(" .!?")
-        cleaned = re.sub(r"(?i)^(?:(?:can|could|would) you )?(?:please[, ]+)?", "", cleaned)
-        cleaned = re.sub(r"(?i)[, ]+please$", "", cleaned)
+        cleaned = _clean_phrase(text)
         # Parse every destination before dispatching a multi-app request.
         batch = re.fullmatch(r"(?i)(open|close|minimize|maximize|restore) (.+)", cleaned)
         if batch and not SEARCH.fullmatch(cleaned) and not re.search(r"(?i)\bsearch\b", cleaned):
@@ -218,7 +246,7 @@ class DesktopActions:
         if preview:
             detail = ("Search " + name + " for “" + command.query + "”" if command.query
                       else command.verb.capitalize() + " " + name)
-            return {"kind":"preview","message":"Preview only. " + detail + "."}
+            return {"kind":"preview","target":name,"verb":command.verb,"message":"Preview only. " + detail + "."}
         if command.target.program == "picker":
             if command.verb == "open":
                 return {"kind":"picker"}

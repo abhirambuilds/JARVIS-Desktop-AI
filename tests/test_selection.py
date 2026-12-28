@@ -30,3 +30,16 @@ class SelectionTests(unittest.TestCase):
         for texts in (("x" * 1101,), ("one", "two"), (" ",)):
             with self.subTest(lengths=[len(text) for text in texts]):
                 self.assertEqual(selection(control(texts), 1), {})
+
+
+    def test_context_uses_a_copy_and_preserves_selected_expression(self):
+        focused = control()
+        selected = Mock()
+        selected.GetText.return_value = "V = I R"
+        copy = selected.Clone.return_value
+        copy.GetText.return_value = "Ohm's law. V = I R in a resistor."
+        focused.GetPattern = lambda _: SimpleNamespace(GetSelection=lambda: [selected])
+        result = selection(focused, 1)
+        self.assertEqual(result["text"], "V = I R")
+        self.assertEqual(result["context"], "Ohm's law.  […]  in a resistor.")
+        selected.MoveEndpointByUnit.assert_not_called()

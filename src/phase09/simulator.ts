@@ -33,6 +33,11 @@ export type PrintSimState = {
 export type ModelCommandAction =
   | { kind: 'sample' }
   | { kind: 'next' }
+  | { kind: 'previous' }
+  | { kind: 'view'; setting: 'wireframe'|'spin'; enabled:boolean }
+  | { kind: 'tilt'|'roll' }
+  | { kind: 'zoom'; factor:number }
+  | { kind: 'settings'; patch: Partial<PrintSettings> }
   | { kind: 'rotate'; deltaRad: number }
   | { kind: 'reset' }
   | { kind: 'preview' }
@@ -55,6 +60,16 @@ export function parseModelCommand(text: string): ModelCommandAction | null {
     .replace(/\s+/g, ' ')
     .trim()
   if (clean === 'sample part') return { kind: 'sample' }
+  if (clean === 'previous part') return {kind:'previous'}
+  if (clean === 'show wireframe' || clean === 'solid model') return {kind:'view',setting:'wireframe',enabled:clean==='show wireframe'}
+  if (clean === 'start turntable' || clean === 'pause turntable') return {kind:'view',setting:'spin',enabled:clean==='start turntable'}
+  if (clean === 'tilt model') return {kind:'tilt'}
+  if (clean === 'roll model') return {kind:'roll'}
+  if (clean === 'zoom into model' || clean === 'zoom out of model') return {kind:'zoom',factor:clean==='zoom into model'?.8:1.25}
+  const layer:Record<string,number>={'fine layers':.12,'standard layers':.2,'draft layers':.28}
+  const fill:Record<string,number>={'light infill':15,'standard infill':20,'strong infill':40,'solid infill':100}
+  if (Object.hasOwn(layer,clean))return {kind:'settings',patch:{layerHeightMm:layer[clean]}}
+  if (Object.hasOwn(fill,clean))return {kind:'settings',patch:{infillPercent:fill[clean]}}
   if (clean === 'next part') return { kind: 'next' }
   if (clean === 'rotate left') return { kind: 'rotate', deltaRad: -Math.PI / 4 }
   if (clean === 'rotate right') return { kind: 'rotate', deltaRad: Math.PI / 4 }

@@ -76,7 +76,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
   const [controls, show] = useState(false)
   const [replyVisible, setReplyVisible] = useState(false)
   const poseRef = useRef<Pose>(homePose())
-  const {current:workspace,panels}=usePanels(action,camActive,p=>{poseRef.current=p;applyPose()},dispatch)
+  const {current:workspace,panels}=usePanels(action,camActive,p=>{poseRef.current=p;applyPose()},dispatch,handState)
   const timer = useRef(0)
   const replyTimer = useRef(0)
   const reducedRef = useRef(reduced)
@@ -314,7 +314,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
         } catch {
           hands = []
         }
-        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.guide-mask,.screen-study'))
+        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.guide-mask,.screen-study,.live-study-note'))
         if(!blocked)workspace.current.sample(hands,frameNow)
         else {hands=[];workspace.current.cancel()}
         if (hands.length !== reportedCount) {
@@ -413,7 +413,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
           workspace.current.frame([],w,h,frameNow,false)
         }
       } else if(frameNow-lastDetectAt>280){
-        workspace.current.cancel()
+        workspace.current.cancel('tracking paused')
       }
       raf = requestAnimationFrame(loop)
     }
@@ -540,6 +540,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
             data-orb={item.id}
             className={'halo-orb' + (hoverOrb === item.id ? ' orb-hover' : '') + (item.id === 'cam' && camActive ? ' orb-active' : '')}
             onClick={() => {
+              if (status.pendingApproval) return
               sfx.play('pinch')
               if (item.kind === 'app') launchApp(item.value)
               else dispatch(item.value as DeskAction)

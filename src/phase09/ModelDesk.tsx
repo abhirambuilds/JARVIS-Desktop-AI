@@ -3,7 +3,9 @@ import * as THREE from 'three'
 import {
   BUILD_VOLUME_MM,
   createSampleParts,
+  extensionOf,
   formatDimension,
+  MAX_FILE_BYTES,
   parseModelFile,
   type MeshUnit,
   type ParsedMesh,
@@ -48,11 +50,25 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
   const [pitchX, setPitchX] = useState(0)
   const [rollZ, setRollZ] = useState(0)
   const [wireframe, setWireframe] = useState(false)
+  const [turntable, setTurntable] = useState(false)
   const [settings, setSettings] = useState<PrintSettings>(DEFAULT_PRINT_SETTINGS)
   const [sim, setSim] = useState<PrintSimState>(() => createSimState(1))
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [dragActive, setDragActive] = useState(false)
   const [webglError, setWebglError] = useState('')
   const [lastCommand, setLastCommand] = useState('')
+
+  const mountedRef = useRef(true)
+  const importSeqRef = useRef(0)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      importSeqRef.current++
+    }
+  }, [])
 
   const activePart = useMemo(
     () => parts.find(p => p.id === selectedId) ?? parts[0],
@@ -87,6 +103,8 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
   estimateRef.current = estimate
   const lastCommandIdRef = useRef<number | null>(null)
   const orbitRef = useRef({ yaw: 0.62, pitch: 0.56, distance: 118, dragging: false, lastX: 0, lastY: 0 })
+  const turntableRef = useRef(false)
+  turntableRef.current = turntable
   const transformRef = useRef({ rotY: 0, pitchX: 0, rollZ: 0, scale: 1, wireframe: false, floorY: 0, heightMm: 1 })
   transformRef.current = {
     rotY: yaw,
@@ -98,10 +116,12 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
     wireframe: wireframe || sim.status === 'preview',
   }
 
-  // Keep idle sim layer count aligned with active part / scale / settings.
+  // Keep idle sim layer count aligned with active part / scale / settings, WITHOUT
+  // resetting an active preview or simulation whenever the user rotates the model!
+  const simConfigKey = `${activePart.id}|${safeScale.toFixed(3)}|${settings.layerHeightMm}|${settings.infillPercent}`
   useEffect(() => {
-    setSim(createSimState(estimate.layerCount))
-  }, [estimate, activePart.id])
+    setSim(createSimState(estimateRef.current.layerCount))
+  }, [simConfigKey])
 
   // Escape closes the desk cleanly.
   useEffect(() => {
@@ -125,10 +145,23 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         setSelectedId(initialSamples[0].id)
         setSim(createSimState(estimateRef.current.layerCount))
         break
+      case 'view':
+        if(action.setting==='wireframe')setWireframe(action.enabled)
+        else setTurntable(action.enabled)
+        break
+      case 'tilt':setPitchX(v=>v+Math.PI/2);break
+      case 'roll':setRollZ(v=>v+Math.PI/2);break
+      case 'zoom':
+        orbitRef.current.distance=Math.min(540,Math.max(40,orbitRef.current.distance*action.factor))
+        break
+      case 'settings':
+        setSettings(prev=>({...prev,...action.patch}))
+        break
+      case 'previous':
       case 'next': {
         const list = partsRef.current
         const idx = list.findIndex(p => p.id === selectedRef.current)
-        const next = list[(idx + 1) % list.length]
+        const next = list[(idx + (action.kind==='next'?1:-1) + list.length) % list.length]
         setSelectedId(next.id)
         setSim(createSimState(estimatePrintJob(next.metrics, safeScale, settings).layerCount))
         break
@@ -142,7 +175,12 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         setRollZ(0)
         orbitRef.current.yaw = 0.62
         orbitRef.current.pitch = 0.56
-        orbitRef.current.distance = 118
+        {
+          const active = partsRef.current.find(p => p.id === selectedRef.current) ?? partsRef.current[0]
+          const maxDim = Math.max(active.metrics.widthMm, active.metrics.depthMm, active.metrics.heightMm, 24) * safeScale
+          orbitRef.current.distance = Math.max(58, Math.min(480, maxDim * 2.55))
+        }
+        setTurntable(false)
         setWireframe(false)
         setSim(createSimState(estimateRef.current.layerCount))
         break
@@ -287,6 +325,9 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         }
       }
 
+      if (turntableRef.current && !orb.dragging) {
+        orb.yaw += 0.008
+      }
       const cosP = Math.cos(orb.pitch)
       camera.position.set(
         Math.sin(orb.yaw) * cosP * orb.distance,
@@ -375,12 +416,39 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
     orbitRef.current.distance = Math.max(58, Math.min(480, maxDim * 2.55))
   }, [activePart])
 
-  async function importFile(file: File | undefined) {
-    if (!file) return
+  async function importFile(file: File | undefined, extraCount = 0) {
+    if (!file) {
+      setError('Drop a local .stl or .obj file.')
+      return
+    }
     setError('')
+    setNotice('')
+    const ext = extensionOf(file.name)
+    if (ext !== '.stl' && ext !== '.obj') {
+      setError(`Unsupported file format "${ext || 'unknown'}". Import a local .stl or .obj file.`)
+      return
+    }
+    if (file.size === 0) {
+      setError('Selected file is empty.')
+      return
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1)
+      const limitMb = MAX_FILE_BYTES / (1024 * 1024)
+      setError(`File is ${mb} MiB, exceeding the ${limitMb} MiB import limit.`)
+      return
+    }
+    const seq = ++importSeqRef.current
+    setImporting(true)
     try {
       const buffer = await file.arrayBuffer()
-      const parsed = parseModelFile(file.name, buffer, `file-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`)
+      if (!mountedRef.current || seq !== importSeqRef.current) return
+      const parsed = parseModelFile(
+        file.name,
+        buffer,
+        `file-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`,
+      )
+      if (!mountedRef.current || seq !== importSeqRef.current) return
       if (!parsed.ok) {
         setError(parsed.error)
         return
@@ -391,21 +459,54 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
       setPitchX(0)
       setRollZ(0)
       setSim(createSimState(estimatePrintJob(parsed.mesh.metrics, safeScale, settings).layerCount))
+      if (extraCount > 0) {
+        setNotice(`Imported “${parsed.mesh.name}”. Ignored ${extraCount} extra dropped file${extraCount === 1 ? '' : 's'}.`)
+      } else {
+        setNotice(`Imported “${parsed.mesh.name}” locally.`)
+      }
     } catch {
-      setError('Could not read the selected local file.')
+      if (mountedRef.current && seq === importSeqRef.current) {
+        setError('Could not read the selected local file.')
+      }
+    } finally {
+      if (mountedRef.current && seq === importSeqRef.current) {
+        setImporting(false)
+      }
     }
   }
 
+  function handleRemoveImported() {
+    if (activePart.source !== 'file') return
+    importSeqRef.current++
+    setImporting(false)
+    setError('')
+    const removedName = activePart.name
+    const remaining = parts.filter(p => p.id !== activePart.id)
+    const fallback = remaining[0] ?? initialSamples[0]
+    setParts(remaining.length ? remaining : initialSamples)
+    setSelectedId(fallback.id)
+    setRotYOffset(0)
+    setPitchX(0)
+    setRollZ(0)
+    setSim(cancelPrint(createSimState(estimatePrintJob(fallback.metrics, safeScale, settings).layerCount)))
+    setNotice(`Removed imported part “${removedName}”.`)
+  }
+
   function handleFileInput(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
+    const files = event.target.files
+    const file = files?.[0]
+    const extra = files && files.length > 1 ? files.length - 1 : 0
     event.target.value = ''
-    void importFile(file)
+    void importFile(file, extra)
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
-    const file = event.dataTransfer.files?.[0]
-    void importFile(file)
+    setDragActive(false)
+    const files = event.dataTransfer.files
+    const file = files?.[0]
+    const extra = files && files.length > 1 ? files.length - 1 : 0
+    void importFile(file, extra)
   }
 
   const badgeClass =
@@ -418,10 +519,19 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
     <section className="p9-desk" role="dialog" aria-label="3D model library and print simulator">
       <div
         ref={vpRef}
-        className="p9-viewport"
-        onDragOver={e => e.preventDefault()}
+        className={`p9-viewport${dragActive ? ' is-drag-over' : ''}`}
+        onDragOver={e => {
+          e.preventDefault()
+          if (!dragActive) setDragActive(true)
+        }}
+        onDragLeave={e => {
+          if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setDragActive(false)
+          }
+        }}
         onDrop={handleDrop}
         onPointerDown={e => {
+          e.currentTarget.setPointerCapture?.(e.pointerId)
           orbitRef.current.dragging = true
           orbitRef.current.lastX = e.clientX
           orbitRef.current.lastY = e.clientY
@@ -435,7 +545,11 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
           orbitRef.current.yaw -= dx * 0.008
           orbitRef.current.pitch = Math.max(0.12, Math.min(1.42, orbitRef.current.pitch + dy * 0.008))
         }}
-        onPointerUp={() => { orbitRef.current.dragging = false }}
+        onPointerUp={e => {
+          e.currentTarget.releasePointerCapture?.(e.pointerId)
+          orbitRef.current.dragging = false
+        }}
+        onPointerCancel={() => { orbitRef.current.dragging = false }}
         onPointerLeave={() => { orbitRef.current.dragging = false }}
         onWheel={e => {
           orbitRef.current.distance = Math.max(40, Math.min(540, orbitRef.current.distance + e.deltaY * 0.14))
@@ -473,27 +587,38 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
           <div className="p9-row p9-between">
             <span className="p9-eyebrow">Library ({parts.length})</span>
             <label className="p9-btn p9-btn-primary p9-file-label">
-              Import STL/OBJ
+              {importing ? 'Importing…' : 'Import STL/OBJ'}
               <input type="file" accept=".stl,.obj" onChange={handleFileInput} />
             </label>
           </div>
-          <select
-            className="p9-select"
-            aria-label="Select 3D model"
-            value={activePart.id}
-            onChange={e => {
-              const id = e.target.value
-              setSelectedId(id)
-              const next = parts.find(p => p.id === id) ?? parts[0]
-              setSim(createSimState(estimatePrintJob(next.metrics, safeScale, settings).layerCount))
-            }}
-          >
-            {parts.map(part => (
-              <option key={part.id} value={part.id}>
-                {part.name} ({part.source === 'sample' ? 'sample' : part.format})
-              </option>
-            ))}
-          </select>
+          <div className="p9-library-row">
+            <select
+              className="p9-select"
+              aria-label="Select 3D model"
+              value={activePart.id}
+              onChange={e => {
+                const id = e.target.value
+                setSelectedId(id)
+                const next = parts.find(p => p.id === id) ?? parts[0]
+                setSim(createSimState(estimatePrintJob(next.metrics, safeScale, settings).layerCount))
+              }}
+            >
+              {parts.map(part => (
+                <option key={part.id} value={part.id}>
+                  {part.name} ({part.source === 'sample' ? 'sample' : part.format})
+                </option>
+              ))}
+            </select>
+            {activePart.source === 'file' && (
+              <button
+                className="p9-btn p9-btn-danger"
+                aria-label={`Remove imported part ${activePart.name}`}
+                onClick={handleRemoveImported}
+              >
+                Remove
+              </button>
+            )}
+          </div>
           {activePart.description && <p className="p9-note">{activePart.description}</p>}
         </div>
 
@@ -541,18 +666,24 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
             <button className="p9-btn" onClick={() => setPitchX(v => v + Math.PI / 2)}>Pitch 90°</button>
             <button className="p9-btn" onClick={() => setRollZ(v => v + Math.PI / 2)}>Roll 90°</button>
             <button className="p9-btn" aria-pressed={wireframe} onClick={() => setWireframe(v => !v)}>Wireframe</button>
+            <button className="p9-btn" aria-pressed={turntable} onClick={() => setTurntable(v => !v)}>Turntable</button>
+            <button className="p9-btn" aria-label="Zoom closer" onClick={() => { orbitRef.current.distance = Math.max(40, orbitRef.current.distance * 0.8) }}>+</button>
+            <button className="p9-btn" aria-label="Zoom farther" onClick={() => { orbitRef.current.distance = Math.min(540, orbitRef.current.distance * 1.25) }}>−</button>
             <button
               className="p9-btn"
               onClick={() => {
                 setRotYOffset(0)
                 setPitchX(0)
                 setRollZ(0)
+                setTurntable(false)
                 orbitRef.current.yaw = 0.62
                 orbitRef.current.pitch = 0.56
+                const maxDim = Math.max(activePart.metrics.widthMm, activePart.metrics.depthMm, activePart.metrics.heightMm, 24) * safeScale
+                orbitRef.current.distance = Math.max(58, Math.min(480, maxDim * 2.55))
                 setWireframe(false)
               }}
             >
-              Reset
+              Reset / Fit
             </button>
           </div>
         </div>
@@ -597,6 +728,9 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
             <span>{estimate.estimatedGrams.toFixed(1)} g · {estimate.estimatedFilamentMeters.toFixed(1)} m est.</span>
             <span>{formatDuration(estimate.estimatedSeconds)} est.</span>
           </div>
+          <p className="p9-note p9-warn">
+            Material, volume, and mass estimates assume closed, outward-wound meshes.
+          </p>
           <div className="p9-bar" aria-label="Simulation progress">
             <i style={{ width: `${Math.round(sim.progress * 100)}%` }} />
           </div>
@@ -623,6 +757,7 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         </div>
 
         {error && <p className="p9-note error" role="alert">{error}</p>}
+        {!error && notice && <p className="p9-note" role="status">{notice}</p>}
         {!error && lastCommand && <p className="p9-mono">Last voice cmd: “{lastCommand}”</p>}
       </aside>
     </section>

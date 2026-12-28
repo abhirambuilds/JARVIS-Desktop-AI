@@ -258,3 +258,9 @@ test('phase09 modules contain no networking, hardware access, or automatic file 
   const source = fs.readFileSync(path.join(dir, 'ModelDesk.tsx'), 'utf8')
   assert.match(source, /export function ModelDesk\s*\(/)
 })
+
+test('invalid faces cannot inflate print dimensions alongside a valid triangle',()=>{
+  const result=parseModelFile('mixed.obj', encodeText('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 200 0 0\nf 1 2 3\nf 1 2 4\n'))
+  assert.equal(result.ok,false)
+  assert.match(result.error,/zero-area/)
+})

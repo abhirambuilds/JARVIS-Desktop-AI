@@ -60,7 +60,12 @@ ACTION_RISK: dict[str, RiskLevel] = {
 }
 
 _AFFIRMATIVE = re.compile(
-    r"(?i)^(?:yes(?:,? (?:please|confirm|go ahead|do it|proceed))?|confirm(?: it)?|go ahead|proceed|do it|approved?)$"
+    r"(?i)^(?:(?:uh|um|okay|ok|well) )?"
+    r"(?:yes(?:,? (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|"
+    r"yeah(?:,? confirm(?: it)?)?|yep(?:,? confirm(?: it)?)?|"
+    r"sure(?:,? confirm(?: it)?)?|"
+    r"okay confirm(?: it)?|ok confirm(?: it)?|"
+    r"confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$"
 )
 _REJECTION = re.compile(
     r"(?i)^(?:no(?:,? (?:thanks|thank you))?|cancel(?: it)?|stop|don't do it|do not do it|never ?mind|abort|forget it|discard)$"

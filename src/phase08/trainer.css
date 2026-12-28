@@ -204,6 +204,32 @@
   box-shadow: 0 0 8px #ff6e62;
 }
 
+.p8-dot.warn {
+  background: #ffb85c;
+  box-shadow: 0 0 8px #ffb85c;
+}
+
+.p8-metrics-pair,
+.p8-split-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.p8-metrics-pair strong,
+.p8-split-counts strong {
+  color: #e4f6ff;
+  font-weight: 600;
+}
+
+.p8-seg .p8-btn {
+  padding: 5px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .p8-meter {
   height: 5px;
   border-radius: 999px;

@@ -3,18 +3,26 @@
 .study-head,.study-foot,.study-head small,.study-confirm{display:flex;align-items:center;gap:12px}
 .study-head h2{margin:0 auto 0 0;font-size:26px}
 .study-head small,.screen-study h3{color:#85ebf6;font:12px var(--mono);letter-spacing:.1em}
-.study-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:16px 0}
-.screen-study p,.screen-study label,.study-foot{font-size:14px;line-height:1.45;color:#bbd0df}
-.screen-study label{margin-top:14px;display:block}
-.screen-study textarea{display:block;width:100%;border:1px solid #78b9db5c;background:#020b18a1;border-radius:10px;margin:6px 0 12px;color:#effaff;font:15px/1.45 system-ui;min-height:72px;resize:vertical;padding:11px}
+.study-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:10px 0}
+.screen-study p,.screen-study label,.study-foot{font-size:13.5px;line-height:1.42;color:#bbd0df}
+.screen-study label{margin-top:10px;display:block}
+.screen-study textarea{display:block;width:100%;border:1px solid #78b9db5c;background:#020b18a1;border-radius:10px;margin:5px 0 9px;color:#effaff;font:14.5px/1.42 system-ui;min-height:60px;resize:vertical;padding:9px 11px}
 .screen-study textarea:focus{outline:1px solid #95edff}
 .screen-study .ask-selection:enabled{color:#04111f;background:#8ff4ff}
 .screen-study button:disabled{opacity:.5}
 .screen-study article{white-space:pre-wrap;font-size:16px;line-height:1.6;max-height:32vh;overflow:auto;overflow-wrap:anywhere}
-.study-crop{max-width:100%;display:block;max-height:155px;margin:12px 0;object-fit:contain}
+.study-crop{max-width:100%;display:block;max-height:118px;margin:8px 0;object-fit:contain}
 .study-pick{text-align:center}
 .study-pick>div{display:inline-block;position:relative;overflow:hidden}
 .study-pick img{max-width:100%;max-height:64vh;display:block;cursor:crosshair;touch-action:none;user-select:none}
 .study-pick i{position:absolute;border:2px solid #00d8ff;box-shadow:0 0 0 2000px #00112680;pointer-events:none}
 .study-foot{border-top:1px solid #81e5ff30;padding-top:12px;justify-content:space-between}
 @media(max-width:760px){.study-grid{grid-template-columns:1fr}}
+
+.study-pick form{display:flex;gap:8px;margin:0 auto 12px;max-width:510px}
+.study-pick input{background:#041124;border:1px solid #56859c;color:#ebfcff;flex:1;padding:10px;border-radius:8px}
+.study-suggestion,.study-warnings{padding:12px;border-radius:10px;margin:10px 0;border:1px solid #65cef955;background:#081e30}
+.study-warnings{border-color:#f6bf6890}
+.study-warnings p{color:#ffe1a5;margin:0 0 6px}
+.study-head button,.screen-study button{min-height:34px}
+.study-foot span{max-width:78%}

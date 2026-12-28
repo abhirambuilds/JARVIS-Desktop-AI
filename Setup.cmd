@@ -9,6 +9,7 @@ if not exist "%VENV%\Scripts\python.exe" py -3.13 -m venv "%VENV%"
 "%VENV%\Scripts\python.exe" scripts\prepare_voice.py || goto fail
 "%VENV%\Scripts\python.exe" -c "import sys; sys.path.insert(0,'backend'); from voice import CUES, VOICES, VoiceOutput; v=VoiceOutput(); [v.render(t,s) for s in VOICES for t in CUES]" || goto fail
 ollama pull qwen3:4b || goto fail
+ollama pull qwen3-vl:2b || goto fail
 call npm.cmd ci --no-audit --no-fund || goto fail
 node -e "require('electron')" || goto fail
 call npm.cmd run build || goto fail

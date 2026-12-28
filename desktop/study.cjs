@@ -36,21 +36,36 @@ async function readCrop(data){
     ['-NoProfile','-NonInteractive','-Command',code],bytes.toString('base64')+'\n')
 }
 
-async function snapshot(win,smoke){
+async function snapshot(win,smoke,opts={}){
   if(smoke)throw Error('Screen capture disabled for tests')
+  const maxSide=opts.maxSide||3840
   const target=screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const {width,height}=target.size
-  const factor=Math.min(target.scaleFactor,3840/Math.max(width,height))
-  win.hide()
+  const factor=Math.min(target.scaleFactor,maxSide/Math.max(width,height))
+  const wasVisible=win.isVisible()
+  if(wasVisible)win.hide()
   try{
-    await new Promise(r=>setTimeout(r,300))
+    await new Promise(r=>setTimeout(r,260))
+    if(opts.windowOnly) {
+      const active=await readLocal(path.join(process.env.LOCALAPPDATA,'Jarvis/phase01/venv/Scripts/python.exe'),
+        [path.join(__dirname,'../backend/selection.py'),'--foreground'])
+      const [left,top,right,bottom]=active.bounds
+      const w=right-left,h=bottom-top
+      if(w<=0||h<=0)throw Error('No active window')
+      const ratio=Math.min(1,maxSide/Math.max(w,h))
+      const windows=await desktopCapturer.getSources({types:['window'],thumbnailSize:{
+        width:Math.round(w*ratio),height:Math.round(h*ratio)}})
+      const match=windows.find(source=>source.id.split(':')[1]===String(active.hwnd))
+      if(!match||match.thumbnail.isEmpty())throw Error('Could not read the active window')
+      return match.thumbnail.toDataURL()
+    }
     const sources=await desktopCapturer.getSources({types:['screen'],thumbnailSize:{
       width:Math.round(width*factor),height:Math.round(height*factor)}})
     const source=sources.find(s=>s.display_id===String(target.id))??(sources.length===1?sources[0]:null)
     if(!source||source.thumbnail.isEmpty())throw Error('Display unavailable')
     return source.thumbnail.toDataURL()
   }finally{
-    if(!win.isDestroyed()){win.show();win.focus()}
+    if(!win.isDestroyed()){if(opts.windowOnly)win.showInactive();else {win.show();win.focus()}}
   }
 }
 module.exports={readCrop,readSelection,snapshot}

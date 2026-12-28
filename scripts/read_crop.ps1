@@ -1,5 +1,5 @@
 # A single PNG crop arrives via stdin. No files, clipboard, network or screen access.
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]
@@ -14,7 +14,7 @@ function Wait-WindowsOperation($operation, [Type]$type) {
     $task.GetAwaiter().GetResult()
 }
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if (!$engine) { throw "Install a Windows OCR language" }
+if (!$engine) { throw 'Install a Windows OCR language' }
 while ($line = [Console]::ReadLine()) {
     $stream = [Windows.Storage.Streams.InMemoryRandomAccessStream]::new()
     $writer = [Windows.Storage.Streams.DataWriter]::new($stream)
@@ -26,8 +26,23 @@ while ($line = [Console]::ReadLine()) {
     $decoder = Wait-WindowsOperation ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
     $bitmap = Wait-WindowsOperation $decoder.GetSoftwareBitmapAsync() ([Windows.Graphics.Imaging.SoftwareBitmap])
     $result = Wait-WindowsOperation $engine.RecognizeAsync($bitmap) ([Windows.Media.Ocr.OcrResult])
-    $lines = @($result.Lines | ForEach-Object {$_.Text})
-    [Console]::WriteLine((ConvertTo-Json -InputObject @{text=($lines -join [Environment]::NewLine)} -Compress))
+    $lines = @(foreach ($row in $result.Lines) {
+        $left = [double]::PositiveInfinity
+        $top = [double]::PositiveInfinity
+        $right = $bottom = 0
+        foreach ($word in $row.Words) {
+            $bounds = $word.BoundingRect
+            $left = [Math]::Min($left, $bounds.X)
+            $top = [Math]::Min($top, $bounds.Y)
+            $right = [Math]::Max([double]$right, $bounds.X + $bounds.Width)
+            $bottom = [Math]::Max([double]$bottom, $bounds.Y + $bounds.Height)
+        }
+        if ($right -gt $left -and $bottom -gt $top) {
+            @{text=$row.Text; x=$left; y=$top; w=($right-$left); h=($bottom-$top)}
+        }
+    })
+    $payload = @{text=($lines.text -join [Environment]::NewLine); lines=$lines}
+    [Console]::WriteLine((ConvertTo-Json -InputObject $payload -Depth 4 -Compress))
     $bitmap.Dispose()
     $stream.Dispose()
 }

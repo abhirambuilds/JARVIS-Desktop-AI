@@ -4,7 +4,7 @@
 @media(max-width:1170px){.reveal:not(.compact) .reveal-controls button[title=Routing] span,.reveal-brand span{display:none}}
 .guide-mask{position:fixed;inset:0;z-index:50;background:#020814c4;display:grid;place-items:center;backdrop-filter:blur(16px)}
 .desk-guide{position:relative;width:min(920px,95vw);max-height:94vh;overflow:auto;background:linear-gradient(135deg,#0d2638f2,#060f1df8 72%);padding:30px 36px;color:#eefaff;border:1px solid #4bd8ff5e;border-radius:16px;box-shadow:0 25px 90px #000b,0 0 40px #1ccfff18}
-.desk-guide>button{position:absolute;top:24px;right:26px}
+.reveal .desk-guide>button,.desk-guide>button[data-gesture=dismiss]{position:absolute;top:24px;right:26px;left:auto;z-index:4}
 .desk-guide h2{font-size:29px;margin:8px 0}
 .desk-guide h3{font-size:16px;margin:16px 0 8px}
 .desk-guide small,.halo small{font:11px var(--mono);letter-spacing:.14em;color:#91f9ff}
@@ -278,12 +278,12 @@
 .halo-bottom{
   position:absolute;
   left:50%;
-  bottom:18px;
+  bottom:20px;
   translate:-50%;
   z-index:6;
   display:grid;
   justify-items:center;
-  gap:8px;
+  gap:10px;
   max-width:82vw;
   pointer-events:none;
 }
@@ -338,3 +338,8 @@
   .reveal .halo-orb{min-width:52px;min-height:48px;padding:5px 6px}
   .halo-hud-left{display:none}
 }
+
+.guide-tabs{flex-wrap:wrap}
+.input-guide input{padding:10px 14px;background:#061827;color:#d5faff;border:1px solid #317891;border-radius:8px;width:100%;margin:6px 0 12px}
+.input-guide>div{max-height:40vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:5px}
+.input-guide>div span{color:#c9edff;padding:6px 10px;background:#12344a66;border-radius:5px}

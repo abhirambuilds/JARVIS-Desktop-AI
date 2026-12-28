@@ -72,7 +72,7 @@ const TRUSTED_SOURCES = new Set<DecisionSource>(['user_voice', 'user_text'])
 export const DEFAULT_APPROVAL_TTL_MS = 60_000
 
 const AFFIRMATIVE =
-  /^(?:yes(?:,? (?:please|confirm|go ahead|do it|proceed))?|confirm(?: it)?|go ahead|proceed|do it|approved?)$/i
+  /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?:,? (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|yeah(?:,? confirm(?: it)?)?|yep(?:,? confirm(?: it)?)?|sure(?:,? confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/i
 const REJECTION =
   /^(?:no(?:,? (?:thanks|thank you))?|cancel(?: it)?|stop|don'?t do it|do not do it|never ?mind|abort|forget it|discard)$/i
 const CORRECTION =
@@ -125,7 +125,7 @@ export function classifyApprovalUtterance(text: string): {
 export class ApprovalEngine {
   private pending: PendingApproval | null = null
   private consumedIds = new Set<string>()
-  private seenTranscripts = new Set<string>()
+  private seenTranscripts = new Map<string, number>()
   private readonly ttlMs: number
   private readonly now: () => number
 
@@ -223,6 +223,11 @@ export class ApprovalEngine {
       }
     }
     if (options.transcriptId) {
+      const now = this.now()
+      for (const [id, expiresAt] of this.seenTranscripts) {
+        if (expiresAt > now) break
+        this.seenTranscripts.delete(id)
+      }
       if (this.seenTranscripts.has(options.transcriptId)) {
         return {
           outcome: 'replayed',
@@ -230,8 +235,14 @@ export class ApprovalEngine {
           approval: pending,
         }
       }
-      this.seenTranscripts.add(options.transcriptId)
-      if (this.seenTranscripts.size > 256) this.seenTranscripts.clear()
+      if (this.seenTranscripts.size >= 4096) {
+        return {
+          outcome: 'ambiguous',
+          message: 'Too many recognition results. Wait briefly or use the confirmation button.',
+          approval: pending,
+        }
+      }
+      this.seenTranscripts.set(options.transcriptId, now + this.ttlMs)
     }
     const recomputed = canonicalDigest(pending.actionType, pending.target, { ...pending.parameters })
     if (recomputed !== pending.payloadDigest || this.consumedIds.has(pending.id)) {

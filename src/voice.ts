@@ -1,3 +1,4 @@
+import {speechPrefix} from './speech-chunks'
 import {address, agents, assistantName, isClapAfterName, isClapBeforeName, isSelfEcho, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
 import {clockReply} from './clock'
@@ -145,6 +146,7 @@ export class VoiceController {
   private setup: AbortController | null = null
   private recognition: AbortController | null = null
   private interrupt: AbortController | null = null
+  private queuedStop: Utterance | null = null
   private endedAt = 0
   private speechEnd = 0
   private synthesis: AbortController | null = null
@@ -175,16 +177,51 @@ export class VoiceController {
 
   continuous = false
   studyInput:((words:string,raw:string)=>boolean)|null=null
+  cancelStudy: (()=>void)|null=null
+  studyNoteInput:((words:string,raw:string)=>boolean)|null=null
+  onScreenAsk:((question:string,typed:boolean,share:boolean)=>Promise<boolean>)|null=null
   private listenUntil = 0
+  private dictateUntil = 0
   private activeSpoken = ''
   private lastSpoken = ''
   private lastSpokenAt = -Infinity
+  private onDeviceChange = () => {
+    if (this.stopped || !navigator.mediaDevices?.enumerateDevices) return
+    void navigator.mediaDevices.enumerateDevices().then(devices => {
+      if (this.stopped) return
+      const inputs = devices
+        .filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default')
+        .map((d, i) => ({id: d.deviceId, label: d.label || 'Microphone ' + (i + 1)}))
+      const selectedStillExists = !this.status.selectedInput || inputs.some(i => i.id === this.status.selectedInput)
+      this.patch({inputs, ...(!selectedStillExists ? {selectedInput: ''} : {})})
+    }).catch(() => {})
+  }
+  private deviceListenerBound = false
 
   private followUp() {
     clearTimeout(this.timer)
-    const duration=this.status.pendingApproval?60000:20000
+    const duration=this.status.pendingApproval?90000:180000
     this.listenUntil=performance.now()+duration
     if(!this.continuous)this.timer=window.setTimeout(()=>this.sleep(),duration)
+  }
+
+  endStudy() {
+    this.stopPlayback()
+    this.resetPending()
+    if(this.status.stage!=='standby'){
+      this.patch({stage:this.status.mic?'listening':'off'})
+      if(this.status.mic)this.followUp()
+    }
+  }
+
+  speakPublic(text: string) {
+    if (this.stopped) return
+    void this.speak(text)
+  }
+
+  createSpeechStream() {
+    if (this.stopped) return () => {}
+    return this.speechStream()
   }
 
   private cue(kind: 'wake' | 'listen' | 'command' | 'launch' | 'error' | 'interrupt' | 'haloEnter' | 'haloExit' | 'camOn' | 'camOff' = 'listen') {
@@ -199,7 +236,11 @@ export class VoiceController {
   }
 
   private async checkStop(clip:Utterance) {
-    if (this.interrupt) return
+    if (this.interrupt) {
+      // Retain only the latest utterance while a barge-in check is in flight so a cough cannot eat "Jarvis stop".
+      this.queuedStop = clip
+      return
+    }
     const request = new AbortController()
     this.interrupt=request
     try {
@@ -210,11 +251,37 @@ export class VoiceController {
         if(ignored)this.gate.observeNoise(clip.pcm)
         return
       }
+      if (stopCommand(text,this.status.speaker)) {
+        this.resetPending()
+        this.listen()
+        this.markInterrupted()
+        this.endedAt=clip.endedAt
+        this.timing()
+        return
+      }
       // Prevent the assistant's own speaker output from triggering barge-in or desk actions.
       if(this.activeSpoken && isSelfEcho(text,this.activeSpoken)) return
       const command = address(text,true)?.command ?? text
-      const action = deskAction(normalizeSpeech(command))
-      if (action && ['guide','dismiss','apps','tasks','tools','normal','hide','mute'].includes(action)) {
+      const words=normalizeSpeech(command)
+      if(this.status.pendingApproval && /^(cancel|cancel it|never mind|discard|abort|no)$/.test(words)){
+        this.cancelPending()
+        return
+      }
+      // Let a user explicitly redirect a long answer without replaying other
+      // speech as input or treating an interrupted prompt as approval.
+      if (!this.status.pendingApproval && /^(?:make it shorter|explain more simply|repeat that|close (?:the )?(?:screen )?note|go to sleep)$/.test(words)){
+        this.cancelStudy?.()
+        this.listen()
+        await this.respond(words,command)
+        return
+      }
+      if(!this.status.pendingApproval && /^(?:minimi[sz]e it|maximi[sz]e it|restore it|bring it back|write in notepad|type in notepad)$/.test(words)){
+        this.listen()
+        await this.respond(words,command)
+        return
+      }
+      const action = deskAction(words)
+      if (action && ['guide','dismiss','apps','tasks','tools','keyboard','normal','hide','mute'].includes(action)) {
         this.resetPending()
         this.listen()
         if(action==='normal'||action==='hide'||action==='mute')await this.respond(normalizeSpeech(command),command)
@@ -226,17 +293,17 @@ export class VoiceController {
         await this.respond(normalizeSpeech(command),command)
         return
       }
-      if (stopCommand(text,this.status.speaker)) {
-        this.resetPending()
-        this.listen()
-        this.markInterrupted()
-        this.endedAt=clip.endedAt
-        this.timing()
-      }
     } catch {
       // Don't interrupt a working reply on a failed barge-in check.
     } finally {
-      if (this.interrupt===request) this.interrupt=null
+      if (this.interrupt===request) {
+        this.interrupt=null
+        const nextStop = this.queuedStop
+        this.queuedStop = null
+        if (nextStop && !this.stopped && (this.status.stage==='speaking' || this.status.stage==='processing')) {
+          void this.checkStop(nextStop)
+        }
+      }
     }
   }
 
@@ -250,12 +317,14 @@ export class VoiceController {
   }
 
   private resetPending() {
+    this.dictateUntil=0
     this.tasks.reset()
     this.invalidateReview()
   }
 
   private markInterrupted() {
     clearTimeout(this.interruptedTimer)
+    this.cancelStudy?.()
     this.cue('interrupt')
     this.patch({interrupted:true, pendingApproval:null})
     this.interruptedTimer = window.setTimeout(() => this.patch({interrupted:false}), 1200)
@@ -287,6 +356,10 @@ export class VoiceController {
         return
       }
       this.stream = stream
+      if (!this.deviceListenerBound && navigator.mediaDevices?.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', this.onDeviceChange)
+        this.deviceListenerBound = true
+      }
       this.patch({mic:true, deviceName:stream.getAudioTracks()[0]?.label || 'Default microphone'})
       for (const track of stream.getAudioTracks()) {
         track.onended = () => {this.mute(); this.patch({error:'The microphone disconnected.'})}
@@ -348,6 +421,10 @@ export class VoiceController {
     }
     this.stream?.getTracks().forEach(track => {track.onended=null;track.stop()})
     this.stream = null
+    if (this.deviceListenerBound && navigator.mediaDevices?.removeEventListener) {
+      navigator.mediaDevices.removeEventListener('devicechange', this.onDeviceChange)
+      this.deviceListenerBound = false
+    }
     if (this.capture && this.capture.state !== 'closed') void this.capture.close().catch(() => {})
     this.capture = null
     clearTimeout(this.interruptedTimer)
@@ -373,7 +450,6 @@ export class VoiceController {
   }
 
   setSpeaker(speaker: Speaker) {
-    this.tasks.reset()
     if (speaker === this.status.speaker || this.setup) return
     this.sleep()
     this.patch({speaker})
@@ -401,7 +477,10 @@ export class VoiceController {
   }
 
   sleep(preserveTypedTask = false) {
-    if (!preserveTypedTask) this.resetPending()
+    if (!preserveTypedTask) {
+      this.cancelStudy?.()
+      this.resetPending()
+    }
     this.stopRecognition()
     this.stopPlayback()
     this.activeSpoken = ''
@@ -432,23 +511,22 @@ export class VoiceController {
 
   private drainPending() {
     if (this.recognition || this.setup) return
-    if (!['standby','listening'].includes(this.status.stage)) this.pending = []
+    if (!['standby','listening'].includes(this.status.stage)) return
     const clip = this.pending.shift()
     if (clip) void this.onSpeech(clip)
   }
 
   private async onSpeech(clip: Utterance) {
     if (!this.status.mic) return
-    if (this.status.stage==='speaking' || this.status.stage==='processing') {
+    if (this.status.stage==='speaking' || (this.status.stage==='processing' && !this.recognition)) {
       await this.checkStop(clip)
       return
     }
     if (this.setup || this.recognition) {
-      // A command can finish while the recognizer is still checking the wake phrase.
-      if (this.setup || this.status.stage === 'standby') {
-        this.pending.push(clip)
-        if (this.pending.length > 2) this.pending.shift()
-      }
+      // Queue follow-up utterances that arrive while a wake or command recognition is still in flight
+      // so back-to-back commands like "Close panels." -> "Study screen." are never dropped.
+      this.pending.push(clip)
+      if (this.pending.length > 2) this.pending.shift()
       return
     }
     const stage = this.status.stage
@@ -488,15 +566,15 @@ export class VoiceController {
         const clapBefore = name !== null && isClapBeforeName(this.lastClapAt, clip.endedAt)
         const wake = address(text) ?? (name && (!this.status.clap || clapBefore) ? {speaker:name,command:''} : null)
         const guide = deskAction(words)
-        if (!wake && guide && ['guide','dismiss','apps','tasks','tools'].includes(guide)) {
-          this.tasks.reset()
+        if (!wake && guide && ['guide','dismiss','apps','tasks','tools','keyboard'].includes(guide)) {
+          this.resetPending()
           this.listen(true)
           this.ui(guide)
           this.timing()
           return
         }
         if (wake) {
-          this.tasks.reset()
+          this.resetPending()
           this.ui('wake')
           this.patch({speaker:wake.speaker})
           this.listen(true)
@@ -538,11 +616,15 @@ export class VoiceController {
         await this.respond(normalizeSpeech(command), command)
       }
     } catch (error) {
-      if (!request.signal.aborted) this.patch({
-        stage:stage === 'listening' ? 'standby' : this.status.stage,
-        wakeStatus:'',
-        error:error instanceof Error ? error.message : 'Recognition failed.',
-      })
+      if (!request.signal.aborted) {
+        const keepListening = stage === 'listening' && this.status.mic
+        this.patch({
+          stage: keepListening ? 'listening' : (stage === 'listening' ? 'standby' : this.status.stage),
+          wakeStatus:'',
+          error:error instanceof Error ? error.message : 'Recognition failed.',
+        })
+        if (keepListening) this.followUp()
+      }
     } finally {
       if (this.recognition === request) this.recognition = null
       if (!request.signal.aborted) this.drainPending()
@@ -554,12 +636,17 @@ export class VoiceController {
     this.patch({previewActions:enabled, pendingApproval:null})
   }
 
+  async inputActions(): Promise<string[]> {
+    return (await (await requestVoice('input-actions',null,'application/json')).json()).actions
+  }
+
   async targets(): Promise<string[]> {
     return (await requestVoice('targets',null,'application/json')).json()
   }
 
   async runCommand(text:string) {
-    if (this.setup || this.status.stage==='processing' || !text.trim()) return
+    if (this.setup || !text.trim()) return
+    if(this.status.stage==='processing' && !stopCommand(text,this.status.speaker))return
     this.sleep(true)
     this.endedAt=this.speechEnd=0
     const command=address(text,true)?.command ?? text.trim()
@@ -570,6 +657,10 @@ export class VoiceController {
     if(this.status.pendingApproval)await this.runCommand('Yes, confirm')
   }
 
+  leaveTask(){
+    this.resetPending()
+  }
+
   cancelPending() {
     this.resetPending()
     this.stopPlayback()
@@ -577,33 +668,223 @@ export class VoiceController {
     this.patch({stage:this.status.mic?'listening':'off',reply:'Cancelled.'})
   }
 
-  private async respond(words: string, text: string, typed=false) {
-    this.pending = []
-    if (stopCommand(words,this.status.speaker)) {
+  async requestDraftReview(service:'ChatGPT'|'Claude'|'Gmail'|'WhatsApp', content:string, recipient?:string, subject?:string) {
+    if (!content.trim() || this.status.pendingApproval) return false
+    if (this.status.previewActions) {
+      this.speakPublic('Preview only. No text will be shared with '+service+'.')
+      return true
+    }
+    const version = ++this.reviewVersion
+    try {
+      const payload = {service, content: content.slice(0, 800), ...(recipient ? {recipient} : {}), ...(subject ? {subject} : {})}
+      const response = await requestVoice('review', JSON.stringify(payload), 'application/json')
+      const card = await response.json() as PendingApproval
+      if (version !== this.reviewVersion) return false
+      if(!document.hasFocus())void window.jarvis.setVisible(true)
+      this.patch({pendingApproval: card, reply: `Share this with ${service}? Say yes, confirm or cancel.`})
+      if (this.status.mic) {
+        this.followUp()
+        void this.speak(this.status.reply,'Review the text on screen. Do you approve?')
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private async rewriteLastReply(style: 'shorter' | 'simpler', text: string, typed: boolean) {
+    const source = this.lastReply.trim()
+    if (!source) {
+      const msg = style === 'shorter' ? 'I will keep answers short.' : 'I will explain more simply.'
+      this.patch({heard: text})
+      if (typed) {
+        this.patch({reply: msg, stage: this.status.mic ? 'listening' : 'off'})
+        if (this.status.mic) this.followUp()
+      } else await this.speak(msg)
+      return
+    }
+    const instruction = style === 'shorter'
+      ? `Rewrite this answer concisely in one short plain sentence (under 25 words):\n\n${source.slice(0, 1400)}`
+      : `Explain this answer much more simply in plain everyday language using 1 or 2 short sentences:\n\n${source.slice(0, 1400)}`
+    clearTimeout(this.timer)
+    const request = new AbortController()
+    this.reasoning = request
+    this.patch({heard: text, stage: 'processing', error: '', reply: ''})
+    const stream = typed ? null : this.speechStream()
+    try {
+      const outcome = await routingApi<RouteResult>(
+        'run',
+        localRequest(instruction, this.status.speaker),
+        request.signal,
+        reply => {
+          if (!request.signal.aborted && reply) {
+            this.patch({reply})
+            this.timing()
+            stream?.(reply)
+          }
+        },
+      )
+      if (request.signal.aborted) return
+      this.reasoning = null
+      if (!outcome.result) {
+        this.stopPlayback()
+        this.patch({stage: this.status.mic ? 'listening' : 'off', error: outcome.reason})
+        if (this.status.mic) this.followUp()
+        return
+      }
+      const {answer, steps} = outcome.result
+      const fullReply = steps.length ? [answer, ...steps].join(' ') : answer
+      this.lastReply = fullReply
+      this.patch({reply: fullReply})
+      this.timing()
+      if (typed) {
+        this.patch({stage: this.status.mic ? 'listening' : 'off'})
+        if (this.status.mic) this.followUp()
+      } else {
+        stream?.(fullReply, true)
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        this.stopPlayback()
+        this.patch({
+          stage: this.status.mic ? 'listening' : 'off',
+          error: error instanceof Error ? error.message : 'Could not rewrite the last answer.',
+        })
+        if (this.status.mic) this.followUp()
+      }
+    } finally {
+      if (this.reasoning === request) this.reasoning = null
+    }
+  }
+
+  private async respond(rawWords: string, rawText: string, typed=false) {
+    // Strip leading discourse fillers ("now", "ok", "so", "well") and trailing vocatives (", friday", ", jarvis")
+    // before matching approvals, desk commands, batch actions, or search intents.
+    const text = rawText.trim()
+      .replace(/^(?:(?:uh|um|now|ok|okay|alright|all right|so|then|next|well|and)[, ]+)+/i, '')
+      .replace(/(?:[, ]+(?:jarvis|jervis|jarves|friday|fri day|fryday)(?:\s+ji)?)+[.!?]*$/i, '')
+      .trim() || rawText.trim()
+    const words = normalizeSpeech(text) || rawWords
+    if (stopCommand(rawWords,this.status.speaker) || stopCommand(words,this.status.speaker)) {
+      this.pending = []
       this.resetPending()
       this.listen()
       this.markInterrupted()
       this.timing()
       return
     }
-    if(!typed && this.studyInput?.(words,text)){
-      this.listen(true)
+    if(this.dictateUntil>performance.now() && !this.status.pendingApproval){
+      this.dictateUntil=0
+      if(/^(?:no|cancel|never mind|discard|abort)$/.test(words)){this.cancelPending();return}
+      if(!/^(?:sleep|go to sleep|mute mic|background mode)$/.test(words)){
+        const literal=rawText.trim()
+        // The explicit prefix bypasses action parsing on the server.
+        const command='write in Notepad: '+literal
+        let message='That is too long. Dictate a shorter sentence.'
+        if(command.length<=400){
+          try{
+            const res=await requestVoice('command',JSON.stringify({text:command,preview:this.status.previewActions}),'application/json')
+            message=(await res.json()).message
+          }catch{message='Unable to reach the editor.'}
+        }
+        this.patch({heard:literal,reply:message,stage:this.status.mic?'listening':'off'})
+        if(!typed)await this.speak(message)
+        else if(this.status.mic)this.followUp()
+        return
+      }
+    }
+    if(!typed && !this.status.pendingApproval && this.studyInput?.(words,text)){
+      if (this.status.stage !== 'speaking' && this.status.stage !== 'processing') this.listen(true)
+      return
+    }
+    if(!this.status.pendingApproval && this.studyNoteInput?.(words,text)){
+      if (this.status.stage !== 'speaking' && this.status.stage !== 'processing' && this.status.mic) this.followUp()
       return
     }
     const pending=this.status.pendingApproval
-    if(pending && /^(?:yes(?: (?:confirm|please|go ahead|do it|proceed))?|confirm(?: it)?|go ahead|proceed|do it|approved?)$/.test(words)){
+    const confirmMatch = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|yeah(?: confirm(?: it)?)?|yep(?: confirm(?: it)?)?|sure(?: confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/.test(words)
+    const cancelMatch = /^(?:cancel(?: it)?|never ?mind|discard|no|stop|don ?t do it|do not do it|abort|forget it)$/.test(words)
+    const readBackMatch = /^(?:please )?(?:read (?:it|that|the draft|the message|the prompt)(?: back)?|read back|repeat that|say that again)$/.test(words)
+    if(pending && readBackMatch){
+      const summary=[pending.target, ...Object.values(pending.parameters), pending.summary].join('. ')
+      this.patch({heard:text,reply:summary})
+      if(typed){
+        if(this.status.mic){this.patch({stage:'listening'});this.followUp()}
+      }else{
+        this.speechStream(true)(summary,true)
+      }
+      return
+    }
+    if(!pending && /^(?:please )?(?:read (?:it|the draft|the message|the prompt)(?: back)?|read back)$/.test(words)){
+      const msg='Nothing is waiting to read back.'
+      this.patch({heard:text})
+      if(typed)this.patch({reply:msg})
+      else await this.speak(msg)
+      return
+    }
+    if(pending && confirmMatch){
       this.tasks.reset()
       const version=++this.reviewVersion
       this.patch({stage:'processing',pendingApproval:null})
       let message='The action was not available.'
-      try {message=await window.jarvis.handoff({id:pending.id,text:words})}catch{}
+      try {message=await window.jarvis.handoff({id:pending.id,text:'yes confirm'})}catch{}
       if(this.reviewVersion!==version)return
       this.patch({heard:text,reply:message,stage:this.status.mic?'listening':'off'})
       if(!typed)await this.speak(message)
       else if(this.status.mic)this.followUp()
       return
     }
-    if(pending)this.invalidateReview()
+    if(pending && cancelMatch){
+      this.cancelPending()
+      return
+    }
+    if(pending){
+      const isCorrection = /^(?:(?:sorry|no|actually)[, ]+)?(?:change|update|replace) (?:the )?(?:recipient|subject|message|body|prompt|target)\b/i.test(text)
+      const isContextSwitch = /^(?:why|what|how|when|where|who|explain|solve|open|close|switch|launch|search|show|hide|minimize|maximize|restore|activate|deactivate|go to sleep|sleep|stand ?by|mute|background mode|study screen|full ?screen|take (?:a )?photo)\b/i.test(words)
+      if (!isCorrection && !isContextSwitch) {
+        // Keep the pending approval open on ambiguous/noisy recognition instead of silently cancelling!
+        const promptMsg = 'I did not catch that confirmation. Say yes, confirm to proceed, or cancel to discard.'
+        this.patch({heard:text, reply:promptMsg, stage:this.status.mic?'listening':'off'})
+        if(!typed) await this.speak(promptMsg,'Please approve or cancel the request.')
+        else if(this.status.mic) this.followUp()
+        return
+      }
+      this.invalidateReview()
+    }
+    // Live rewrite for "Make it shorter" / "Explain more simply" / "Simplify that".
+    if (/^(?:make it shorter|shorter|keep it shorter|be briefer|summarize that|tldr)$/.test(words)) {
+      this.tasks.reset()
+      this.prefs.verbosity = 'short'
+      await this.rewriteLastReply('shorter', text, typed)
+      return
+    }
+    if (/^(?:explain (?:it |that )?more simply|simplify (?:it|that)|in simpler (?:terms|words)|explain simpler|make it simpler|eli5)$/.test(words)) {
+      this.tasks.reset()
+      await this.rewriteLastReply('simpler', text, typed)
+      return
+    }
+    if (/^(?:repeat|repeat that|repeat your answer|say again|say that again|come again|pardon)$/.test(words)) {
+      const msg = this.lastReply || 'There is nothing to repeat yet.'
+      this.patch({heard: text})
+      if (typed) {
+        this.patch({reply: msg, stage: this.status.mic ? 'listening' : 'off'})
+        if (this.status.mic) this.followUp()
+      } else await this.speak(msg)
+      return
+    }
+    // Direct zero-friction screen Q&A opens the floating Live Screen Note using local qwen3-vl:2b.
+    const shareScreen=/^(?:search|ask|look up) (?:this|that|it) (?:on|in|with) chat ?g ?p ?t$/.test(words)
+    const screenQuestion=/^(?:what|why|where|when|how|can you|solve|read|explain|identify|describe|summarize|help|answer|debug|fix|translate|which)\b.*\b(?:on|in|from|at) (?:(?:my|this|the|current|active|foreground) )*(?:window|screen)\b/.test(words)
+    if (this.onScreenAsk && (screenQuestion || shareScreen || words==='what am i looking at' || /^(?:(?:what(?:'s| is) on|read|explain|describe|analyze|summarise|summarize|check|look at|help(?: me)? with|answer(?: from| the question on)?|solve(?: the (?:problem|question) on)?)\s+(?:(?:my|the|this)\s+)?(?:current\s+)?(?:window|screen)|what does (?:my|this|the) screen say|answer from my screen|explain what(?:'s| is) on my screen|solve this on my screen)$/.test(words))) {
+      this.resetPending()
+      if(this.status.previewActions){
+        this.patch({stage:this.status.mic?'listening':'off',reply:'Preview only. No window captured.'})
+        if(this.status.mic)this.followUp()
+        return
+      }
+      const handled = await this.onScreenAsk(text, typed, shareScreen)
+      if (handled) return
+    }
     const prefCmd = conversationCommand(words)
     if (prefCmd) {
       this.tasks.reset()
@@ -624,7 +905,10 @@ export class VoiceController {
         msg = this.lastReply || 'There is nothing to repeat yet.'
       }
       this.patch({heard:text})
-      if (typed) this.patch({reply:msg})
+      if (typed) {
+        this.patch({reply:msg, stage:this.status.mic?'listening':'off'})
+        if(this.status.mic)this.followUp()
+      }
       else await this.speak(msg)
       return
     }
@@ -653,7 +937,7 @@ export class VoiceController {
         this.patch({reply:'Enable the microphone or run Start Hands-Free.cmd before using background mode.'})
         return
       }
-      if (this.status.previewActions && ['halo','camOn','hide'].includes(action)) {
+      if (this.status.previewActions && ['halo','camOn','hide','takePhoto'].includes(action)) {
         this.patch({stage:this.status.mic?'standby':'off', reply:'Preview only. '+text})
         return
       }
@@ -684,6 +968,16 @@ export class VoiceController {
       this.resetPending()
       this.lastReply=''
     }
+    if(/^(?:type|write|dictate)(?: this| something)? (?:in|into|on) notepad$/.test(words) ||
+       (this.tasks.editorActive() && /^(?:write|type|dictate|write this|type this)$/.test(words))){
+      this.resetPending()
+      this.dictateUntil=performance.now()+45000
+      const prompt='What should I type?'
+      this.patch({heard:text,reply:prompt,stage:this.status.mic?'listening':'off'})
+      if(!typed)await this.speak(prompt)
+      else if(this.status.mic)this.followUp()
+      return
+    }
     const turn=this.tasks.turn(text,this.status.previewActions)
     if(turn){
       let message=turn.message
@@ -693,6 +987,7 @@ export class VoiceController {
           const response=await requestVoice('review',JSON.stringify(turn.review),'application/json')
           const card=await response.json() as PendingApproval
           if(version!==this.reviewVersion)return
+          if(!document.hasFocus())void window.jarvis.setVisible(true)
           this.patch({pendingApproval:card})
         }catch{
           if(version!==this.reviewVersion)return
@@ -706,13 +1001,17 @@ export class VoiceController {
         this.followUp()
       }
       this.timing()
-      if(!typed)await this.speak(message,message.length>230?'Review the request on screen. Say confirm or cancel.':message)
+      if(!typed)await this.speak(message,turn.review?'Review the request on screen. Do you approve?':message)
       return
     }
     const reply = localReply(words, text, this.status)
     if (reply) {
       this.patch({heard:text})
-      if (typed) this.patch({reply})
+      if (typed) {
+        this.lastReply=reply
+        this.patch({reply,stage:this.status.mic?'listening':'off'})
+        if(this.status.mic)this.followUp()
+      }
       else await this.speak(reply)
       return
     }
@@ -725,14 +1024,22 @@ export class VoiceController {
         JSON.stringify({text,preview:this.status.previewActions}), 'application/json', request.signal)
       const action = await response.json() as {kind:string;message?:string;target?:string;verb?:string;action?:DeskAction;contextPrompt?:string;review?:PendingApproval}
       if (request.signal.aborted) return
-      if(action.review)this.patch({pendingApproval:action.review})
+      if(action.review){
+        if(!document.hasFocus())void window.jarvis.setVisible(true)
+        this.patch({pendingApproval:action.review})
+      }
       if (action.kind === 'desk' && action.action) {
         this.reasoning = null
-        if (this.status.previewActions && ['halo','camOn','hide'].includes(action.action)) {
+        if (this.status.previewActions && ['halo','camOn','hide','takePhoto'].includes(action.action)) {
           this.timing()
           this.patch({stage:this.status.mic?'standby':'off', reply:'Preview only. '+text})
           return
         }
+        if (action.action === 'halo' || action.action === 'camOn' || action.action === 'normal' || action.action === 'hide') {
+          const workspaceMode = action.action === 'halo' || action.action === 'camOn' ? 'halo' : action.action === 'hide' ? 'standby' : 'normal'
+          void requestVoice('session', JSON.stringify({action:'set_state', workspaceMode}), 'application/json').catch(()=>{})
+        }
+        this.resetPending()
         this.ui(action.action)
         this.cue(action.action === 'halo' ? 'haloEnter' : action.action === 'normal' ? 'haloExit' : action.action === 'camOn' ? 'camOn' : action.action === 'camOff' ? 'camOff' : 'command')
         this.timing()
@@ -741,8 +1048,8 @@ export class VoiceController {
         else this.listen(true)
         return
       }
-      if(action.kind==='launch' && action.target && action.verb==='open')this.tasks.opened(action.target)
-      if (action.kind!=='question' || typed) {
+      if((action.kind==='launch'||action.kind==='preview') && action.target && action.verb==='open')this.tasks.opened(action.target)
+      if (action.kind!=='question' || (typed && this.status.previewActions)) {
         const message = action.kind==='picker' ? await window.jarvis.openStudyFile() :
           action.message ?? 'Try “Open Calculator” or “Search Google for Kirchhoff’s laws”.'
         if (request.signal.aborted) return
@@ -750,13 +1057,13 @@ export class VoiceController {
         this.timing()
         if (typed || action.kind==='picker') {
           if (action.kind === 'launch') this.cue('launch')
-          this.patch({stage:this.status.mic?(this.continuous||action.review?'listening':'standby'):'off',reply:message})
-          if(action.review && this.status.mic)this.followUp()
+          this.patch({stage:this.status.mic?'listening':'off',reply:message})
+          if(this.status.mic)this.followUp()
         } else {
           const success = action.kind==='launch' && /^(Opening |Closing |Minimizing |Maximizing |Restoring |Searching )| is in front\.$/.test(message)
           this.cue(success ? (action.verb === 'open' || action.verb === 'search' ? 'launch' : 'command') : action.kind === 'clarify' ? 'command' : 'error')
           const cached = /^(Opening|Closing) (WhatsApp|ChatGPT|Gmail|Google|Calculator)\.$|^Opening (Notepad|Chrome|YouTube|Claude)\.$|^Searching Google\.$/.test(message)
-          let spokenAck = message
+          let spokenAck = action.kind==='input' || (action.kind==='batch' && !action.review) ? 'Done.' : message
           if (success && !cached && action.target && action.verb) {
             spokenAck = this.acks.pick(this.status.speaker, action.verb, action.target)
           }
@@ -764,7 +1071,7 @@ export class VoiceController {
         }
         return
       }
-      const stream=this.speechStream()
+      const stream=typed?null:this.speechStream()
       const verbosityHint = this.prefs.verbosity === 'short'
         ? '\n\n(Respond concisely in one short sentence.)'
         : this.prefs.verbosity === 'detailed'
@@ -772,12 +1079,13 @@ export class VoiceController {
           : ''
       const localPrompt = (action.contextPrompt ?? text).slice(0,2200-verbosityHint.length) + verbosityHint
       const outcome = await routingApi<RouteResult>('run',localRequest(localPrompt, this.status.speaker),request.signal,
-        reply=>{if (!request.signal.aborted && reply) {this.patch({reply});this.timing();stream(reply)}})
+        reply=>{if (!request.signal.aborted && reply) {this.patch({reply});this.timing();stream?.(reply)}})
       if (request.signal.aborted) return
       this.reasoning = null
       if (!outcome.result) {
         this.stopPlayback()
-        this.patch({stage:'standby',reply:'',error:outcome.reason})
+        this.patch({stage:this.status.mic?'listening':'off',reply:'',error:outcome.reason})
+        if(this.status.mic)this.followUp()
         return
       }
       const {answer,steps}=outcome.result
@@ -786,11 +1094,15 @@ export class VoiceController {
       this.patch({reply:fullReply})
       this.timing()
       void requestVoice('session', JSON.stringify({action:'record_qa', question:text, answer:fullReply, speaker:this.status.speaker}), 'application/json').catch(()=>{})
-      stream(fullReply,true)
+      if(stream)stream(fullReply,true)
+      else {
+        this.patch({stage:this.status.mic?'listening':'off'})
+        if(this.status.mic)this.followUp()
+      }
     } catch(error) {
       if (!request.signal.aborted) this.stopPlayback()
       if (!request.signal.aborted) this.patch({
-        stage:this.status.mic?'standby':'off',reply:'',error:error instanceof Error ? error.message : 'Local request failed.',
+        stage:this.status.mic?'listening':'off',reply:'',error:error instanceof Error ? error.message : 'Local request failed.',
       })
     } finally {
       if (this.reasoning === request) this.reasoning=null
@@ -805,7 +1117,7 @@ export class VoiceController {
   }
 
   async greet() {
-    if (this.setup || this.stopped) return
+    if (this.setup || this.stopped || !this.status.mic) return
     const speaker = this.status.speaker
     const now = new Date()
     const hour = now.getHours()
@@ -825,16 +1137,20 @@ export class VoiceController {
   }
 
   private async speak(text: string, spoken = text) {
-    this.lastReply = this.status.pendingApproval?'':text
+    // Keep lastReply across short action confirmations so "Make it shorter" / "Explain more simply" / "Repeat that"
+    // continue referring to the previous real answer unless this is a substantial reply.
+    if (!this.status.pendingApproval && (text.length >= 42 || !this.lastReply)) {
+      this.lastReply = text
+    }
     this.patch({reply:text, error:''})
     this.timing()
     const stream = this.speechStream()
     stream(spoken,true)
   }
 
-  // Start speaking a stable phrase while the rest of the answer is generated.
-  // Keep at most one rendered clip ahead and cancel the entire queue on stop.
-  private speechStream() {
+  // Rolling clause/sentence streaming with up to 2 pre-rendered audio blobs queued ahead.
+  // Prevents the 5-6 word pause and eliminates gaps between sentences while cancelling cleanly on stop.
+  private speechStream(readBack=false) {
     clearTimeout(this.timer)
     this.stopPlayback()
     this.gate.reset()
@@ -844,8 +1160,19 @@ export class VoiceController {
     let emitted = ''
     let finished = false
     let rendering = false
-    let queued:{blob:Blob;env:WavEnvelope|null}|null=null
+    const queued:Array<{blob:Blob;env:WavEnvelope|null;spokenText:string}>=[]
     const phrases:string[]=[]
+    const pushLong=(segment:string)=>{
+      let rem=formatForSpeech(segment.trim())
+      while(rem.length>118){
+        const punct=Math.max(rem.lastIndexOf('. ',112),rem.lastIndexOf('! ',112),rem.lastIndexOf('? ',112),rem.lastIndexOf('; ',112))
+        const space=rem.lastIndexOf(' ',112)
+        const cut=punct>40?punct+1:(space>40?space:112)
+        phrases.push(rem.slice(0,cut).trim())
+        rem=rem.slice(cut).trimStart()
+      }
+      if(rem)phrases.push(rem)
+    }
     const finish=(error='')=>{
       if(request.signal.aborted)return
       if(this.activeSpoken){
@@ -858,13 +1185,14 @@ export class VoiceController {
       if(error)this.cue('error')
       this.patch({stage:this.status.mic?'listening':'off',error})
       if(this.status.mic)this.followUp()
+      this.drainPending()
     }
     const pump=async()=>{
-      if(request.signal.aborted)return
+      if(request.signal.aborted || this.synthesis!==request)return
       if(!this.status.output){finish('Offline voices are missing. Run Setup.cmd.');return}
-      if(!this.player && queued){
-        const currentClip=queued
-        queued=null
+      if(!this.player && queued.length){
+        const currentClip=queued.shift()!
+        this.activeSpoken=(this.activeSpoken+' '+currentClip.spokenText).trim().slice(-500)
         this.audioUrl=URL.createObjectURL(currentClip.blob)
         const player=new Audio(this.audioUrl)
         this.player=player
@@ -904,23 +1232,23 @@ export class VoiceController {
         player.onerror=()=>finish('Voice playback failed.')
         void player.play().catch(()=>finish('Voice playback failed.'))
       }
-      if(rendering || queued)return
+      // Keep up to 2 rendered clips ready ahead of playback so sentences flow seamlessly without gaps.
+      if(rendering || queued.length>=2)return
       const text=phrases.shift()
       if(!text){
-        if(finished && !this.player)finish()
+        if(finished && !this.player && !queued.length)finish()
         return
       }
       rendering=true
       try{
-        const spokenText=formatForSpeech(text)
-        this.activeSpoken=(this.activeSpoken+' '+spokenText).trim()
+        const spokenText=text
         const response=await requestVoice('speak',JSON.stringify({voice:speaker,text:spokenText,speed:this.prefs.speedScale}),'application/json',request.signal)
         if(request.signal.aborted)return
         const blob=await response.blob()
         if(request.signal.aborted)return
         const env=await computeWavEnvelope(blob)
         if(request.signal.aborted)return
-        queued={blob,env}
+        queued.push({blob,env,spokenText})
         rendering=false
         void pump()
       } catch(error){
@@ -931,31 +1259,33 @@ export class VoiceController {
     return (text:string, final=false)=>{
       if(request.signal.aborted || finished)return
       // Only speak the model's answer. Desktop commands always come from the mic.
-      const limited=text.length>240 ? text.slice(0,198).replace(/\s+\S*$/,'')+'. The full reply is on screen.' : text
+      if(readBack && final){
+        pushLong(text)
+        finished=true
+        void pump()
+        return
+      }
+      const limited=text.length>900 ? text.slice(0,860).replace(/\s+\S*$/,'')+'. The full reply is on screen.' : text
       if(!limited.startsWith(emitted)){
         if(final){finished=true;void pump()}
         return
       }
-      const remaining=limited.slice(emitted.length)
+      let remaining=limited.slice(emitted.length)
       if(final){
-        if(remaining.trim())phrases.push(remaining.trim())
+        if(remaining.trim())pushLong(remaining.trim())
         finished=true
-      } else if(!emitted && remaining.length<198){
-        // Prefer natural sentence or clause boundaries before falling back to a balanced break.
-        let part=remaining.match(/^.{12,84}?[.!?]\s/)?.[0] ??
-          remaining.match(/^.{12,84}?[,;:]\s/)?.[0] ?? ''
-        if(!part){
-          const candidate=remaining.match(/^(?:\S+\s+){6,8}(?=\S)/)?.[0] ?? ''
-          if(candidate){
-            // Avoid stopping right after a dangling preposition, article, or conjunction.
-            const trimmed=candidate.trimEnd().replace(/\s+(?:a|an|the|to|of|in|on|at|for|and|or|but|with|is|are|was|were|that)$/i,'')
-            if(trimmed.split(/\s+/).length>=5) part=trimmed+' '
-          }
+      } else {
+        // Rolling emission: flush chunk 1 fast (sentence/clause or 6-8 words), then emit each
+        // completed sentence/clause continuously while Qwen is still generating!
+        let guard=0
+        while(guard++<6 && remaining.length>0){
+          const part=speechPrefix(remaining, !emitted)
+          if(!part || !remaining.startsWith(part))break
+          emitted+=part
+          remaining=remaining.slice(part.length)
+          const chunk=part.trim()
+          pushLong(chunk)
         }
-        if(!part || !remaining.startsWith(part))return
-        emitted=part
-        const chunk=part.trim()
-        phrases.push(/[.!?,;:]$/.test(chunk)?chunk:chunk+',')
       }
       void pump()
     }
@@ -963,6 +1293,7 @@ export class VoiceController {
 
   private stopRecognition() {
     this.pending = []
+    this.queuedStop = null
     this.clearClap()
     this.interrupt?.abort()
     this.interrupt=null

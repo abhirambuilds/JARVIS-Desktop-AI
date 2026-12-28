@@ -3,60 +3,141 @@ import {X} from 'lucide-react'
 import {deskCommands} from './desk-commands'
 import type {VoiceController} from './voice'
 
+const RESPONSIVE_STYLE = `
+.guide-mask{overflow:auto;padding:16px}
+.desk-guide{position:relative;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;width:min(940px,100%);box-sizing:border-box}
+.reveal .desk-guide>button[data-gesture="dismiss"],.desk-guide>button[data-gesture="dismiss"]{position:absolute;top:22px;right:24px;left:auto;z-index:4}
+.desk-guide .guide-tabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;z-index:2;padding:6px 0;background:linear-gradient(180deg,rgba(4,16,32,.97) 80%,rgba(4,16,32,0))}
+.desk-guide .guide-group{margin-bottom:14px}
+.desk-guide .guide-group h3{margin:10px 0 6px}
+.desk-guide .guide-note{font-size:12px;line-height:1.45;opacity:.84;margin:4px 0 10px}
+@media (max-width:760px){
+  .guide-mask{padding:10px;align-items:flex-start}
+  .desk-guide{padding:18px 16px;max-height:calc(100vh - 20px)}
+  .desk-guide .guide-columns{grid-template-columns:1fr;gap:10px}
+  .desk-guide .guide-tabs button{flex:1 1 calc(50% - 6px);min-height:36px}
+  .desk-guide .app-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+}
+@media (max-height:680px){
+  .desk-guide{padding:16px 18px;max-height:calc(100vh - 16px)}
+  .desk-guide h2{margin-bottom:8px}
+}
+`
+
 export function CommandGuide({voice,close,section}:{voice:VoiceController;close:()=>void;section:string}){
   const [tab,setTab]=useState(section)
+  const [actions,setActions]=useState<string[]>([])
+  const [search,setSearch]=useState('')
   const [apps,setApps]=useState<string[]>([])
+  useEffect(()=>{setTab(section)},[section])
   useEffect(()=>{
+    void voice.inputActions().then(setActions).catch(()=>setActions([]))
     void voice.targets().then(setApps).catch(()=>setApps(['List unavailable']))
+  },[voice])
+  useEffect(()=>{
     const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')close()}
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
-  },[voice])
+  },[voice,close])
   const phrases=(list:string[])=>list.map(item=><span key={item}>{item}</span>)
   return <div className="guide-mask" onClick={close}>
+    <style>{RESPONSIVE_STYLE}</style>
     <section className="desk-guide" role="dialog" aria-label="Available commands" onClick={e=>e.stopPropagation()}>
       <button data-gesture="dismiss" aria-label="Close commands" onClick={close}><X/></button>
       <small>JARVIS　/　VOICE REFERENCE</small>
       <h2>Available commands</h2>
-      <div className="guide-tabs">{Object.entries({guide:'Everyday',apps:'Apps',tasks:'Tasks',tools:'Halo Desk'}).map(([id,label])=>
-        <button key={id} data-gesture={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>
+      <div className="guide-tabs" role="tablist" aria-label="Command categories">
+        {Object.entries({guide:'Everyday',apps:'Apps',keyboard:'Mouse & keys',tasks:'Tasks & Review',tools:'Halo & Tools'}).map(([id,label])=>
+          <button key={id} role="tab" data-gesture={id} aria-selected={tab===id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}
+      </div>
+
+      {tab==='keyboard' && <div className="guide-group input-guide">
+        <h3>Mouse &amp; keyboard · {actions.length} actions</h3>
+        <p className="guide-note">Shortcuts use the focused app. For dictation, say “Write in Notepad, hello world” or focus Word and say “Type hello world”.</p>
+        <input aria-label="Filter actions" placeholder="Filter by action, e.g. scroll, tab, select" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <div>{phrases(actions.filter(a=>a.includes(search.trim().toLowerCase())))}</div>
+      </div>}
       {tab==='guide' && <div className="guide-columns"><div>
-        <h3>Conversation</h3>
-        {phrases(['Jarvis, wake up','Friday, wake up','Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Hello','Who are you?','What time is it?', "What is today’s date?" ,'Status','Help'])}
-        <p>With Clap after name enabled, say either name and clap once.</p>
-        <h3>Workspace</h3>
-        {phrases(['Activate Halo Desk','Normal mode','Background mode','Mute microphone','Jarvis, switch off'])}
+        <div className="guide-group">
+          <h3>Phase 05 · Wake &amp; Conversation</h3>
+          {phrases(['Jarvis, wake up','Friday, wake up','Jarvis, systems check','Friday, daily briefing','Jarvis, stop','Friday, stop','Go to sleep','Skip opening','Hello','Who are you?','What time is it?','What is today’s date?','Status','Help'])}
+          <p className="guide-note">With Clap after name enabled, say either name and clap once.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Workspace, Screen &amp; Power</h3>
+          {phrases([deskCommands.halo[0],deskCommands.normal[0],'Full screen','Exit full screen','Take a photo',deskCommands.hide[0],deskCommands.mute[0],'Jarvis, switch off'])}
+        </div>
       </div><div>
-        <h3>App control</h3>
-        {phrases(['Open WhatsApp','Close WhatsApp','Open Calculator and Notepad','Switch to Calculator','Minimize Calculator','Restore Calculator'])}
-        <h3>Find a command</h3>
-        {phrases(['Show commands','Show app commands','Show task commands','Show halo commands','Hide commands'])}
-        <p>Ask a question at any time while listening. Say “Jarvis, stop” to interrupt either voice.</p>
+        <div className="guide-group">
+          <h3>Quick App Control &amp; Editing</h3>
+          {phrases(['Open WhatsApp','Close WhatsApp','Open Calculator and Notepad','Scroll down / up / to top','Copy / Paste / Cut / Undo / Save','New tab / Close tab / Refresh','Type … (in Notepad)','Electric vehicles on Google'])}
+        </div>
+        <div className="guide-group">
+          <h3>Navigate This Guide</h3>
+          {phrases([deskCommands.guide[0],deskCommands.apps[0],deskCommands.tasks[0],deskCommands.tools[0],deskCommands.dismiss[0],'Make it shorter','Explain more simply','Repeat that'])}
+          <p className="guide-note">Ask a question any time while listening. Say “Jarvis, stop” or “Friday, stop” to interrupt either voice.</p>
+        </div>
       </div></div>}
+
       {tab==='apps' && <>
         <h3>Choose an action and a destination</h3>
         {phrases(['Open','Close','Switch to','Minimize','Maximize','Restore'])}
-        <p>For example, “Close Calculator” or “Open Notepad and Paint”. For websites, select the matching tab first.</p>
+        <p className="guide-note">For example, “Close Calculator” or “Open Notepad and Paint”. For websites, select the matching tab first.</p>
         <div className="app-list">{phrases(apps.map(name=>'Open '+name))}</div>
       </>}
+
       {tab==='tasks' && <div className="guide-columns"><div>
-        <h3>Dictate a task</h3>
-        {phrases(['Ask ChatGPT to …','Ask Claude to …','Type this prompt …','Draft an email','Draft a WhatsApp message','Change the message to …','Yes, confirm','Cancel'])}
-        <p>Review the request before sharing. Your browser opens the prompt or draft after confirmation. Send messages in the destination app.</p>
+        <div className="guide-group">
+          <h3>Phase 06 · Dictate, Review &amp; Approve</h3>
+          {phrases(['Ask ChatGPT to …','Ask Claude to …','Type this prompt …','Draft a new email','Draft a WhatsApp message','Yes, confirm','Cancel','No'])}
+          <p className="guide-note">Spoken emails convert “at / at the rate”, “dot”, “underscore”, “dash”. Messages are never sent automatically.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Corrections (Invalidates Prior Review)</h3>
+          {phrases(['Change the recipient','Change the subject','Change the message','Change the recipient to …','Change the subject to …','Change the message to …','Change the prompt to …','Replace it with …'])}
+          <p className="guide-note">Saying a field name without a value clears the previous confirmation and asks for the new value before re-issuing review.</p>
+        </div>
       </div><div>
-        <h3>Search and study</h3>
-        {phrases(['Study screen','Search Google for …','Search YouTube for …','Open study material','Close study material'])}
-        <h3>Media</h3>
-        {phrases(['Volume up','Volume down','Increase volume','Decrease volume','Toggle mute','Mute audio','Play pause','Next track','Previous track'])}
+        <div className="guide-group">
+          <h3>Phase 10 · Live Screen Note &amp; Search</h3>
+          {phrases(['What is on my screen?','Explain my screen','Search this on ChatGPT',deskCommands.screen[0],'Search Google for …','Search YouTube for …','Open study material','Close study material'])}
+          <p className="guide-note">“What is on my screen?” opens a live note using local qwen3-vl:2b and speaks the answer aloud while you ask follow-ups. “Study screen” opens the precision crop &amp; OCR dialog.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Media Controls</h3>
+          {phrases(['Volume up','Volume down','Increase volume','Decrease volume','Toggle mute','Mute audio','Play pause','Next track','Previous track'])}
+        </div>
       </div></div>}
-      {tab==='tools' && <>
-        <h3>Entity Halo Mode (Hands-Free)</h3>
-        {phrases([deskCommands.halo[0],deskCommands.camOn[0],deskCommands.noPreview[0],deskCommands.preview[0],deskCommands.retry[0],deskCommands.camOff[0],deskCommands.normal[0]])}
-        {phrases(['Calibrate reach','Use left hand','Show study panel','Select entity','Snap left','Snap right','Lock panel','Unlock panel','Pause gestures','Resume gestures','Reset layout','Close panels','Train gestures','Open model library','Study screen'])}
-        <p>Halo mode opens the live Entity AI core with the camera off so you stay fully hands-free by voice. Say “Activate cam” inside Halo mode to turn on the mirrored AR camera and local finger control.</p>
-        <p>With the camera on, pinch quick-dock orbs to open apps, pinch empty space to drag The Entity, pinch with both hands to scale and rotate it, or hold an open palm to pause speech. Say “Camera off” to release the camera while keeping Halo mode active, or “Normal mode” to return to desktop mode.</p>
-      </>}
-      <p className="guide-tip">Say “Hide commands” to return.</p>
+
+      {tab==='tools' && <div className="guide-columns"><div>
+        <div className="guide-group">
+          <h3>Camera Power vs. Preview</h3>
+          {phrases([deskCommands.halo[0],deskCommands.camOn[0],deskCommands.camOff[0],deskCommands.noPreview[0],deskCommands.preview[0],deskCommands.retry[0],deskCommands.normal[0]])}
+          <p className="guide-note"><strong>Camera off</strong> releases the webcam completely. <strong>Hide camera preview</strong> hides the video layer while keeping hand tracking running. <strong>Normal mode</strong> exits Halo Desk and releases the camera.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Phase 07 · Two-Hand Workspace (Snap &amp; Lock)</h3>
+          {phrases([deskCommands.studyPanel[0],deskCommands.corePanel[0],deskCommands.snapLeft[0],deskCommands.center[0],deskCommands.snapRight[0],deskCommands.lock[0],deskCommands.unlock[0],deskCommands.calibrate[0],deskCommands.rightHand[0],deskCommands.leftHand[0],deskCommands.practice[0],deskCommands.pauseHands[0],deskCommands.resumeHands[0],deskCommands.resetLayout[0],deskCommands.clearPanels[0]])}
+          <p className="guide-note">Live snap guides align panels at 23%, 50%, and 77% width plus the 44% midline. Dropped hands restore the previous placement.</p>
+        </div>
+      </div><div>
+        <div className="guide-group">
+          <h3>Phase 08 · Personal Gesture Training</h3>
+          {phrases([deskCommands.trainer[0]])}
+          <p className="guide-note">Consent-gated local feature vectors only (no video saved). Record Tools, Pause, and No action across 2+ sessions to evaluate against rules.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Phase 09 · Local 3D Model Simulator</h3>
+          {phrases([deskCommands.modelPanel[0],deskCommands.samplePart[0],deskCommands.nextPart[0],deskCommands.previousPart[0],deskCommands.meshView[0],deskCommands.solidView[0],deskCommands.spinPart[0],deskCommands.stopSpin[0],deskCommands.tiltPart[0],deskCommands.rollPart[0],deskCommands.closerPart[0],deskCommands.fartherPart[0],deskCommands.fineLayers[0],deskCommands.normalLayers[0],deskCommands.draftLayers[0],deskCommands.lightFill[0],deskCommands.normalFill[0],deskCommands.strongFill[0],deskCommands.solidFill[0],deskCommands.turnLeft[0],deskCommands.turnRight[0],deskCommands.resetPart[0],deskCommands.printPreview[0],deskCommands.simulate[0],deskCommands.cancelPrint[0]])}
+          <p className="guide-note">Virtual-only simulation for built-in samples or imported local .stl/.obj files. No hardware printer control.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Phase 10 · Screen Study</h3>
+          {phrases([deskCommands.screen[0]])}
+        </div>
+      </div></div>}
+
+      <p className="guide-tip">Say “Hide commands” or press Escape to return.</p>
     </section>
   </div>
 }

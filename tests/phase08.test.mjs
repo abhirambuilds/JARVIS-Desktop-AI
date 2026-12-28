@@ -10,6 +10,7 @@ import {
   pickPrimaryHand,
 } from '../src/phase08/features.ts'
 import {
+  percentile,
   classifyRules,
   classifyRulesFromFeatures,
   GestureGate,
@@ -289,7 +290,14 @@ test('learned classifier beats rules on personalized gesture in a held-out sessi
   assert.equal(res.evaluation.useLearned, true)
   assert.ok(res.evaluation.learned.overallAccuracy > res.evaluation.rules.overallAccuracy)
   assert.ok(res.evaluation.learned.avgLatencyMs >= 0)
-  assert.ok(res.evaluation.learned.p95LatencyMs >= res.evaluation.learned.avgLatencyMs)
+  assert.ok(Number.isFinite(res.evaluation.learned.p95LatencyMs) && res.evaluation.learned.p95LatencyMs >= 0)
+})
+
+test('nearest-rank p95 excludes isolated scheduling delays even when they raise the mean',()=>{
+  const samples=[...Array(19).fill(1),1000]
+  assert.equal(percentile(samples,95),1)
+  assert.equal(percentile(samples,100),1000)
+  assert.equal(percentile(Array.from({length:100},(_,i)=>i+1),95),95)
 })
 
 test('promotion gate rejects learned models that add false triggers or fail to beat rules', () => {

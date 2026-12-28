@@ -90,12 +90,16 @@ def prepare_speech(pcm, denoise=True, pre_pad=1600, post_pad=3200):
 
 def contains_speech(pcm):
     """Require multiple voiced 32 ms frames before a decoder can invent words."""
-    from faster_whisper.vad import get_vad_model
     audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
     if len(audio) < 2048 or float(np.max(np.abs(audio))) < 0.003:
         return False
     # Strip DC offset and sub-85 Hz fan/AC rumble before Silero scores speech.
     audio = remove_rumble(audio, cutoff=85.0)
+    return _vad_has_speech(audio)
+
+
+def _vad_has_speech(audio):
+    from faster_whisper.vad import get_vad_model
     if float(np.max(np.abs(audio))) < 0.003:
         return False
     padded = np.pad(audio, (0, -len(audio) % 512))
@@ -106,22 +110,43 @@ def contains_speech(pcm):
                 np.convolve(voiced, np.ones(4), mode="valid").max() >= 3)
 
 
+def detect_and_prepare(pcm, denoise=True, pre_pad=1600, post_pad=3200):
+    """Run rumble removal once, gate via Silero VAD, and return conditioned float32 audio (or None)."""
+    audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+    if len(audio) < 2048 or float(np.max(np.abs(audio))) < 0.003:
+        return None
+    audio = remove_rumble(audio, cutoff=88.0)
+    if not _vad_has_speech(audio):
+        return None
+    if denoise:
+        audio = suppress_stationary_noise(audio)
+    audio = normalize_speech(audio, target=0.10)
+    if pre_pad or post_pad:
+        audio = np.pad(audio, (pre_pad, post_pad))
+    return audio
+
+
 def greeting(text):
     return _words(text) in _GREETINGS
 
 
 _REPAIRS = (
-    (re.compile(r"\b(?:you tube|u tube|youtoob)\b", re.I), "YouTube"),
-    (re.compile(r"\b(?:g mail|gee mail|gemail)\b", re.I), "Gmail"),
-    (re.compile(r"\b(?:chat gbt|check gpt|chat jibitty|chat g p t)\b", re.I), "ChatGPT"),
-    (re.compile(r"\b(?:v s code|vs court|we yes code|b s code)\b", re.I), "VS Code"),
-    (re.compile(r"\b(?:calculate her|cal culator|calulator)\b", re.I), "Calculator"),
-    (re.compile(r"\b(?:note pad|noteped)\b", re.I), "Notepad"),
-    (re.compile(r"\b(?:power point)\b", re.I), "PowerPoint"),
-    (re.compile(r"\b(?:spot if i|sportify)\b", re.I), "Spotify"),
-    (re.compile(r"\b(?:file explore)\b", re.I), "File Explorer"),
-    (re.compile(r"\b(?:make|makeup|back|pick|take|break)\s*up[\s,]+(jarvis|jervis|jarves|friday|fryday)\b", re.I), r"wake up \1"),
-    (re.compile(r"\b(jarvis|jervis|jarves|friday|fryday)[\s,]+(?:make|makeup)\s*up\b", re.I), r"\1 wake up"),
+    (re.compile(r"\b(?:you tube|u tube|youtoob|you toob)\b", re.I), "YouTube"),
+    (re.compile(r"\b(?:g mail|gee mail|gemail|ji mail)\b", re.I), "Gmail"),
+    (re.compile(r"\b(?:chat gbt|check gpt|chat jibitty|chat g p t|chat gp t)\b", re.I), "ChatGPT"),
+    (re.compile(r"\b(?:v s code|vs court|we yes code|b s code|vee ess code)\b", re.I), "VS Code"),
+    (re.compile(r"\b(?:calculate her|cal culator|calulator|calculater|kalkulator|calci)\b", re.I), "Calculator"),
+    (re.compile(r"\b(?:note pad|noteped|not pad)\b", re.I), "Notepad"),
+    (re.compile(r"\b(?:power point|pawar point)\b", re.I), "PowerPoint"),
+    (re.compile(r"\b(?:spot if i|sportify|spotyfy)\b", re.I), "Spotify"),
+    (re.compile(r"\b(?:file explore|file explora)\b", re.I), "File Explorer"),
+    (re.compile(r"\b(?:google crome|crome)\b", re.I), "Chrome"),
+    (re.compile(r"\b(?:watsapp|watts ?app|whats app|whatsup app)\b", re.I), "WhatsApp"),
+    (re.compile(r"\b(?:git hab|get hub)\b", re.I), "GitHub"),
+    (re.compile(r"\b((?:open|launch|close|minimize|maximize|restore|focus)\s+)linked\s+in\b", re.I), r"\1LinkedIn"),
+    (re.compile(r"\b((?:open|launch|close|minimize|maximize|restore|focus)\s+)chess\s+(?:com|dot com)\b", re.I), r"\1Chess.com"),
+    (re.compile(r"\b(?:make|makeup|back|pick|take|break)\s*up[\s,]+(jarvis|jervis|jarves|jarvish|jarviz|friday|fryday|fraiday)\b", re.I), r"wake up \1"),
+    (re.compile(r"\b(jarvis|jervis|jarves|jarvish|jarviz|friday|fryday|fraiday)[\s,]+(?:make|makeup)\s*up\b", re.I), r"\1 wake up"),
     (re.compile(r"\b(?:hello|hallow|hollow)\s+(desk|mode)\b", re.I), r"Halo \1"),
     (re.compile(r"\b((?:open|launch|close|minimize|maximize|restore|focus)\s+)whats?\s*up\b", re.I), r"\1WhatsApp"),
     (re.compile(r"\b((?:open|launch|close|minimize|maximize|restore|focus)\s+)what['’]s\s+up\b", re.I), r"\1WhatsApp"),

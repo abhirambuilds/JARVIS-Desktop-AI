@@ -9,6 +9,7 @@ import './style.css'
 import {Bench, initial, clock, stages} from './bench'
 import type {Preset} from './metrics'
 import {Reveal} from './reveal'
+import type {Selection} from './screen-study'
 import {RoutingPanel} from './routing-panel'
 
 declare global {
@@ -16,15 +17,17 @@ declare global {
     jarvis: {
       save:(data:string)=>Promise<boolean>
       gestureStore:import('./phase08/storage').StorageLike
-      screenCapture:()=>Promise<string>
-      readCrop:(data:string)=>Promise<{text:string}>
-      onStudy:(callback:(selection:{text?:string;control?:string})=>void)=>()=>void
+      screenCapture:(opts?:{unfocused?:boolean})=>Promise<string>
+      savePhoto:(dataUrl:string)=>Promise<{saved:boolean;fileName?:string;path:string}>
+      readCrop:(data:string)=>Promise<import('./study-target').Reading>
+      onStudy:(callback:(selection:Selection)=>void)=>()=>void
       standby:boolean
       quit:()=>Promise<void>
       deskReady:()=>void
       setVisible:(visible:boolean)=>Promise<void>
       onDeskState:(callback:(value:string)=>void)=>()=>void
       onMinimize:(cb:()=>void)=>void
+      setStudyOverlay:(on:boolean)=>Promise<void>
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
@@ -166,6 +169,11 @@ function Root(){
     }
   }),[screen])
   const [voiceShortcut,setVoiceShortcut]=useState(0)
+  const [studySelection,setStudySelection]=useState<Selection|null>(null)
+  useEffect(()=>window.jarvis.onStudy(selection=>{
+    setStudySelection(selection)
+    setScreen('reveal')
+  }),[])
   useEffect(()=>{
     const systemPreference=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
     window.jarvis.getReducedMotion().then(value=>setReduced(value??systemPreference()))
@@ -182,7 +190,7 @@ function Root(){
   if(reduced===null) return null
   if(screen==='lab') return <><button className="return-reveal" onClick={()=>setScreen('reveal')}>← JARVIS interface</button><App/></>
   if(screen==='routing') return <RoutingPanel onBack={()=>setScreen('reveal')}/>
-  return <Reveal initialLaunch={launch} onArmed={()=>setLaunch('')} onLab={()=>setScreen('lab')} onRouting={()=>setScreen('routing')} reduced={reduced} voiceShortcut={voiceShortcut}
+  return <Reveal studySelection={studySelection} onStudyHandled={()=>setStudySelection(null)} initialLaunch={launch} onArmed={()=>setLaunch('')} onLab={()=>setScreen('lab')} onRouting={()=>setScreen('routing')} reduced={reduced} voiceShortcut={voiceShortcut}
       onVoiceShortcutHandled={()=>setVoiceShortcut(0)} onReducedChange={value=>{
       setReduced(value)
       void window.jarvis.setReducedMotion(value).catch(error=>console.error('Could not save motion setting',error))
