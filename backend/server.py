@@ -221,7 +221,7 @@ def quick_command(text):
     if not command:
         return words.startswith(("wake up ", "hey "))
     if re.fullmatch(r"wake up|(?:just )?(?:activate|open) (?:halo|holo) desk|"
-                    r"(?:show|hide|close) commands|normal mode|go to sleep|"
+                    r"(?:show|hide|close) commands|normal mode|background mode|go to sleep|"
                     r"stop(?: speaking)?|be quiet|systems? check|daily briefing|"
                     r"reset view|zoom in|zoom out|next model|previous model|rotate (?:left|right)", command):
         return True

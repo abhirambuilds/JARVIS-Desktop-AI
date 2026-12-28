@@ -15,6 +15,8 @@ module.exports=async function(win,app,root) {
     throw Error('Timeout: '+expression)
   }
   try {
+    win.setTitle('JARVIS · Interface test in progress')
+    win.webContents.setAudioMuted(true)
     await until("document.querySelector('.reveal audio')?.currentTime > 0.05")
     await until("document.querySelector('.reveal-timing')!==null")
     const timing=await ui("document.querySelector('.reveal-timing')?.innerText")
@@ -35,7 +37,7 @@ module.exports=async function(win,app,root) {
     await until("document.querySelector('.reveal-caption h1')?.innerText==='Separate orbital layers'")
     await wait(1150)
     await shot('opening-discs')
-    await ui("document.querySelector('.skip').click()")
+    await ui("document.querySelector('.reveal-actions .skip').click()")
     assert.equal(await ui("document.querySelector('.reveal-caption h1')?.innerText"),'Standby')
     await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Replay with sound').click()")
     await until("document.querySelector('.opening audio')?.currentTime > 0.05")
@@ -44,7 +46,7 @@ module.exports=async function(win,app,root) {
     await until("document.querySelector('.opening audio')?.paused===true")
     await ui("[...document.querySelectorAll('.reveal-actions button')].find(b=>b.innerText==='Unmute opening').click()")
     await until("document.querySelector('.opening audio')?.paused===false")
-    await ui("document.querySelector('.skip').click()")
+    await ui("document.querySelector('.reveal-actions .skip').click()")
     assert.equal(await ui("document.querySelector('.reveal audio').paused"),true)
     assert.equal(await ui("document.querySelectorAll('.workspace-panel').length"),2)
     await ui("[...document.querySelectorAll('.reveal-controls button')].find(b=>b.innerText==='Hide workspace').click()")

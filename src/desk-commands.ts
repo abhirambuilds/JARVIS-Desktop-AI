@@ -12,8 +12,8 @@ export const deskCommands = {
   reset: ['Reset view','center model','reset model'],
   menu: ['Show menu','open menu'],
   collapse: ['Hide menu','close menu'],
-  hide: ['Hide Jarvis','hide Friday','hide window'],
-  mute: ['Mute microphone','mute mic'],
+  hide: ['Background mode','hide jarvis','hide friday','hide window','return to background'],
+  mute: ['Mute microphone','mute mic','mute the microphone','mute mike'],
 }
 export type DeskAction = keyof typeof deskCommands
 export function deskAction(words:string) {
@@ -22,4 +22,3 @@ export function deskAction(words:string) {
     deskCommands[key].some(alias=>alias.toLowerCase()===name))
 }
 export const transforms:DeskAction[] = ['next','previous','bigger','smaller','left','right','reset','menu','collapse']
-

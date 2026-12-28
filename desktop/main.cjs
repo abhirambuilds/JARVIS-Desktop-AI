@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell } = require('electron')
+const { app, Tray, Menu, nativeImage, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell } = require('electron')
 const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 const path = require('node:path')
@@ -13,7 +13,38 @@ if (smoke) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 }
 let backend, win, service, quitting = false
+let standby = process.argv.includes('--standby')
+let tray
 const root = path.resolve(__dirname, '..')
+
+function foreground() {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  win.webContents.send('desk-state','visible')
+}
+
+function ensureTray() {
+  if (tray || (smoke && !process.argv.includes('--standby'))) return
+  const pixels = Buffer.alloc(32*32*4)
+  for(let i=0;i<1024;i++){
+    const d=Math.hypot(i%32-15.5,Math.floor(i/32)-15.5)
+    if(d<15) pixels.writeUInt32LE(d<5 || d>12 ? 0xff63efff : 0xff071b34,i*4)
+  }
+  tray=new Tray(nativeImage.createFromBitmap(pixels,{width:32,height:32}))
+  tray.setToolTip('JARVIS · Local wake listener')
+  const login={path:process.execPath,args:[root,'--standby'],name:'JARVIS Hands Free'}
+  tray.setContextMenu(Menu.buildFromTemplate([
+    {label:'Show JARVIS',click:foreground},
+    {label:'Mute and show',click:()=>{foreground();win.webContents.send('desk-state','mute')}},
+    {label:'Start listening at Windows sign-in',type:'checkbox',
+      checked:app.getLoginItemSettings(login).openAtLogin,
+      click:item=>app.setLoginItemSettings({...login,openAtLogin:item.checked})},
+    {label:'Quit JARVIS',click:()=>app.quit()},
+  ]))
+  tray.on('click',foreground)
+}
 
 function startService() {
   const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
@@ -53,18 +84,28 @@ async function start() {
     allow(trusted(contents) && permission === 'media'))
   ses.setPermissionCheckHandler((contents, permission) => trusted(contents) && permission === 'media')
   ses.webRequest.onHeadersReceived((details, done) => {
-    const policy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
+    const policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; " +
       "style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin.replace('http:', 'ws:') + "; img-src 'self' data:; media-src 'self' blob:"
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
   win = new BrowserWindow({
     width: 1370, height: 960, minWidth: 980, minHeight: 680,
-    show: !(smoke && process.env.JARVIS_VOICE_ONLY),
+    show: !standby && !(smoke && (process.env.JARVIS_VOICE_ONLY || process.env.JARVIS_HALO_ONLY)),
     backgroundColor: '#080e16', autoHideMenuBar: true, title: 'JARVIS',
-    webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
+    webPreferences: { additionalArguments: standby ? ['--jarvis-listener'] : [], backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs'), sandbox: true,
       contextIsolation: true, nodeIntegration: false }
   })
   win.removeMenu()
+  if (standby) ensureTray()
+  ipcMain.handle('desk-visibility',(event,visible)=>{
+    if (!trusted(event.sender) || event.senderFrame!==win.webContents.mainFrame || typeof visible!=='boolean')
+      throw Error('Invalid window request')
+    if (visible) foreground()
+    else {
+      ensureTray()
+      win.hide()
+    }
+  })
   win.on('minimize', () => win.webContents.send('minimize'))
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
@@ -136,14 +177,14 @@ async function start() {
   await win.loadURL(url)
   if (!smoke) {
     const registered = globalShortcut.register('Ctrl+Shift+J', () => {
-      if (win.isMinimized()) win.restore()
-      win.focus()
+      foreground()
       win.webContents.send('voice-shortcut')
     })
     if (!registered) console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
+    const test = process.argv.includes('--standby') ? '../tests/standby-smoke.cjs' :
+      process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)
   }
@@ -166,7 +207,13 @@ app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => globalShortcut.unregisterAll())
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => {win?.restore();win?.focus()})
+  app.on('second-instance', (_event,args) => {
+    if (!args.includes('--standby')) return foreground()
+    standby=true
+    if (!win) return
+    ensureTray()
+    win.webContents.send('desk-state','arm')
+  })
   app.whenReady().then(start).catch(fail)
 }
 

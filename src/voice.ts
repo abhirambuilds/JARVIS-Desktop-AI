@@ -93,6 +93,21 @@ export class VoiceController {
 
   continuous = false
 
+  private cue() {
+    // Brief nonverbal feedback while the screen is out of sight.
+    const ctx=this.capture
+    if(!ctx || ctx.state!=='running') return
+    const tone=ctx.createOscillator(),volume=ctx.createGain(),t=ctx.currentTime
+    tone.frequency.setValueAtTime(640,t)
+    tone.frequency.exponentialRampToValueAtTime(1280,t+.066)
+    volume.gain.setValueAtTime(0,t)
+    volume.gain.linearRampToValueAtTime(.035,t+.008)
+    volume.gain.exponentialRampToValueAtTime(.0001,t+.075)
+    tone.connect(volume).connect(ctx.destination)
+    tone.start(t)
+    tone.stop(t+.08)
+  }
+
   private timing() {
     if (!this.endedAt) return
     this.patch({latency:Math.round(performance.now()-this.endedAt)})
@@ -177,6 +192,7 @@ export class VoiceController {
       if (request.signal.aborted) return
       this.setup = null
       this.patch({stage:'standby', output:Boolean(data.output)})
+      this.cue()
       this.drainPending()
     } catch (error) {
       if (!request.signal.aborted) {
@@ -314,7 +330,7 @@ export class VoiceController {
           this.ui('wake')
           this.patch({speaker:wake.speaker})
           this.listen(true)
-          if (!wake.command) this.timing()
+          if (!wake.command) {this.cue();this.timing()}
           if (wake.command) await this.respond(normalizeSpeech(wake.command), wake.command)
         } else if (this.status.clap && name) {
           this.nameEndedAt = clip.endedAt
@@ -381,11 +397,16 @@ export class VoiceController {
     }
     const action = deskAction(words)
     if (action) {
-      if (this.status.previewActions && !['guide','dismiss'].includes(action)) {
+      if(action==='hide' && !this.status.mic){
+        this.patch({reply:'Enable the microphone or run Start Hands-Free.cmd before using background mode.'})
+        return
+      }
+      if (this.status.previewActions && ['halo','hide'].includes(action)) {
         this.patch({stage:this.status.mic?'standby':'off', reply:'Preview only. '+text})
         return
       }
       this.ui(action)
+      if(action==='halo' || action==='normal' || action==='hide')this.cue()
       if (action==='mute') this.mute()
       else if (action==='hide') this.sleep()
       else this.listen(true)

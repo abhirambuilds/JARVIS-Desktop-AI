@@ -1,0 +1,48 @@
+.reveal .desk-toggle{color:#7cefff;border-color:#3fa2bc66;background:#0d2d41}
+@media(max-width:1520px){.reveal-controls :is(.workspace-toggle,.compact-toggle,.full-control,.motion-control) span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}}
+@media(max-width:1170px){.reveal:not(.compact) .reveal-controls button[title=Routing] span,.reveal-brand span{display:none}}
+.guide-mask{position:fixed;inset:0;z-index:50;background:#030a18b8;display:grid;place-items:center;backdrop-filter:blur(14px)}
+.desk-guide{position:relative;width:min(920px,95vw);max-height:94vh;overflow:auto;background:linear-gradient(135deg,#10283b,#08111f 72%);padding:30px 36px;color:#eefaff;border:1px solid #74daff55;border-radius:16px;box-shadow:0 25px 80px #0009}
+.desk-guide>button{position:absolute;top:24px;right:26px}
+.desk-guide h2{font-size:29px;margin:8px 0}
+.desk-guide h3{font-size:16px;margin:16px 0 8px}
+.desk-guide small,.halo small{font:11px var(--mono);letter-spacing:.14em;color:#91f9ff}
+.guide-columns{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.desk-guide p,.halo p{color:#b5cadf;font-size:13px;line-height:1.55;margin:7px 0}
+.desk-guide span{display:inline-block;font-size:13px;padding:5px 8px;border:1px solid #659ccd33;background:#458db51c;margin:2px;border-radius:5px}
+.reveal.halo-mode{display:block;background:#041021}
+.halo,.halo>video,.halo-scene,.hud-grid,.hand-lines{position:absolute;inset:0;width:100%;height:100%}
+.halo{border:0;border-radius:0;isolation:isolate;color:white;--edge:#6ce8ff80;--glass:linear-gradient(120deg,#041626ee,#071d32c9)}
+.halo-scene canvas{top:0}
+.halo>video{display:block;object-fit:cover;transform:scaleX(-1);filter:saturate(.8) brightness(.82);animation:feed-in .8s backwards}
+@keyframes feed-in{from{opacity:0}to{opacity:1}}
+.hud-grid{background:linear-gradient(#75ddff10 1px,transparent 1px) 0 0/55px 55px,linear-gradient(90deg,#75ddff10 1px,transparent 1px) 0 0/55px 55px,radial-gradient(ellipse,transparent 30%,#001c3499 95%),linear-gradient(transparent 62%,#010a1bea)}
+.halo-scene,.hand-lines{pointer-events:none}
+.hand-lines{z-index:4;filter:drop-shadow(0 0 4px #008cff)}
+.halo>header{display:flex;align-items:center;gap:12px;position:absolute;top:0;width:100%;height:70px;padding:0 3vw;background:linear-gradient(#011223de,#04122485);border-bottom:1px solid #a0eaff38}
+.halo>header b,.halo-feedback b,.halo-track{font:12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#99eeff}
+.halo-track{margin-left:auto;color:#b5ffe3;letter-spacing:.06em}
+.halo button{border:1px solid #8ad8ff66;color:#e6faff;background:#061a30c9}
+.halo button:hover{background:#125080}
+.halo aside{position:absolute;top:19%;width:clamp(195px,18vw,260px);padding:21px 24px;background:var(--glass);backdrop-filter:blur(16px);border:1px solid var(--edge);clip-path:polygon(0 0,93% 0,100% 16px,100% 100%,7% 100%,0 calc(100% - 16px));animation:panel-in .45s both}
+@keyframes panel-in{from{opacity:0;transform:translateY(22px)}}
+.halo-clock{left:4%}
+.halo-clock strong{font-size:clamp(40px,4vw,58px);display:block;letter-spacing:-.05em;line-height:1.25}
+.halo aside span{color:#c6e7ff;font-size:14px}
+.halo-model{right:4%}
+.halo-model h2{font-size:22px;margin:10px 0}
+.halo-model progress{display:block;accent-color:#74f3ff;width:100%;height:6px;margin:8px 0 14px}
+.ticks{margin-top:18px;height:10px;background:repeating-linear-gradient(90deg,#81d8ef 0 1px,transparent 1px 6px);mask-image:linear-gradient(90deg,black,transparent)}
+.halo footer{position:absolute;padding:0;bottom:3%;left:0;right:0;display:grid;justify-items:center;gap:12px}
+.halo-feedback,.halo nav{display:flex;align-items:center;justify-content:center;background:var(--glass);border:1px solid #69cbff69;border-radius:12px;gap:14px;padding:9px 16px}
+.halo-feedback{max-width:80vw;font-size:14px}
+.halo-feedback b{white-space:nowrap}
+.halo-feedback span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.halo nav{padding:10px;gap:7px;width:fit-content;height:auto}
+.halo button.pointed,.desk-guide button.pointed{background:#164e66;border-color:#9bffff;box-shadow:0 0 18px #35dbff70}
+.halo nav button{flex-direction:column;border-radius:8px;min-width:86px;height:62px;color:#d0efff;font-size:11px}
+.halo nav svg,.halo-wheel svg{width:20px;height:20px;color:#71eaff}
+.halo-wheel{position:absolute;top:45%;left:50%;width:min(50vh,43vw);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(transparent 48%,#024563aa 53%,#67eaff 54%,#062e57af 54.4%,transparent 69%);border-radius:50%;border:1px dashed var(--edge)}
+.halo-wheel button{width:56px;height:56px;border-radius:50%;position:absolute;transform:translate(-50%,-50%);border-color:#86efff;background:#072842}
+@media(max-height:740px){.halo aside{top:16%}.halo footer{gap:7px}.halo nav button{height:49px}.desk-guide{padding:16px 24px}.desk-guide h3{margin:10px 0 4px}.desk-guide span{font-size:12px;padding:4px 6px}}
+@media(max-width:800px){.guide-columns{grid-template-columns:1fr}}

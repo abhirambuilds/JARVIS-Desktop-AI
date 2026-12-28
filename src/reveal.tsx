@@ -1,5 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
-import {Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
+import {CommandGuide} from './command-guide'
+import {HaloDesk} from './halo'
+import {transforms,type DeskAction} from './desk-commands'
+import {List, Video, Activity, ArrowUpRight, AudioLines, AudioWaveform, CircleAlert, CircleDot, Eclipse,
   Focus, Gauge, GitBranch, Layers3, Maximize, Mic, Minimize, Orbit, Play, RotateCcw, ScanLine, Volume2, VolumeX} from 'lucide-react'
 import {ParticleField, type CoreInput} from './particles'
 import openingEffects from './assets/opening-effects.ogg'
@@ -25,11 +28,11 @@ const chapters = [
 ]
 const bars = [9,14,10,22,30,17,28,43,56,41,65,52,34,60,75,48,57,39,46,26,31,16,24,10,13,8,14,8,11,6]
 
-export function Reveal({onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
-  onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
+export function Reveal({initialStandby,onArmed,onLab,onRouting,reduced,onReducedChange,voiceShortcut,onVoiceShortcutHandled}:{
+  initialStandby:boolean;onArmed:()=>void;onLab:()=>void;onRouting:()=>void;reduced:boolean;onReducedChange:(value:boolean)=>void;
   voiceShortcut:number;onVoiceShortcutHandled:()=>void;
 }) {
-  const [started,setStarted]=useState<number|null>(()=>reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
+  const [started,setStarted]=useState<number|null>(()=>initialStandby||reduced||sessionStorage.getItem('jarvis-opened') ? null : performance.now())
   const [elapsed,setElapsed]=useState(0)
   const [mode,setMode]=useState(0)
   const [timing,setTiming]=useState('')
@@ -42,6 +45,48 @@ export function Reveal({onLab,onRouting,reduced,onReducedChange,voiceShortcut,on
   const [voiceOpen,setVoiceOpen]=useState(false)
   const [voiceStatus,setVoiceStatus]=useState(initialVoice)
   const voice=useRef<VoiceController|null>(null)
+  const [hidden,setHidden]=useState(initialStandby)
+  const [halo,setHalo]=useState(false)
+  const [guide,setGuide]=useState(false)
+  const [action,setAction]=useState<{key:DeskAction}|null>(null)
+  const ui=useRef<(key:DeskAction|'wake'|'sleep')=>void>(()=>{})
+  ui.current=key=>{
+    const v=voice.current
+    if(!v)return
+    if(key==='wake'){
+      if(hidden || document.hidden || !document.hasFocus()) void window.jarvis.setVisible(true)
+      setHidden(false)
+      setVoiceOpen(true)
+      return
+    }
+    if(key==='guide' || key==='dismiss'){
+      finishOpening()
+      setGuide(key==='guide')
+      return
+    }
+    if(key!=='sleep' && transforms.includes(key)){
+      if(halo)setAction({key})
+      else setGuide(true)
+      return
+    }
+    setGuide(false)
+    setAction(null)
+    finishOpening()
+    stopTone()
+    setPlaying(false)
+    if(compact && key==='halo')void toggleCompact()
+    setHalo(key==='halo')
+    v.continuous=key==='halo'
+    setVoiceOpen(true)
+    if(key==='hide'){
+      setHidden(true)
+      void window.jarvis.setVisible(false)
+    }
+  }
+  function deskClick(key:DeskAction){
+    ui.current(key)
+    if(key==='halo'||key==='normal')voice.current?.listen()
+  }
   const voiceMode = {off:0, starting:2, standby:0, listening:1, processing:2, speaking:3}[voiceStatus.stage]
   const current = modes[voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode]
   const opening=started!==null
@@ -63,10 +108,40 @@ export function Reveal({onLab,onRouting,reduced,onReducedChange,voiceShortcut,on
         waves.unshift({at:now, strength:Math.min(1,level*1.65)})
         if (waves.length>4) waves.pop()
       }
-    })
+    },key=>ui.current(key))
     voice.current = controller
-    return ()=>{controller.dispose();voice.current=null}
+    function arm(){
+      finishOpening()
+      controller.sleep()
+      setVoiceOpen(true)
+      setGuide(false)
+      setHalo(false)
+      controller.continuous=false
+      setHidden(true)
+      void window.jarvis.setVisible(false)
+      void controller.enable()
+    }
+    const remove=window.jarvis.onDeskState(state=>{
+      if(state==='arm')arm()
+      if(state==='visible')setHidden(false)
+      if(state==='mute'){controller.mute();ui.current('mute')}
+    })
+    if(initialStandby){arm();onArmed()}
+    return ()=>{remove();controller.dispose();voice.current=null}
   },[])
+  useEffect(()=>{
+    if(hidden && voiceStatus.stage==='off' && voiceStatus.error){
+      setHidden(false)
+      void window.jarvis.setVisible(true)
+    }
+    if(halo && voiceStatus.stage==='off' && voiceStatus.error)ui.current('normal')
+  },[hidden,halo,voiceStatus.error,voiceStatus.stage])
+  useEffect(()=>{
+    if(!halo)return
+    function escape(e:KeyboardEvent){if(e.key==='Escape'&&!guide)deskClick('normal')}
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  },[halo,guide])
   useEffect(()=>{
     sceneInput.current.mode=voiceOpen ? (voiceStatus.error && !voiceStatus.mic ? 4 : voiceMode) : mode
   },[mode,voiceOpen,voiceMode,voiceStatus.error,voiceStatus.mic])
@@ -251,20 +326,30 @@ export function Reveal({onLab,onRouting,reduced,onReducedChange,voiceShortcut,on
     } finally {windowChanging.current=false}
   }
 
+  if(hidden)return <div data-standby={voiceStatus.stage}/>
+  const reference=guide&&voice.current&&<CommandGuide voice={voice.current} close={()=>setGuide(false)}/>
+  if(halo)return <div ref={shell} className={'reveal halo-mode'+(reduced?' reduced':'')}>
+    <HaloDesk action={action} reduced={reduced} status={voiceStatus} dispatch={deskClick}
+      enable={()=>{void voice.current?.enable().then(()=>voice.current?.listen())}}/>
+    {reference}
+  </div>
   return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
     reduced?'reduced':'',opening?'opening':'',compact?'compact':'',playing?'playing':'',voiceOpen?'voice-open':''].join(' ')}>
+    {reference}
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/><i/></div>
     <header className="reveal-top">
-      <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Visual systems</span></div>
+      <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Normal mode</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
+        <button className="desk-toggle" title="Halo Desk · turns on your camera" onClick={()=>deskClick('halo')}><Video/>Halo Desk</button>
+        <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
-        <button onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>
-        <button className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
-        <button className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
-        <button className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>
-        <button className="workspace-toggle" onClick={()=>setShowWorkspace(!showWorkspace)} aria-pressed={showWorkspace}><Layers3/><span>{showWorkspace?'Hide workspace':'Show workspace'}</span></button>
+        <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>
+        <button title="Reduced motion" className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
+        <button title="Fullscreen" className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
+        <button title="Compact overlay" className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>
+        <button title="Workspace" className="workspace-toggle" onClick={()=>setShowWorkspace(!showWorkspace)} aria-pressed={showWorkspace}><Layers3/><span>{showWorkspace?'Hide workspace':'Show workspace'}</span></button>
       </div>
     </header>
 

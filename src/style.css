@@ -34,18 +34,18 @@ h2{font-size:20px;letter-spacing:-.55px}
 section,.empty{border:1px solid var(--line);border-radius:16px;background:#0e1722;overflow:hidden}
 .grid{display:grid;grid-template-columns:1.87fr 1fr;gap:19px}
 .scene{isolation:isolate;position:relative;background:radial-gradient(ellipse at center,#081e31 0%,#05101c 65%,#060f19);min-height:400px}
-.scene:before,.scene:after,.halo,.ruler,canvas,.readout,.hud,video{position:absolute}
+.scene:before,.scene:after,.scene .halo,.ruler,canvas,.readout,.hud,video{position:absolute}
 .scene:before{content:'';inset:0;background:linear-gradient(#457baa18 1px,transparent 1px),linear-gradient(90deg,#457baa18 1px,transparent 1px);background-size:42px 42px;background-position:center;mask-image:radial-gradient(ellipse,black 40%,transparent)}
-.halo{top:47%;left:50%;transform:translate(-50%,-50%);height:72%;aspect-ratio:1;border:1px dashed #5297ae38;border-radius:100%;box-shadow:inset 0 0 80px #00789e16,0 0 45px #00b8fc08}
-.halo:after,.halo:before{content:'';border:1px solid #71aec21c;position:absolute;inset:-6%;border-radius:50%}
-.halo:before{inset:9%}
+.scene .halo{top:47%;left:50%;transform:translate(-50%,-50%);height:72%;aspect-ratio:1;border:1px dashed #5297ae38;border-radius:100%;box-shadow:inset 0 0 80px #00789e16,0 0 45px #00b8fc08}
+.scene .halo:after,.scene .halo:before{content:'';border:1px solid #71aec21c;position:absolute;inset:-6%;border-radius:50%}
+.scene .halo:before{inset:9%}
 .ruler{height:38%;width:10px;left:25px;top:29%;background:repeating-linear-gradient(0deg,#5590a6 0 1px,transparent 1px 10px);opacity:.52}
 .right{left:auto;right:25px}
 canvas{width:100%;height:100%;object-fit:contain;inset:0;top:-2%}
 .hud{top:22px;left:24px;right:24px;color:#aec2d6}
 .hud .dot{background:currentColor}
-video{display:none;right:18px;bottom:70px;width:22%;border:1px solid #527184;border-radius:9px;transform:scaleX(-1)}
-video.shown{display:block}
+.scene video{display:none;right:18px;bottom:70px;width:22%;border:1px solid #527184;border-radius:9px;transform:scaleX(-1)}
+.scene video.shown{display:block}
 .readout{bottom:0;left:0;right:0;gap:24px;padding:22px 25px 17px;background:linear-gradient(transparent,#060f1a 85%);font:500 25px var(--mono)}
 .readout div{white-space:nowrap}
 .readout svg{width:100%;height:40px;min-width:0}
