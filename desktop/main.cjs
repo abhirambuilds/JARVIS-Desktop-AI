@@ -13,8 +13,10 @@ if (smoke) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream')
 }
 let backend, win, service, quitting = false
-let standby = process.argv.includes('--standby')
+const standby = process.argv.includes('--standby')
 let tray
+let deskReady = false
+let pendingLaunch
 const root = path.resolve(__dirname, '..')
 
 function foreground() {
@@ -23,6 +25,16 @@ function foreground() {
   win.show()
   win.focus()
   win.webContents.send('desk-state','visible')
+}
+
+function handleLaunch(handsFree) {
+  if (!deskReady || !win || win.isDestroyed()) {
+    pendingLaunch = handsFree
+    return
+  }
+  if (!handsFree) return foreground()
+  ensureTray()
+  win.webContents.send('desk-state', 'arm')
 }
 
 function ensureTray() {
@@ -97,6 +109,15 @@ async function start() {
   })
   win.removeMenu()
   if (standby) ensureTray()
+  ipcMain.on('desk-ready', event => {
+    if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame) return
+    deskReady = true
+    if (pendingLaunch !== undefined) {
+      const handsFree = pendingLaunch
+      pendingLaunch = undefined
+      handleLaunch(handsFree)
+    }
+  })
   ipcMain.handle('desk-visibility',(event,visible)=>{
     if (!trusted(event.sender) || event.senderFrame!==win.webContents.mainFrame || typeof visible!=='boolean')
       throw Error('Invalid window request')
@@ -180,7 +201,8 @@ async function start() {
       foreground()
       win.webContents.send('voice-shortcut')
     })
-    if (!registered) console.warn('JARVIS could not register Ctrl+Shift+J.')
+    if (registered) app.once('will-quit', () => globalShortcut.unregister('Ctrl+Shift+J'))
+    else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
     const test = process.argv.includes('--standby') ? '../tests/standby-smoke.cjs' :
@@ -204,15 +226,11 @@ app.on('before-quit', event => {
   }).catch(console.error)
 })
 app.on('window-all-closed', () => app.quit())
-app.on('will-quit', () => globalShortcut.unregisterAll())
-if (!app.requestSingleInstanceLock()) app.quit()
+// A secondary launch can exit before Electron's ready event.
+if (!app.requestSingleInstanceLock()) app.exit(0)
 else {
   app.on('second-instance', (_event,args) => {
-    if (!args.includes('--standby')) return foreground()
-    standby=true
-    if (!win) return
-    ensureTray()
-    win.webContents.send('desk-state','arm')
+    handleLaunch(args.includes('--standby'))
   })
   app.whenReady().then(start).catch(fail)
 }

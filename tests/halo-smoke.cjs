@@ -1,7 +1,10 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs/promises')
 const path=require('node:path')
+const {execFile}=require('node:child_process')
+const {promisify}=require('node:util')
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const launch=promisify(execFile)
 module.exports=async function haloSmoke(win,app,root){
   const ui=src=>win.webContents.executeJavaScript(src,true)
   const shot=async name=>fs.writeFile(path.join(root,'tmp',name+'.png'),(await win.webContents.capturePage()).toPNG())
@@ -18,7 +21,10 @@ module.exports=async function haloSmoke(win,app,root){
     win.webContents.setAudioMuted(true)
     await until("document.querySelector('.reveal')")
     await require('./voice-input.cjs')(ui)
-    win.webContents.send('desk-state','arm')
+    // Exercise the same second-instance path as Start Hands-Free.cmd.
+    await launch(process.execPath, ['.', '--smoke', '--standby'], {
+      cwd:root, timeout:10000, windowsHide:true,
+    })
     await until("document.querySelector('[data-standby=standby]')")
     assert.equal(win.isVisible(),false)
     await say('Jarvis, wake up.')

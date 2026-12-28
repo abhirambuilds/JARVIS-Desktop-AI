@@ -16,6 +16,7 @@ declare global {
     jarvis: {
       save:(data:string)=>Promise<boolean>
       standby:boolean
+      deskReady:()=>void
       setVisible:(visible:boolean)=>Promise<void>
       onDeskState:(callback:(value:string)=>void)=>()=>void
       onMinimize:(cb:()=>void)=>void
@@ -167,6 +168,10 @@ function Root(){
     setScreen('reveal')
     setVoiceShortcut(value=>value+1)
   }),[])
+  const deskReady=reduced!==null
+  useEffect(()=>{
+    if(deskReady) window.jarvis.deskReady()
+  },[deskReady])
   if(reduced===null) return null
   if(screen==='lab') return <><button className="return-reveal" onClick={()=>setScreen('reveal')}>← JARVIS interface</button><App/></>
   if(screen==='routing') return <RoutingPanel onBack={()=>setScreen('reveal')}/>

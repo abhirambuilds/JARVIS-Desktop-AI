@@ -1,6 +1,7 @@
 const {contextBridge, ipcRenderer} = require('electron')
 contextBridge.exposeInMainWorld('jarvis', {
   standby: process.argv.includes('--jarvis-listener'),
+  deskReady: () => ipcRenderer.send('desk-ready'),
   setVisible: visible => ipcRenderer.invoke('desk-visibility',visible),
   onDeskState: callback => {
     const listener = (_,state) => callback(state)
