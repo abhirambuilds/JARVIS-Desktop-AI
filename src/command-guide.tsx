@@ -113,8 +113,8 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         </div>
         <div className="guide-group">
           <h3>Floating Capsule, Guide Mode &amp; Companion</h3>
-          {phrases(['Capsule mode','Exit capsule','Guide mode','Act mode','Show companion','Hide companion','What happened?','Step history'])}
-          <p className="guide-note">Capsule mode shrinks JARVIS to a floating pill with voice+text steering, step trail, privacy blacklist, safe-copy CSV/XLSX/JSON/TXT preview, and MCP ready bridge (`desktop/mcp.mjs`).</p>
+          {phrases(['Capsule mode','Exit capsule','Guide mode','Act mode','Show companion','Hide companion','Open notes','What happened?','Step history'])}
+          <p className="guide-note">“Open notes” launches the Phase 11 local PDF &amp; PPTX Reading Desk (voice: “page six”, “next slide”, “find capacitance”, “second occurrence”, “explain this line”, “bookmark”, “previous source”). Capsule holds steps, privacy blacklist, safe-copy CSV/XLSX preview, and MCP bridge (`desktop/mcp.mjs`).</p>
         </div>
         <div className="guide-group">
           <h3>Media Controls</h3>

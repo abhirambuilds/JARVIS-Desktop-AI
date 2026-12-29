@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   setCapsuleOverlay: (on,expanded)=>ipcRenderer.invoke('capsule-overlay',on,Boolean(expanded)),
   getPrivacy: ()=>ipcRenderer.invoke('privacy-get'),
   setPrivacy: state=>ipcRenderer.invoke('privacy-set',state),
+  pickDocument: ()=>ipcRenderer.invoke('doc-pick'),
   pickOfficeFile: ()=>ipcRenderer.invoke('office-pick-preview'),
   saveDrawing: data=>ipcRenderer.invoke('save-drawing',data),
   setStudyOverlay: on => ipcRenderer.invoke('study-overlay', on),

@@ -84,6 +84,7 @@ export const deskCommands = {
   showCompanion:['Show companion','show orb','companion orb','show sky orb','enable companion'],
   hideCompanion:['Hide companion','hide orb','close companion','disable companion'],
   clearHighlights:['Clear highlights','clear annotation','hide highlight','dismiss highlight'],
+  openNotes:['Open notes','reading desk','open reading desk','open pdf reader','open slide reader'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],
   preview: ['Show camera preview','show preview','show camera'],

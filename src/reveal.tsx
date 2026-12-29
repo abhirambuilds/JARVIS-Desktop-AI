@@ -8,6 +8,7 @@ import {LiveStudyNote} from './live-study-note'
 import {FloatingCapsule,type StepEntry} from './capsule'
 import {ScreenAnnotator,type ScreenAnnotation} from './screen-annotator'
 import {EntityCompanion} from './entity-companion'
+import {StudyReader} from './study-reader'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -64,6 +65,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [capsule,setCapsule]=useState(false)
   const [companion,setCompanion]=useState(false)
   const [annotation,setAnnotation]=useState<ScreenAnnotation|null>(null)
+  const [readerOpen,setReaderOpen]=useState(false)
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -146,6 +148,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='showCompanion'){setCompanion(true);return}
     if(key==='hideCompanion'){setCompanion(false);return}
     if(key==='clearHighlights'){setAnnotation(null);return}
+    if(key==='openNotes'){setReaderOpen(true);setGuide(false);return}
     if(key==='screen'){
       setLiveNote(null)
       if(v.status.pendingApproval)return
@@ -590,6 +593,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const study=selection&&voice.current&&<ScreenStudy key={selection.revision} initial={selection} close={()=>setSelection(null)} voice={voice.current}/>
   const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
+  const readerOverlay=readerOpen&&voice.current&&<StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
@@ -600,7 +604,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   )
   if(capsule && voice.current)return <div ref={shell} className="capsule-mode">
     <FloatingCapsule voice={voice.current} status={voiceStatus} steps={steps} companion={companion}
-      onToggleCompanion={()=>setCompanion(v=>!v)} onExit={()=>setCapsule(false)}/>
+      onToggleCompanion={()=>setCompanion(v=>!v)} onOpenNotes={()=>{setCapsule(false);setReaderOpen(true)}} onExit={()=>setCapsule(false)}/>
     {annotOverlay}
   </div>
   if(halo)return <div ref={shell} className={'reveal halo-mode '+voiceStatus.stage+(reduced?' reduced':'')}>
@@ -614,6 +618,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {study}
     {liveStudyNote}
     {annotOverlay}
+    {readerOverlay}
     {orbCompanion}
     {approvalCard}
   </div>
@@ -623,6 +628,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {study}
     {liveStudyNote}
     {annotOverlay}
+    {readerOverlay}
     {orbCompanion}
     {approvalCard}
     {mission.board}
@@ -635,6 +641,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         <button className="desk-toggle" title="Halo Mode · The Entity hands-free interface" onClick={()=>deskClick('halo')}><Video/>Halo Mode</button>
         <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||'Mission'}</span></button>
         <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>Capsule</button>
+        <button className="reader-toggle" title="Phase 11 Reading Desk · local PDF & PowerPoint reader" onClick={()=>setReaderOpen(true)}><ScanLine/>Notes</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>

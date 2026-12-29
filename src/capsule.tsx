@@ -26,6 +26,7 @@ export function FloatingCapsule({
   steps,
   companion,
   onToggleCompanion,
+  onOpenNotes,
   onExit,
 }:{
   voice:VoiceController
@@ -33,6 +34,7 @@ export function FloatingCapsule({
   steps:StepEntry[]
   companion:boolean
   onToggleCompanion:()=>void
+  onOpenNotes?:()=>void
   onExit:()=>void
 }){
   const [expanded,setExpanded]=useState(false)
@@ -175,6 +177,7 @@ export function FloatingCapsule({
         <button aria-pressed={tab==='steps'} onClick={()=>setTab('steps')}><History size={12}/> Steps ({steps.length})</button>
         <button aria-pressed={tab==='privacy'} onClick={()=>setTab('privacy')}><ShieldCheck size={12}/> Privacy ({privacy.enabled?'ON':'OFF'})</button>
         <button aria-pressed={tab==='office'} onClick={()=>setTab('office')}><FileSpreadsheet size={12}/> Files</button>
+        {onOpenNotes&&<button onClick={onOpenNotes}>Notes</button>}
         <button aria-pressed={companion} onClick={onToggleCompanion}><Sparkles size={12}/> Orb</button>
       </div>
 

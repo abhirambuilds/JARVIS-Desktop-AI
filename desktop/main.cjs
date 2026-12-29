@@ -250,6 +250,28 @@ async function start() {
     checkFrame(event)
     return {defaultKeywords:privacy.DEFAULT_BLOCKED_KEYWORDS,...privacy.saveBlacklist(app.getPath('userData'),state)}
   })
+  ipcMain.handle('doc-pick',async event=>{
+    checkFrame(event)
+    if(smoke)return null
+    const result=await dialog.showOpenDialog(win,{
+      title:'Open PDF or PowerPoint (read-only)',
+      properties:['openFile','dontAddToRecent'],
+      filters:[{name:'PDF and PowerPoint',extensions:['pdf','pptx','pptm','ppt']}],
+    })
+    if(result.canceled||!result.filePaths[0])return null
+    const file=result.filePaths[0]
+    if (!/^[a-z]:[\\/]/i.test(file)) throw Error('Choose a local drive.')
+    const sig=require('node:crypto').createHmac('sha256',pickerKey).update(file).digest('hex')
+    // Register with the authenticated loopback backend so renderer gets only an opaque grantId.
+    const res=await fetch(service.origin+'/docs/open',{
+      method:'POST',
+      headers:{Origin:service.origin,Authorization:'Bearer '+service.hash.slice(1),'Content-Type':'application/json'},
+      body:JSON.stringify({path:sig+':'+file}),
+    })
+    const data=await res.json()
+    if(!res.ok)throw Error(data.detail||'Could not open selected document.')
+    return data
+  })
   ipcMain.handle('office-pick-preview',async event=>{
     checkFrame(event)
     if(smoke)return null
@@ -511,7 +533,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
+    const test = process.env.JARVIS_READER_ONLY ? '../tests/reader-smoke.cjs' : process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)

@@ -26,6 +26,8 @@ from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
 from intent import ConversationContext, execute_intent, recognize_intent, validate_intent, StructuredIntent
 from approval import ApprovalEngine
+from doc_convert import converter_status
+from doc_store import DocumentStore
 from gesture_control import GestureControl
 from input_actions import available_actions, execute_input_action
 from office_tools import export_safe_copy, preview_file
@@ -33,6 +35,7 @@ from privacy import PrivacyBlacklist
 from study_vision import describe, locate_element, stream_screen_answer, validate_crop
 
 approvals = ApprovalEngine()
+doc_store = DocumentStore()
 gesture_control = GestureControl()
 
 
@@ -328,6 +331,54 @@ def picked_path(ticket):
     return path
 
 
+@app.post("/docs/open")
+async def docs_open(request: Request):
+    require_local_token(request)
+    try:
+        body = json.loads(await read_local_body(request, 4096))
+        ticket = body.get("path") if isinstance(body, dict) else None
+        if not isinstance(ticket, str):
+            raise ValueError("Select a local PDF, PPTX, or PPT file.")
+        return await asyncio.to_thread(doc_store.register_path, picked_path(ticket))
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.get("/docs/converter")
+async def docs_converter(request: Request):
+    require_local_token(request)
+    return converter_status()
+
+
+@app.get("/docs/{grant_id}/parsed")
+async def docs_parsed(grant_id: str, request: Request):
+    require_local_token(request)
+    try:
+        return doc_store.get_parsed(grant_id)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from None
+
+
+@app.get("/docs/{grant_id}/bytes")
+async def docs_bytes(grant_id: str, request: Request):
+    require_local_token(request)
+    try:
+        doc, data = await asyncio.to_thread(doc_store.get_bytes, grant_id)
+        mime = "application/pdf" if doc.ext == ".pdf" else "application/octet-stream"
+        return Response(data, media_type=mime, headers={"Cache-Control": "no-store"})
+    except (KeyError, FileNotFoundError) as exc:
+        raise HTTPException(404, str(exc)) from None
+
+
+@app.post("/docs/{grant_id}/release")
+async def docs_release(grant_id: str, request: Request):
+    require_local_token(request)
+    doc_store.release(grant_id)
+    return {"released": True}
+
+
 @app.post("/office/preview")
 async def office_preview(request: Request):
     require_local_token(request)
@@ -561,7 +612,7 @@ def quick_command(text):
                     r"skip opening|skip intro|skip startup|next track|previous track|play pause|toggle mute|"
                     r"study screen|show study panel|snap (?:left|right)|(?:un)?lock (?:the )?panel|center panel|reset (?:layout|workspace)|"
                     r"gesture tools|radial menu|air canvas|air keyboard|air mouse|presentation mode|media gestures|model gestures|window gestures|physics sandbox|air calculator|air synth|air theremin|gesture macros|desk gestures|"
-                    r"capsule mode|floating capsule|exit capsule|guide mode|hint mode|act mode|show companion|hide companion|what happened|step history|clear highlights|"
+                    r"capsule mode|floating capsule|exit capsule|guide mode|hint mode|act mode|show companion|hide companion|what happened|step history|clear highlights|open notes|reading desk|close notes|"
                     r"train gestures|gesture practice|practice gestures|right hand|left hand|calibrate (?:reach|hands)|"
                     r"show (?:keyboard|mouse) commands|show wireframe|solid model|(?:start|pause) turntable|(?:tilt|roll) model|"
                     r"(?:fine|standard|draft) layers|(?:light|standard|strong|solid) infill|zoom (?:into|out of) model|"

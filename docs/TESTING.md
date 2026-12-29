@@ -86,7 +86,8 @@ After building, close other JARVIS windows. Run one Electron smoke test at a tim
 | `JARVIS_WORKSPACE_ONLY=1` | Workspace commands, snap/lock, gesture trainer consent, virtual model preview/cancel, crop OCR and local tutor with a generated study screen. |
 | JARVIS_MISSION_ONLY=1 and JARVIS_TEST_VISION=1 | Unit conversion, guided study checklist and timers, capsule restore, a synthetic Settings label, camera tool switching through synthesized speech, then camera release. No live OS input. |
 | `JARVIS_STUDY_ONLY=1` *(+ `JARVIS_TEST_VISION=1`)* | Symbol uncertainty warnings, reset, single-click and keyword targeting, plus local `qwen3-vl:2b` diagram description and floating note with a generated image, follow-up and cancellation. |
+| `JARVIS_READER_ONLY=1` | Phase 11 Reading Desk opened from Normal mode and Capsule drawer, hit-test bounds, layout screenshot, and `Esc` close. |
 | `./tests/ocr-scenes.ps1` | Windows OCR on 20 generated problem text crops (`20/20` exact). |
-| `npm.cmd test` | 129 Node checks covering desk/speech corpus (234 cases), 42 Phase 06 journeys, 55 Phase 07 gesture sequences, Phase 08 ML audit/holdout, Phase 09 STL/OBJ/simulator regressions, and Phase 10 target/uncertainty checks. |
+| `npm.cmd test` | Node checks covering desk/speech corpus, Phase 06 journeys, Phase 07 gesture sequences, Phase 08 ML audit/holdout, Phase 09 STL/OBJ/simulator regressions, Phase 10 target/uncertainty checks, and Phase 11 document sessions/voice/20 selection fixtures. |
 
 Set a smoke flag with `$env:JARVIS_STUDY_ONLY='1'`, run `npm.cmd run smoke`, then clear the flag with `Remove-Item Env:JARVIS_STUDY_ONLY`. Never run two Electron smoke tests simultaneously or rebuild `dist/` while one is running. Use [tests/owner-trials.html](../tests/owner-trials.html) and the [owner checklist](OWNER-REVIEW.md) for real microphone, sign-in, webcam and screen selection trials.

@@ -1,0 +1,22 @@
+[
+  {"id":"p11-01","kind":"pdf-text","query":"capacitance","expectedPage":1,"duplicate":false,"uncertain":false,"pages":[{"index":1,"text":"An ideal capacitor stores charge proportional to voltage: capacitance C = Q / V."}]},
+  {"id":"p11-02","kind":"pdf-text","query":"kirchhoff","expectedPage":2,"duplicate":false,"uncertain":false,"pages":[{"index":1,"text":"Ohm's law relates voltage and current."},{"index":2,"text":"Kirchhoff's voltage law states the sum of drops around a loop is zero."}]},
+  {"id":"p11-03","kind":"pptx-slide","query":"passive sign","expectedPage":3,"duplicate":false,"uncertain":false,"pages":[{"index":1,"text":"Lecture 4 Title"},{"index":2,"text":"Ideal elements"},{"index":3,"text":"Using the passive sign convention, i = C dV/dt."}]},
+  {"id":"p11-04","kind":"duplicate-eq","query":"i = C dV/dt","expectedPage":null,"duplicate":true,"uncertain":false,"pages":[{"index":2,"text":"Linear capacitor: i = C dV/dt."},{"index":5,"text":"Example 2: i = C dV/dt during a 2 ms ramp."}]},
+  {"id":"p11-05","kind":"duplicate-term","query":"resonance","expectedPage":null,"duplicate":true,"uncertain":false,"pages":[{"index":4,"text":"Series resonance occurs when XL = XC."},{"index":7,"text":"Parallel resonance maximizes impedance."}]},
+  {"id":"p11-06","kind":"scan-ocr","query":"150 O","expectedPage":1,"duplicate":false,"uncertain":true,"text":"R = 150 O","context":"Resistor value from scan"},
+  {"id":"p11-07","kind":"scan-ocr","query":"uF","expectedPage":2,"duplicate":false,"uncertain":true,"text":"C = 10 uF, dV = 2V","context":"Scanned slide"},
+  {"id":"p11-08","kind":"formula-lost-exp","query":"x2","expectedPage":1,"duplicate":false,"uncertain":true,"text":"v(t) = 3t2 + 2t","context":"Equation"},
+  {"id":"p11-09","kind":"columns","query":"thevenin","expectedPage":6,"duplicate":false,"uncertain":false,"pages":[{"index":5,"text":"Norton equivalent current."},{"index":6,"text":"Left column: Thevenin equivalent voltage Vth.\nRight column: Load resistor RL."}]},
+  {"id":"p11-10","kind":"table","query":"copper","expectedPage":3,"duplicate":false,"uncertain":false,"pages":[{"index":3,"text":"Material | Resistivity\nCopper | 1.68e-8 ohm-m\nAluminum | 2.65e-8 ohm-m"}]},
+  {"id":"p11-11","kind":"diagram-note","query":"input arrow","expectedPage":4,"duplicate":false,"uncertain":false,"pages":[{"index":4,"text":"Block diagram: input arrow feeds low-pass RC filter stage."}]},
+  {"id":"p11-12","kind":"notes","query":"exam tip","expectedPage":5,"duplicate":false,"uncertain":false,"pages":[{"index":5,"text":"Speaker note: exam tip - check units before dividing."}]},
+  {"id":"p11-13","kind":"hidden-slide","query":"appendix","expectedPage":8,"duplicate":false,"uncertain":false,"pages":[{"index":8,"text":"Hidden appendix derivation of time constant tau = R * C."}]},
+  {"id":"p11-14","kind":"duplicate-symbol","query":"omega","expectedPage":null,"duplicate":true,"uncertain":false,"pages":[{"index":1,"text":"Angular frequency omega = 2 pi f."},{"index":3,"text":"Natural frequency omega = 1 / sqrt(LC)."}]},
+  {"id":"p11-15","kind":"pdf-text","query":"laplace","expectedPage":10,"duplicate":false,"uncertain":false,"pages":[{"index":9,"text":"Fourier series basics."},{"index":10,"text":"The Laplace transform converts differential equations to algebra."}]},
+  {"id":"p11-16","kind":"pdf-text","query":"entropy","expectedPage":12,"duplicate":false,"uncertain":false,"pages":[{"index":12,"text":"Second law: entropy of an isolated system never decreases."}]},
+  {"id":"p11-17","kind":"scan-ocr","query":"minus","expectedPage":2,"duplicate":false,"uncertain":true,"text":"Vout =  5 V / 2 ms","context":"Possible lost minus sign"},
+  {"id":"p11-18","kind":"missing","query":"quantum gravity","expectedPage":null,"duplicate":false,"uncertain":false,"pages":[{"index":1,"text":"Basic DC circuit analysis."}]},
+  {"id":"p11-19","kind":"pdf-text","query":"bernoulli","expectedPage":7,"duplicate":false,"uncertain":false,"pages":[{"index":7,"text":"Bernoulli equation relates pressure, velocity, and elevation."}]},
+  {"id":"p11-20","kind":"pptx-slide","query":"big-o","expectedPage":4,"duplicate":false,"uncertain":false,"pages":[{"index":4,"text":"Binary search runs in Big-O log n time on sorted arrays."}]}
+]

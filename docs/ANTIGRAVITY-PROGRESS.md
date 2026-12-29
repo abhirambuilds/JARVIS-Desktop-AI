@@ -1,0 +1,110 @@
+# JARVIS · Antigravity Execution Progress (Phases 11–20)
+
+- **Repository**: `https://github.com/abhirambuilds/JARVIS-Desktop-AI.git`
+- **Branch**: `main`
+- **Starting commit**: `e29369f`
+- **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
+- **Current / Next ID**: `12.01`
+
+| ID | Phase | Task Summary | Status | Evidence | Commit |
+| --- | --- | --- | --- | --- | --- |
+| 11.01 | 11 | Shared document session with stable source IDs, revision, page/slide, selection bounds, reading position | verified | `src/doc-session.ts`, `tests/phase11.test.mjs` (same-name disambiguation) | pending push |
+| 11.02 | 11 | Native file picker with opaque grants, signature checks, limits, read-only access | verified | `backend/doc_store.py`, `desktop/main.cjs`, `tests/test_phase11_docs.py` | pending push |
+| 11.03 | 11 | Local PDF renderer with packaged worker, selectable text, thumbnails, zoom, fit, rotation, search | verified | `src/pdf-viewer.tsx`, `scripts/prepare_pdf.cjs`, `npm run build` (pdfjs-dist@6.5.438) | pending push |
+| 11.04 | 11 | PPTX parser for slide order, headings, shapes, runs, tables, images, speaker notes | verified | `backend/pptx_reader.py`, `tests/test_phase11_docs.py` | pending push |
+| 11.05 | 11 | Local fidelity fallback for complex slides & legacy PPT guidance | verified | `backend/doc_convert.py` (LibreOffice absent; explicit export guidance) | pending push |
+| 11.06 | 11 | OCR/vision integration for image-only pages & diagrams + symbol correction | verified | `src/study-reader.tsx`, `src/study-checks.ts`, `UNCERTAIN=4/4` | pending push |
+| 11.07 | 11 | Side-by-side reader & tutor, resizable divider, context, bookmarks, undo selection, citations | verified | `src/study-reader.tsx`, `src/study-reader.css`, `tmp/reader-smoke.png` | pending push |
+| 11.08 | 11 | Voice navigation for reader & duplicate expression disambiguation | verified | `src/doc-voice.ts`, `tests/phase11.test.mjs` | pending push |
+| 11.09 | 11 | Normal/Halo/Capsule entry points, gesture scrolling, per-doc history, resource release | verified | `src/reveal.tsx`, `src/capsule.tsx`, `JARVIS_READER_ONLY=1` smoke pass | pending push |
+| 11.10 | 11 | 20 labeled selection fixtures (≥18/20 + uncertainty), Phase 11 closeout & push | verified | `PHASE11_SELECTIONS=20/20 UNCERTAIN=4/4`, 132 Node / 108 Python / 20 OCR | pending push |
+| 12.01 | 12 | Typed tutoring request bound to evidence, course, topic, attempt, question | pending | — | — |
+| 12.02 | 12 | Connect local tutor to reader & live note; hint/explain/derive/solve/check/simpler/shorter/repeat/similar | pending | — | — |
+| 12.03 | 12 | Constrained arithmetic/algebra, dimensional analysis, SI prefixes, tolerances | pending | — | — |
+| 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | pending | — | — |
+| 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | pending | — | — |
+| 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | pending | — | — |
+| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | pending | — | — |
+| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | pending | — | — |
+| 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | pending | — | — |
+| 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | pending | — | — |
+| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | pending | — | — |
+| 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | pending | — | — |
+| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | pending | — | — |
+| 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | pending | — | — |
+| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | pending | — | — |
+| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | pending | — | — |
+| 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | pending | — | — |
+| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | pending | — | — |
+| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | pending | — | — |
+| 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | pending | — | — |
+| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | pending | — | — |
+| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | pending | — | — |
+| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | pending | — | — |
+| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | pending | — | — |
+| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | pending | — | — |
+| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | pending | — | — |
+| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | pending | — | — |
+| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | pending | — | — |
+| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | pending | — | — |
+| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | pending | — | — |
+| 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | pending | — | — |
+| 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | pending | — | — |
+| 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | pending | — | — |
+| 15.04 | 15 | Review-bound handoffs avoiding sensitive URL query strings; prepared/entered/submitted states | pending | — | — |
+| 15.05 | 15 | Response collection / explicit import; untrusted code/proposal boundary | pending | — | — |
+| 15.06 | 15 | Isolated project workspace with path/size/archive/symlink protection & diff tree | pending | — | — |
+| 15.07 | 15 | Approval-bound change set with per-file accept/reject, conflict detection, rollback | pending | — | — |
+| 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | pending | — | — |
+| 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | pending | — | — |
+| 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | pending | — | — |
+| 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | pending | — | — |
+| 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | pending | — | — |
+| 16.03 | 16 | ChatGPT & Claude routines (2 each) | pending | — | — |
+| 16.04 | 16 | Gmail & WhatsApp routines (2 each) | pending | — | — |
+| 16.05 | 16 | File Explorer & VS Code routines (2 each) | pending | — | — |
+| 16.06 | 16 | Google Calendar & Chess.com routines (2 each) | pending | — | — |
+| 16.07 | 16 | Common window/app operations with unsaved-work & ambiguous-target protection | pending | — | — |
+| 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | pending | — | — |
+| 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | pending | — | — |
+| 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | pending | — | — |
+| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | pending | — | — |
+| 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | pending | — | — |
+| 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | pending | — | — |
+| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | pending | — | — |
+| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | pending | — | — |
+| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | pending | — | — |
+| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | pending | — | — |
+| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | pending | — | — |
+| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | pending | — | — |
+| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | pending | — | — |
+| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | pending | — | — |
+| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | pending | — | — |
+| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | pending | — | — |
+| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | pending | — | — |
+| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | pending | — | — |
+| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | pending | — | — |
+| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | pending | — | — |
+| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | pending | — | — |
+| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | pending | — | — |
+| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | pending | — | — |
+| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | pending | — | — |
+| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | pending | — | — |
+| 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | pending | — | — |
+| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | pending | — | — |
+| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | pending | — | — |
+| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | pending | — | — |
+| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | pending | — | — |
+| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | pending | — | — |
+| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | pending | — | — |
+| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | pending | — | — |
+| 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | pending | — | — |
+| 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | pending | — | — |
+| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | pending | — | — |
+| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | pending | — | — |
+| 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | pending | — | — |
+| 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | pending | — | — |
+| 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | pending | — | — |
+| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | pending | — | — |
+| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | pending | — | — |
+| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | pending | — | — |

@@ -59,6 +59,10 @@ function checkOcrSigns(text: string, out: string[]): void {
   if (/(?:1\s*[-−—–]\s*e\s*\^\s*\(\s*\+?\s*t\s*\/|e\s*\^\s*\(\s*\+\s*t\s*\/|\bexp\s*\(\s*\+?\s*t\s*\/\s*(?:tau|RC|T)\b)/i.test(text)) {
     addUnique(out, 'The exponential term has no minus sign — should the exponent be negative (e^(−t/…))?')
   }
+  // Double/extra gap immediately after "=" before a number may indicate a dropped unary minus sign from OCR
+  if (/=\s{2,}\d/.test(withoutPlaceholders)) {
+    addUnique(out, 'There is an extra gap after "=" before the value — verify whether a minus sign (−) was dropped.')
+  }
 }
 
 function checkSimilarGlyphs(text: string, context: string, out: string[]): void {

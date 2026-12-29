@@ -31,6 +31,7 @@ declare global {
       setCapsuleOverlay:(on:boolean,expanded?:boolean)=>Promise<void>
       getPrivacy:()=>Promise<{enabled:boolean;defaultKeywords:string[];customKeywords:string[]}>
       setPrivacy:(state:{enabled:boolean;customKeywords:string[]})=>Promise<{enabled:boolean;defaultKeywords:string[];customKeywords:string[]}>
+      pickDocument:()=>Promise<{grantId:string;sourceId:string;name:string;format:string;pageCount:number;warnings:string[];conversionMessage:string}|null>
       pickOfficeFile:()=>Promise<string|null>
       saveDrawing:(data:string)=>Promise<string>
       setStudyOverlay:(on:boolean)=>Promise<void>
