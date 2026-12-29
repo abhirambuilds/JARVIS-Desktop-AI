@@ -9,6 +9,7 @@ import {FloatingCapsule,type StepEntry} from './capsule'
 import {ScreenAnnotator,type ScreenAnnotation} from './screen-annotator'
 import {EntityCompanion} from './entity-companion'
 import {StudyReader} from './study-reader'
+import {GameRoom} from './game-room'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -66,6 +67,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [companion,setCompanion]=useState(false)
   const [annotation,setAnnotation]=useState<ScreenAnnotation|null>(null)
   const [readerOpen,setReaderOpen]=useState(false)
+  const [gamesOpen,setGamesOpen]=useState(false)
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -594,6 +596,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
   const readerOverlay=readerOpen&&voice.current&&<StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/>
+  const gamesOverlay=gamesOpen&&<GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
@@ -619,6 +622,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {liveStudyNote}
     {annotOverlay}
     {readerOverlay}
+    {gamesOverlay}
     {orbCompanion}
     {approvalCard}
   </div>
@@ -629,6 +633,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {liveStudyNote}
     {annotOverlay}
     {readerOverlay}
+    {gamesOverlay}
     {orbCompanion}
     {approvalCard}
     {mission.board}
@@ -642,6 +647,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||'Mission'}</span></button>
         <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>Capsule</button>
         <button className="reader-toggle" title="Phase 11 Reading Desk · local PDF & PowerPoint reader" onClick={()=>setReaderOpen(true)}><ScanLine/>Notes</button>
+        <button className="games-toggle" title="Phase 17 Offline Game Room · Tic-Tac-Toe, Four-in-a-Row & Chess" onClick={()=>setGamesOpen(true)}>Games</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>

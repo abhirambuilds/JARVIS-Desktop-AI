@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `17.01`
+- **Current / Next ID**: `18.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -68,16 +68,16 @@
 | 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | verified | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | pending push |
 | 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | verified | `PHASE16_UTTERANCES=130/130` | pending push |
 | 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | verified | `tests/phase16.test.mjs` (`22` routines total) | pending push |
-| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | pending | — | — |
-| 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | pending | — | — |
-| 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | pending | — | — |
-| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | pending | — | — |
-| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | pending | — | — |
-| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | pending | — | — |
-| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | pending | — | — |
-| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | pending | — | — |
-| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | pending | — | — |
-| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | pending | — | — |
+| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | verified | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | pending push |
+| 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | verified | `5,478` reachable states + hard AI block test | pending push |
+| 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | verified | Gravity, diagonal, forced win & block tests | pending push |
+| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | verified | `PERFT`: d1=20, d2=400, d3=8902, kiwi=48 | pending push |
+| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | verified | `src/game-room.tsx` + `fromFEN`/`toFEN` validation | pending push |
+| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | verified | `src/games/game-worker.ts` (`reqId` cancel guard) | pending push |
+| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | verified | `parseSpokenChessMove` + ambiguity rejection test | pending push |
+| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | verified | Keyboard/click/voice UI isolated from OS shortcuts | pending push |
+| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | verified | `localStorage` save/clocks/stats clear | pending push |
+| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | verified | `tests/phase17.test.mjs` | pending push |
 | 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | pending | — | — |
 | 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | pending | — | — |
 | 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | pending | — | — |
