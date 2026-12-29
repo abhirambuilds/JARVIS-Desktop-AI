@@ -1,14 +1,15 @@
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 import {
   ArrowLeft,BookOpen,Bookmark,ChevronLeft,ChevronRight,FileUp,
-  Maximize2,RotateCw,ScanLine,Search,Send,Undo2,Volume2,X,ZoomIn,ZoomOut,
+  Maximize2,RotateCw,ScanLine,Search,X,ZoomIn,ZoomOut,
 } from 'lucide-react'
 import {DocumentSessionManager,type DocSelection} from './doc-session'
 import {findOccurrences,parseReaderCommand,type SearchHit} from './doc-voice'
 import {studyWarnings} from './study-checks'
-import {studyPrompt} from './crop'
 import {routingApi,type RouteResult} from './routing'
 import {PdfViewer} from './pdf-viewer'
+import {TutorPanel} from './tutor-panel'
+import {buildTutorPrompt,type TutorMode} from './tutor-model'
 import type {VoiceController} from './voice'
 import './study-reader.css'
 
@@ -39,8 +40,6 @@ type ParsedDoc={
   warnings?:string[]
   conversionMessage?:string
 }
-
-const SYMBOLS=['μ','Ω','−','²','³','₀','₁','Δ','π','≈']
 
 function authHeaders(json=false){
   return {
@@ -219,7 +218,7 @@ export function StudyReader({
     }
   }
 
-  async function askTutor(q=question,speak=false){
+  async function askTutor(q=question,speak=false,mode:TutorMode='explain',attempt=''){
     const evidence=editedText.trim()||activeSlide?.text||activePdfMeta?.text||''
     if(!evidence){
       const msg='Select a line, equation, or slide first.'
@@ -235,17 +234,27 @@ export function StudyReader({
     abortRef.current=ctrl
     setBusy('Asking local tutor…');setAnswer('')
     const stream=speak?voice.createSpeechStream():null
-    const ctx=[
-      `Source: ${manager.breadcrumb()}`,
-      sel?.contextBefore?`Previous: ${sel.contextBefore}`:'',
-      sel?.contextAfter?`Next: ${sel.contextAfter}`:'',
-      activeSlide?.notes?`Speaker notes: ${activeSlide.notes.slice(0,300)}`:'',
-      sel?.figureCaption?`Figure: ${sel.figureCaption}`:'',
-    ].filter(Boolean).join('\n')
+    const prompt=buildTutorPrompt({
+      evidence,
+      sourceId:activeDoc?.sourceId||'',
+      breadcrumb:manager.breadcrumb(),
+      course:'',
+      topic:'',
+      mode,
+      learnerAttempt:attempt,
+      question:q,
+      assumptions:[
+        sel?.contextBefore?`Previous: ${sel.contextBefore}`:'',
+        sel?.contextAfter?`Next: ${sel.contextAfter}`:'',
+        activeSlide?.notes?`Speaker notes: ${activeSlide.notes.slice(0,300)}`:'',
+        sel?.figureCaption?`Figure: ${sel.figureCaption}`:'',
+      ].filter(Boolean),
+      verifiedSymbols:warnings.length===0,
+    })
     try{
       const result=await routingApi<RouteResult>(
         'run',
-        {mode:'study',offline:true,cloud_consent:false,public_excerpt:'',text:studyPrompt(evidence,ctx,q)},
+        {mode:'study',offline:true,cloud_consent:false,public_excerpt:'',text:prompt},
         ctrl.signal,
         partial=>{setAnswer(partial);stream?.(partial,false)},
       )
@@ -427,42 +436,24 @@ export function StudyReader({
           }}
         />
 
-        <aside className="sr-tutor">
-          <div className="sr-tutor-head">
-            <span>Selected evidence</span>
-            <button title="Undo selection" onClick={()=>{const p=manager.undoSelection();setSel(p);setEditedText(p?.text??'')}}><Undo2 size={12}/> Undo</button>
-          </div>
-          <textarea
-            value={editedText}
-            onChange={e=>setEditedText(e.target.value)}
-            placeholder="Highlight text in the PDF, click a slide block, or press OCR…"
-            aria-label="Selected evidence text"
-          />
-          <div className="sr-sym-bar">
-            {SYMBOLS.map(s=><button key={s} onClick={()=>setEditedText(t=>t+s)} title={`Insert ${s}`}>{s}</button>)}
-          </div>
-          {warnings.length>0&&<div className="sr-warn">{warnings[0]}</div>}
-
-          {hits.length>1&&<div className="sr-hits">
-            <strong>{hits.length} matches — pick one:</strong>
-            <div>{hits.slice(0,8).map(h=><button key={h.index} onClick={()=>{gotoPage(h.page);applySelection(h.snippet)}}>#{h.index} p.{h.page}: {h.snippet.slice(0,28)}</button>)}</div>
-          </div>}
-
-          <form className="sr-ask" onSubmit={e=>{e.preventDefault();void askTutor(question,true)}}>
-            <input value={question} onChange={e=>setQuestion(e.target.value)} aria-label="Question about selection"/>
-            <button type="submit" disabled={Boolean(busy)}><Send size={13}/> Ask</button>
-          </form>
-
-          <div className="sr-answer" aria-live="polite">
-            {answer||(busy||'Source-grounded explanation appears here. Say “Explain this line” or “Find capacitance”.')}
-          </div>
-          {answer&&<button className="sr-speak" onClick={()=>voice.speakPublic(answer.slice(0,400))}><Volume2 size={13}/> Read aloud</button>}
-
-          {sessionRecord && sessionRecord.bookmarks.length>0 && <div className="sr-bookmarks" data-v={bookmarksVersion}>
-            <strong>Bookmarks</strong>
-            {sessionRecord.bookmarks.map(bm=><button key={bm.id} onClick={()=>gotoPage(bm.page)}>p.{bm.page} · {bm.label}</button>)}
-          </div>}
-        </aside>
+        <TutorPanel
+          editedText={editedText}
+          onChangeEvidence={setEditedText}
+          breadcrumb={manager.breadcrumb()}
+          warnings={warnings}
+          hits={hits}
+          onSelectHit={h=>{gotoPage(h.page);applySelection(h.snippet)}}
+          onUndo={()=>{const p=manager.undoSelection();setSel(p);setEditedText(p?.text??'')}}
+          question={question}
+          onChangeQuestion={setQuestion}
+          answer={answer}
+          busy={busy}
+          onAsk={(q,mode,attempt,speak)=>{void askTutor(q,speak,mode,attempt)}}
+          onReadAloud={text=>voice.speakPublic(text)}
+          onStartFocus={()=>{void voice.runCommand('Start a study session')}}
+          bookmarks={bookmarksVersion>=0?(sessionRecord?.bookmarks??[]):[]}
+          onJumpBookmark={gotoPage}
+        />
       </div>
 
       <footer className="sr-foot">

@@ -167,7 +167,7 @@ export function LiveStudyNote({
         voice.speakPublic(lastAnswerRef.current)
         return true
       }
-      if(/^(?:what|why|how|who|where|when|explain|solve|tell me|can you|is this|is it|does|do|which|give|show|compare|simplify|make it shorter|shorter|repeat)\b/.test(words)
+      if(/^(?:what|why|how|who|where|when|explain|solve|derive|hint|give me a hint|check my answer|similar problem|make it simpler|simpler|make it shorter|shorter|tell me|can you|is this|is it|does|do|which|give|show|compare|simplify|repeat)\b/.test(words)
         && !/^(?:what time|what is today|what s today|what day|show commands|show app|show task|show halo|open |close |minimize |maximize |restore |scroll )/.test(words)){
         void askScreen(raw,shotRef.current,true)
         return true

@@ -1,0 +1,31 @@
+{
+  "complete": [
+    { "id": "n01", "topic": "circuits", "question": "A 10 uF capacitor has a linear voltage rise from 5 V to 7 V over 2 ms. What is the current in mA?", "expected": 10, "unit": "mA", "tol": 0.03 },
+    { "id": "n02", "topic": "circuits", "question": "A 220 ohm resistor carries 50 mA. What is the voltage drop across it in V?", "expected": 11, "unit": "V", "tol": 0.03 },
+    { "id": "n03", "topic": "circuits", "question": "Two resistors of 100 ohm and 100 ohm are in parallel. What is the equivalent resistance in ohm?", "expected": 50, "unit": "ohm", "tol": 0.03 },
+    { "id": "n04", "topic": "circuits", "question": "A 12 V source drives a 4 ohm resistor. How much power is dissipated in W?", "expected": 36, "unit": "W", "tol": 0.03 },
+    { "id": "n05", "topic": "circuits", "question": "What is the charge stored on a 5 uF capacitor charged to 12 V, in uC?", "expected": 60, "unit": "uC", "tol": 0.03 },
+    { "id": "n06", "topic": "circuits", "question": "What is the time constant tau = R * C for R = 2 kohm and C = 5 uF, in ms?", "expected": 10, "unit": "ms", "tol": 0.03 },
+    { "id": "n07", "topic": "circuits", "question": "An ideal 10 uF capacitor holds a constant steady DC voltage of 5 V. What is the steady-state current in A?", "expected": 0, "unit": "A", "tol": 0.01 },
+    { "id": "n08", "topic": "circuits", "question": "Three resistors of 15 ohm, 25 ohm, and 60 ohm are in series. What is the total resistance in ohm?", "expected": 100, "unit": "ohm", "tol": 0.03 },
+    { "id": "n09", "topic": "mechanics", "question": "A 5 kg object accelerates at 3 m/s^2. What is the net force in N?", "expected": 15, "unit": "N", "tol": 0.03 },
+    { "id": "n10", "topic": "mechanics", "question": "Calculate the kinetic energy of a 4 kg mass moving at 5 m/s, in J.", "expected": 50, "unit": "J", "tol": 0.03 },
+    { "id": "n11", "topic": "mechanics", "question": "A force of 40 N pushes a box 6 m along the direction of the force. What is the work done in J?", "expected": 240, "unit": "J", "tol": 0.03 },
+    { "id": "n12", "topic": "mechanics", "question": "A 200 N force acts uniformly over an area of 0.5 m^2. What is the pressure in Pa?", "expected": 400, "unit": "Pa", "tol": 0.03 },
+    { "id": "n13", "topic": "mechanics", "question": "A car moves at 72 km/h. What is its speed in m/s?", "expected": 20, "unit": "m/s", "tol": 0.03 },
+    { "id": "n14", "topic": "mechanics", "question": "A wave has frequency 50 Hz. What is its period in ms?", "expected": 20, "unit": "ms", "tol": 0.03 },
+    { "id": "n15", "topic": "thermodynamics", "question": "A heat engine absorbs 800 J and rejects 600 J. What is the net work output in J?", "expected": 200, "unit": "J", "tol": 0.03 },
+    { "id": "n16", "topic": "thermodynamics", "question": "A closed system receives 300 J of heat and does 120 J of work. What is the change in internal energy in J?", "expected": 180, "unit": "J", "tol": 0.03 },
+    { "id": "n17", "topic": "calculus", "question": "What is the derivative of f(x) = 5x^2 + 3x evaluated at x = 2?", "expected": 23, "unit": "", "tol": 0.02 },
+    { "id": "n18", "topic": "calculus", "question": "What is the definite integral of 2x from x = 0 to x = 4?", "expected": 16, "unit": "", "tol": 0.02 },
+    { "id": "n19", "topic": "engineering-math", "question": "What is the determinant of the 2x2 matrix [[5, 3], [2, 4]]?", "expected": 14, "unit": "", "tol": 0.02 },
+    { "id": "n20", "topic": "engineering-math", "question": "What is the Euclidean magnitude of vector (6, 8)?", "expected": 10, "unit": "", "tol": 0.02 }
+  ],
+  "incomplete": [
+    { "id": "inc01", "question": "A 10 uF capacitor voltage rises linearly from 5 V to 7 V. Find the numerical current in mA.", "missing": "time interval / duration" },
+    { "id": "inc02", "question": "Find the current through a resistor connected to a 12 V battery.", "missing": "resistance value" },
+    { "id": "inc03", "question": "Compute the kinetic energy of a car moving at 20 m/s.", "missing": "mass" },
+    { "id": "inc04", "question": "Calculate the pressure exerted by a 100 N force.", "missing": "area" },
+    { "id": "inc05", "question": "Find the force needed to accelerate a block at 4 m/s^2.", "missing": "mass" }
+  ]
+}

@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `12.01`
+- **Current / Next ID**: `13.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -18,16 +18,16 @@
 | 11.08 | 11 | Voice navigation for reader & duplicate expression disambiguation | verified | `src/doc-voice.ts`, `tests/phase11.test.mjs` | pending push |
 | 11.09 | 11 | Normal/Halo/Capsule entry points, gesture scrolling, per-doc history, resource release | verified | `src/reveal.tsx`, `src/capsule.tsx`, `JARVIS_READER_ONLY=1` smoke pass | pending push |
 | 11.10 | 11 | 20 labeled selection fixtures (≥18/20 + uncertainty), Phase 11 closeout & push | verified | `PHASE11_SELECTIONS=20/20 UNCERTAIN=4/4`, 132 Node / 108 Python / 20 OCR | pending push |
-| 12.01 | 12 | Typed tutoring request bound to evidence, course, topic, attempt, question | pending | — | — |
-| 12.02 | 12 | Connect local tutor to reader & live note; hint/explain/derive/solve/check/simpler/shorter/repeat/similar | pending | — | — |
-| 12.03 | 12 | Constrained arithmetic/algebra, dimensional analysis, SI prefixes, tolerances | pending | — | — |
-| 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | pending | — | — |
-| 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | pending | — | — |
-| 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | pending | — | — |
-| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | pending | — | — |
-| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | pending | — | — |
-| 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | pending | — | — |
-| 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | pending | — | — |
+| 12.01 | 12 | Typed tutoring request bound to evidence, course, topic, attempt, question | verified | `src/tutor-model.ts`, `tests/phase12.test.mjs` | pending push |
+| 12.02 | 12 | Connect local tutor to reader & live note; hint/explain/derive/solve/check/simpler/shorter/repeat/similar | verified | `src/tutor-panel.tsx`, `src/study-reader.tsx`, `src/live-study-note.tsx` | pending push |
+| 12.03 | 12 | Constrained arithmetic/algebra, dimensional analysis, SI prefixes, tolerances | verified | `src/engineering-math.ts`, `tests/phase12.test.mjs` | pending push |
+| 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | verified | `src/tutor-panel.tsx`, `src/tutor-model.ts` | pending push |
+| 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | verified | `src/practice-bank.ts` (6 topics), `tests/phase12.test.mjs` | pending push |
+| 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | verified | `src/practice-bank.ts`, `src/tutor-panel.tsx` (edit/delete/export) | pending push |
+| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | verified | `src/practice-bank.ts` (`ExamSession`), `tests/phase12.test.mjs` | pending push |
+| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | verified | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | pending push |
+| 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | pending push |
+| 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | pending push |
 | 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | pending | — | — |
 | 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | pending | — | — |
 | 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | pending | — | — |

@@ -24,12 +24,14 @@ module.exports = async function readerSmoke(win, app, root) {
     // Open Reading Desk from Normal mode header button
     await ui("document.querySelector('.reader-toggle').click()")
     await until("document.querySelector('.sr-shell')")
-    await wait(300)
-    const layout = await ui("(()=>{const el=document.querySelector('.sr-shell');const r=el.getBoundingClientRect();const mid=document.elementFromPoint(Math.round(window.innerWidth/2),Math.round(window.innerHeight/2));return {w:r.width,h:r.height,vw:window.innerWidth,vh:window.innerHeight,hitInside:el.contains(mid),hasOpen:Boolean([...el.querySelectorAll('button')].find(b=>/open pdf/i.test(b.innerText))),hasClose:Boolean(el.querySelector('[aria-label=\"Close Reading Desk\"]'))}})()")
+    await ui("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    await wait(500)
+    const layout = await ui("(()=>{const el=document.querySelector('.sr-shell');const r=el.getBoundingClientRect();const mid=document.elementFromPoint(Math.round(window.innerWidth/2),Math.round(window.innerHeight/2));return {w:r.width,h:r.height,vw:window.innerWidth,vh:window.innerHeight,hitInside:el.contains(mid),hasOpen:Boolean([...el.querySelectorAll('button')].find(b=>/open pdf/i.test(b.innerText))),hasClose:Boolean(el.querySelector('[aria-label=\"Close Reading Desk\"]')),hasTutorTabs:Boolean(el.querySelector('.tp-tabs'))}})()")
     assert.ok(layout.w > 300 && layout.h > 250 && layout.w <= layout.vw + 2 && layout.h <= layout.vh + 2, JSON.stringify(layout))
     assert.equal(layout.hitInside, true, 'Center of viewport must hit Reading Desk: ' + JSON.stringify(layout))
     assert.equal(layout.hasOpen, true)
     assert.equal(layout.hasClose, true)
+    assert.equal(layout.hasTutorTabs, true)
     await shot('reader-smoke')
 
     // Escape closes Reading Desk

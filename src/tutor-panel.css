@@ -1,0 +1,28 @@
+.tp-root{gap:7px}
+.tp-tabs{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:6px;border-bottom:1px solid rgba(90,215,255,.2)}
+.tp-tabs button[aria-pressed="true"],.tp-modes button[aria-pressed="true"],.tp-row-wrap button[aria-pressed="true"]{border-color:#7bf4ff;background:rgba(18,92,130,.92);color:#fff}
+.tp-modes{display:flex;flex-wrap:wrap;gap:4px}
+.tp-modes button{font-size:11px !important;padding:2px 7px !important;min-height:24px !important}
+.tp-attempt{width:100%;height:30px;padding:0 9px;border-radius:8px;border:1px solid rgba(90,210,255,.28);background:rgba(2,10,20,.8);color:#e9fbff;font-size:12px;box-sizing:border-box}
+.tp-blk{margin-bottom:6px}
+.tp-quote{padding:5px 8px;border-left:2px solid #59e3ff;background:rgba(12,48,74,.45);font-size:12px}
+.tp-assump{padding:5px 8px;border-left:2px solid #8ea8c2;background:rgba(20,34,50,.45);font-size:12px}
+.tp-uncert{padding:5px 8px;border-left:2px solid #f7c06a;background:rgba(70,44,10,.4);color:#ffe2a8;font-size:12px}
+.tp-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.tp-row-wrap{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.tp-card{padding:9px 11px;border-radius:10px;border:1px solid rgba(90,215,255,.22);background:rgba(4,16,30,.72);display:flex;flex-direction:column;gap:5px;font-size:12px}
+.tp-card h4{margin:0;color:#8cf2ff;font-size:13px}
+.tp-card p{margin:0;line-height:1.4}
+.tp-card input,.tp-card textarea{width:100%;padding:6px 8px;border-radius:7px;border:1px solid rgba(90,210,255,.3);background:rgba(2,10,20,.86);color:#fff;font-size:12px;box-sizing:border-box}
+.tp-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tp-card-head span{display:flex;gap:4px}
+.tp-claims{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:11.5px}
+.tp-claims li{display:flex;align-items:center;gap:4px;color:#ffd89b}
+.tp-claims li.ok{color:#86f5c9}
+.tp-final{color:#8ef8cf;font-weight:600}
+.tp-ok{padding:5px 8px;border-radius:7px;background:rgba(12,72,54,.55);color:#9bf8d2;font-size:12px}
+.tp-ok-txt{color:#8cf5c8}
+.tp-err-txt{color:#ffaf95}
+.tp-hint{color:#9ceaff;font-style:italic}
+.tp-pre{margin:0;white-space:pre-wrap;font:12px/1.4 var(--mono,monospace);color:#dff8ff}
+.tp-muted{color:#9bc4d8;font-size:12px;margin:0}
