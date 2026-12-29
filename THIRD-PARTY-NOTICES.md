@@ -1,0 +1,20 @@
+# Third-Party Notices & Dependency Licenses
+
+This local-first desktop assistant bundles or references open-source packages under their respective licenses. Models and installers are kept outside Git.
+
+| Component | License | Role |
+| --- | --- | --- |
+| `electron` | MIT | Windows desktop shell, IPC isolation, tray, DPAPI `safeStorage` |
+| `react`, `react-dom` | MIT | Renderer UI |
+| `vite` | MIT | Build tooling & dev bundler |
+| `three` | MIT | Orbital opening, Entity shader, 3D model inspection |
+| `lucide-react` | ISC | Interface icons |
+| `pdfjs-dist` (`6.5.438`) | Apache-2.0 | Local worker PDF rendering & selectable text layer |
+| `pypdf` (`7.4.2`) | BSD-3-Clause | PDF inspection, page counting, encryption check |
+| `fastapi`, `uvicorn`, `pydantic`, `httpx` | MIT / BSD-3 | Authenticated loopback local service |
+| `psutil`, `numpy`, `openpyxl` | BSD-3 / MIT | System telemetry, math, safe read-only office preview |
+| `Sukeesh/Jarvis` unit table excerpt | MIT | Length/speed conversion factors (`public/Sukeesh-Jarvis-LICENSE.txt`) |
+| `faster-whisper`, `Silero VAD`, `Parakeet CTC`, `Kokoro ONNX` | MIT / Apache-2.0 | Local offline speech detection, STT, and TTS (downloaded via setup) |
+| `Ollama` / `Qwen3` (`qwen3:4b`, `qwen3-vl:2b`) | MIT / Apache-2.0 | Local offline text and vision inference (installed separately) |
+
+Optional Groq cloud routing requires an explicit user-provided key stored outside the repository and explicit per-request sharing approval.

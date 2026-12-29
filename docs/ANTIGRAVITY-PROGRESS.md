@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `20.01`
+- **Current / Next ID**: `COMPLETE (pending owner review & release sign-off)`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -98,13 +98,13 @@
 | 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | verified | `ApprovalEngine` + Phase 14/15/18/19 suites | pending push |
 | 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | verified | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | pending push |
 | 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | verified | `docs/PHASE-19.md` | pending push |
-| 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | pending | — | — |
-| 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | pending | — | — |
-| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | pending | — | — |
-| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | pending | — | — |
-| 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | pending | — | — |
-| 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | pending | — | — |
-| 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | pending | — | — |
-| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | pending | — | — |
-| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | pending | — | — |
-| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | pending | — | — |
+| 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | verified | `scripts/build_rc.ps1` (`rc-manifest.json` separated dirs) | pending push |
+| 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | verified | `scripts/build_rc.ps1`, `THIRD-PARTY-NOTICES.md` | pending push |
+| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | verified | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | pending push |
+| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | verified | Preserves `--enable-wake-at-login`, `%APPDATA%\JARVIS` untouched | pending push |
+| 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | verified | `%LOCALAPPDATA%\Jarvis\rc\jarvis-rc-0.1.0` (`65` files, unsigned) | pending push |
+| 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | owner test | Repeatable checklist in `docs/PHASE-20.md` | pending push |
+| 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | verified | `scripts/create_demo_workspace.py` (`%TEMP%\jarvis-demo-workspace`) | pending push |
+| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | verified | `docs/DEMO-SCRIPTS.md` | pending push |
+| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | verified | `README.md`, `THIRD-PARTY-NOTICES.md` | pending push |
+| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | verified | `docs/ANTIGRAVITY-FINAL-HANDOFF.md` | pending push |
