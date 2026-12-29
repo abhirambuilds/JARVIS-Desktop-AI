@@ -197,6 +197,7 @@ export class VoiceController {
   gameChoice:'chess'|'c4'|'ttt'='chess'
   sharedGame=false
   onLocateElement:((target:string)=>Promise<string|null>)|null=null
+  onClearHistory:(()=>void)|null=null
   onStep:((status:'running'|'done'|'guide'|'blocked'|'cancelled',title:string)=>void)|null=null
   private recentSteps:{status:string;title:string;at:string}[]=[]
   private logStep(status:'running'|'done'|'guide'|'blocked'|'cancelled',title:string){
@@ -888,6 +889,12 @@ export class VoiceController {
       }
       this.invalidateReview()
     }
+    if(!pending&&/^(?:clear|erase) (?:action |step |recent )?history$/.test(words)){
+      this.recentSteps=[];this.onClearHistory?.()
+      this.patch({heard:text,reply:'Recent steps cleared.'})
+      if(this.status.mic)this.listen(true)
+      return
+    }
     if (/^(?:what happened|last step|what did you do|step history|recent steps)$/.test(words)) {
       const recap = this.recentSteps.length
         ? this.recentSteps.slice(0, 3).map(s => `${s.status}: ${s.title}`).join('. ')
@@ -903,7 +910,7 @@ export class VoiceController {
     if (locateMatch && this.onLocateElement && !this.status.pendingApproval) {
       const target = (locateMatch[1]||locateMatch[2]).trim()
       if (target && target.length <= 120) {
-        this.logStep('guide', `Locate on screen: ${target}`)
+        this.logStep('guide','Locate on screen')
         this.patch({heard: text, stage: 'processing'})
         const hint=await this.onLocateElement(target)
         if(hint){
@@ -918,7 +925,7 @@ export class VoiceController {
     const local=missionCommand(text)
     if(local&&this.onMission&&!this.status.pendingApproval){
       const msg=await this.onMission(local)
-      this.logStep('done',msg)
+      this.logStep('done','Mission control updated')
       this.patch({heard:text,reply:msg,stage:this.status.mic?'listening':'off'})
       this.timing()
       if(!typed)await this.speak(msg)
@@ -1059,7 +1066,7 @@ export class VoiceController {
     }
     const turn=this.tasks.turn(text,this.status.previewActions)
     if(turn){
-      this.logStep(turn.review ? 'guide' : 'done', turn.message)
+      this.logStep(turn.review ? 'guide' : 'done', turn.review?'Review requested':'Draft step')
       let message=turn.message
       if(turn.review){
         const version=++this.reviewVersion
@@ -1295,6 +1302,7 @@ export class VoiceController {
         player.onplaying=()=>{
           if(this.player!==player)return
           const audioLatency=this.speechEnd ? Math.round(performance.now()-this.speechEnd) : undefined
+          if(audioLatency!=null)this.telemetry.record('voice-audio',audioLatency)
           this.speechEnd=0
           cancelAnimationFrame(this.levelRaf)
           this.levelRaf=requestAnimationFrame(tickLevel)

@@ -88,16 +88,16 @@
 | 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | owner test | Tested in `tests/phase18.test.mjs` | 0febac6 |
 | 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | owner test | Tested in `tests/phase18.test.mjs` | 0febac6 |
 | 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | owner test | `tests/phase18.test.mjs` | 0febac6 |
-| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | verified | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | 9bb0c6a |
-| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | verified | `CORPUS_CASES=234 FALSE_POSITIVES=0` | 9bb0c6a |
+| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | owner test | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | 9bb0c6a |
+| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | owner test | `CORPUS_CASES=234 FALSE_POSITIVES=0` | 9bb0c6a |
 | 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | owner test | Simulated journeys pass; real laptop mic/tray pending owner | 9bb0c6a |
-| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | verified | `PHASE19_SOAK` + `PHASE-12` CPU latencies recorded | 9bb0c6a |
-| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | verified | Direct deterministic paths + `/api/chat think:false` (4× faster) | 9bb0c6a |
-| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | verified | 200-cycle soak, `148` Node + `120` Python + `READER` smoke | 9bb0c6a |
-| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | verified | HMAC tickets, DPAPI, injection sanitize, secret block, no URL leak | 9bb0c6a |
-| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | verified | `ApprovalEngine` + Phase 14/15/18/19 suites | 9bb0c6a |
-| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | verified | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | 9bb0c6a |
-| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | verified | `docs/PHASE-19.md` | 9bb0c6a |
+| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | owner test | `PHASE19_SOAK` + `PHASE-12` CPU latencies recorded | 9bb0c6a |
+| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | owner test | Direct deterministic paths + `/api/chat think:false` (4× faster) | 9bb0c6a |
+| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | owner test | 200-cycle soak, `148` Node + `120` Python + `READER` smoke | 9bb0c6a |
+| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | owner test | HMAC tickets, DPAPI, injection sanitize, secret block, no URL leak | 9bb0c6a |
+| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | owner test | `ApprovalEngine` + Phase 14/15/18/19 suites | 9bb0c6a |
+| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | owner test | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | 9bb0c6a |
+| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | owner test | `docs/PHASE-19.md` | 9bb0c6a |
 | 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | verified | `scripts/build_rc.ps1` (`rc-manifest.json` separated dirs) | b487be8 |
 | 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | verified | `scripts/build_rc.ps1`, `THIRD-PARTY-NOTICES.md` | b487be8 |
 | 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | verified | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | b487be8 |
@@ -142,3 +142,7 @@ Game Room accepts spoken moves, game choice, pause, resume, shared device, diffi
 ### Independent follow-up · 18
 
 Workday and study presets use the task runner and a picker. The timeline records launch acknowledgements only. Check the target windows yourself. Pause takes effect between steps. Stop cannot undo an open request already issued. Recovery preserves uncertainty and refuses automatic replay. The email, coding and revision workflows remain synthetic integration tests. No persistent journal is enabled.
+
+### Independent follow-up · 19
+
+The local vision test read both INPUT and OUTPUT on a synthetic diagram, answered the follow-up and passed repeat, interruption, review cancellation, listening and window restoration. Speech in this test uses injected fixtures. The latest test suite passed 154 Node and 122 Python cases plus 20/20 OCR scenes. Live accent accuracy, the 2–3 second speech target and long device soak remain unmeasured. Say clear history to remove recent step summaries. Clear timings resets the local session samples.

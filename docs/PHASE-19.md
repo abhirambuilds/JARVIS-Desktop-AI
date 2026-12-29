@@ -37,3 +37,7 @@
 - Local `qwen3:4b` CPU alone trades off complete numerical accuracy vs `status='missing'` recall (see `docs/PHASE-12.md`); pairing with `engineering-math.ts` catches unit/prefix errors.
 - LibreOffice is absent on this laptop, so legacy `.ppt` decks display PowerPoint export guidance.
 - Real microphone acoustics, physical webcam drops, and live signed-in browser windows require owner review using `tests/owner-trials.html` and `docs/OWNER-REVIEW.md`.
+
+### Independent follow-up · 19
+
+The local vision test read both INPUT and OUTPUT on a synthetic diagram, answered the follow-up and passed repeat, interruption, review cancellation, listening and window restoration. Speech in this test uses injected fixtures. The latest test suite passed 154 Node and 122 Python cases plus 20/20 OCR scenes. Live accent accuracy, the 2–3 second speech target and long device soak remain unmeasured. Say clear history to remove recent step summaries. Clear timings resets the local session samples.

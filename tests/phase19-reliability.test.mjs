@@ -59,3 +59,13 @@ test('Phase 19.01/19.04/19.09 mixed workload soak keeps bounded memory and measu
   const chessMs = performance.now() - tc
   console.log(`PHASE19_SOAK mixedMedian=${stats.medianMs}ms mixedP95=${stats.p95Ms}ms chessPerft2=${chessMs.toFixed(2)}ms`)
 })
+
+test('separate speech and text samples, correct even median, finite values and reset',()=>{
+  const ring=new TelemetryRing()
+  ring.record('voice-audio',3000);ring.record('voice-audio',1000)
+  ring.record('voice-text',200);ring.record('voice-text',NaN)
+  assert.equal(ring.summary('voice-audio').medianMs,2000)
+  assert.equal(ring.summary('voice-text').failureCount,1)
+  ring.clear()
+  assert.equal(ring.summary().count,0)
+})

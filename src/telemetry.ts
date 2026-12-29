@@ -17,6 +17,7 @@ export class TelemetryRing {
   }
 
   record(stage: string, ms: number, ok = true): TimingSample {
+    if(!Number.isFinite(ms)||ms<0){ms=0;ok=false}
     const sample: TimingSample = {
       reqId: `r${++this.seq}`,
       stage,
@@ -34,7 +35,8 @@ export class TelemetryRing {
     const filtered = stage ? this.samples.filter(s => s.stage === stage) : this.samples
     if (!filtered.length) return { count: 0, medianMs: 0, p95Ms: 0, failureCount: 0 }
     const vals = filtered.map(s => s.ms).sort((a, b) => a - b)
-    const medianMs = vals[Math.floor((vals.length - 1) * 0.5)]
+    const mid=Math.floor(vals.length/2)
+    const medianMs=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2
     const p95Ms = vals[Math.min(vals.length - 1, Math.ceil(vals.length * 0.95) - 1)]
     return {
       count: filtered.length,

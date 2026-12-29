@@ -66,6 +66,8 @@ export class FocusClock {
 }
 export function percentile(values:number[],q:number){
   if(!values.length)return '—'
-  const v=[...values].sort((a,b)=>a-b)[Math.ceil(q*values.length)-1]
+  const sorted=[...values].sort((a,b)=>a-b)
+  const mid=Math.floor(sorted.length/2)
+  const v=q===.5&&sorted.length%2===0?(sorted[mid-1]+sorted[mid])/2:sorted[Math.max(0,Math.min(sorted.length-1,Math.ceil(q*sorted.length)-1))]
   return (v/1000).toFixed(2)+' s'
 }

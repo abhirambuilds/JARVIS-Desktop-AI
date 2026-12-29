@@ -18,7 +18,7 @@ function Trace({title,values}:{title:string;values:number[]}){
   return <section className="mc-trace"><label>{title}</label><strong>{percentile(values,.5)}</strong>
     <div>{Array.from({length:16},(_,i)=>values[values.length-16+i]).map((ms,i)=>
       <i key={i} title={ms==null?'':ms+' ms'} style={{height:ms==null?2:Math.max(3,ms*38/max),opacity:ms==null?.16:1}}/>)}</div>
-    <small>Median · {values.length} samples　 P90 {percentile(values,.9)}</small></section>
+    <small>Median · {values.length} samples　 P95 {percentile(values,.95)}</small></section>
 }
 
 export function useMission(status:VoiceStatus,voice:{current:VoiceController|null},show:()=>void){
@@ -125,7 +125,7 @@ export function useMission(status:VoiceStatus,voice:{current:VoiceController|nul
         <div className="mc-plan">{plan.map(p=><small key={p}><Check/>{p}</small>)}</div>
       </section></div>
       <div className="mc-traces"><Activity/><Trace title="First response" values={times}/><Trace title="Speech onset" values={audio}/></div>
-      <footer role="status"><ChevronRight/>{note}</footer>
+      <footer role="status"><button onClick={()=>{voice.current?.telemetry.clear();setTimes([]);setAudio([])}}>Clear timings</button><ChevronRight/>{note}</footer>
     </div>
   </div>
   return {board,run,reveal,close:()=>setOpen(false),open,clockText:clock.total?duration(left):''}

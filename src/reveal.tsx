@@ -285,6 +285,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     })
     voice.current = controller
     controller.onMission=action=>missionRef.current.run(action)
+    controller.onClearHistory=()=>setSteps([])
     controller.onStep = (status, title) => {
       const at = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})
       setSteps(prev => [{id: ++stepSeq.current, at, status, title}, ...prev].slice(0, 20))
