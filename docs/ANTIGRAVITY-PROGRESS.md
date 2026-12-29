@@ -24,8 +24,8 @@
 | 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | verified | `src/tutor-panel.tsx`, `src/tutor-model.ts` | 4dbe117 |
 | 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | verified | `src/practice-bank.ts` (6 topics), `tests/phase12.test.mjs` | 4dbe117 |
 | 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | verified | `src/practice-bank.ts`, `src/tutor-panel.tsx` (edit/delete/export) | 4dbe117 |
-| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | verified | `src/practice-bank.ts` (`ExamSession`), `tests/phase12.test.mjs` | 4dbe117 |
-| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | verified | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | 4dbe117 |
+| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | owner test | `src/practice-bank.ts` (`ExamSession`), `tests/phase12.test.mjs` | 4dbe117 |
+| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | owner test | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | 4dbe117 |
 | 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | 4dbe117 |
 | 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | 4dbe117 |
 | 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | verified | `backend/local_index.py`, `src/memory-panel.tsx` | be9fa60 |
@@ -113,3 +113,8 @@
 ### Independent follow-up · 11
 
 Fixed forbidden reader requests by using authenticated POST. Reopening identical content preserves source identity while replacing the grant. Changes to the underlying PDF invalidate access. Converted presentations now serve the rendered PDF. The reader smoke opens generated PDF and PPTX fixtures and checks that changing slides clears stale evidence. Complex slide fidelity, real scans and gesture pointing still need owner validation.
+
+
+### Independent follow-up · 12
+
+Solve, Hint and Check use a constrained formula checker for supported single problems. The targeted regression bank is development data, not a blind evaluation of Qwen. Evaluate the model separately using scripts/eval_phase12_tutor.py. The input checks now require symbol review before computing. Try different values, a wrong unit and a missing duration.

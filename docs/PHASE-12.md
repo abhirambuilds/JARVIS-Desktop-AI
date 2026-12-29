@@ -36,3 +36,8 @@ No new npm or Python dependencies added.
 1. Open **Notes** in Normal mode and switch to the **Worked** tab in the right pane.
 2. Click through **Steady DC (i = 0)**, **Ramp 5→7 V / 2 ms**, **Missing Δt**, and **OCR typo fix**. Verify `10 uF * (7 V - 5 V) / 2 ms` evaluates to `10 mA` and `5 V + 2 A` is rejected.
 3. Open **Practice**, **Pack** (click *Generate from selection*), **Exam** (test pause/resume/submit), and **Plan** (click *Start focus* to verify Mission Control timer starts).
+
+
+## Independent follow-up
+
+Solve, Hint and Check use a constrained formula checker for supported single problems. The targeted regression bank is development data, not a blind evaluation of Qwen. Evaluate the model separately using scripts/eval_phase12_tutor.py. The input checks now require symbol review before computing. Try different values, a wrong unit and a missing duration.

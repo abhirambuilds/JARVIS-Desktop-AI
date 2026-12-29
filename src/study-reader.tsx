@@ -1,3 +1,5 @@
+import {verifyProblem} from './quantity-tutor'
+import {checkLearnerAnswer} from './engineering-math'
 import {useEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
 import {
   ArrowLeft,BookOpen,Bookmark,ChevronLeft,ChevronRight,FileUp,
@@ -89,6 +91,7 @@ export function StudyReader({
   const activeDoc=docs.find(d=>d.grantId===activeGrant)??null
   const activeSlide=activeDoc?.format==='pptx'?activeDoc.slides?.find(s=>s.index===page)??null:null
   const activePdfMeta=activeDoc?.format==='pdf'?activeDoc.pages?.find(p=>p.index===page)??null:null
+  const [confirmed,setConfirmed]=useState('')
   const warnings=useMemo(()=>editedText.trim()?studyWarnings(editedText,activeSlide?.notes??''):[],[editedText,activeSlide?.notes])
   const sessionRecord=manager.active()
 
@@ -101,7 +104,7 @@ export function StudyReader({
   }
   function invalidate(){
     abortRef.current?.abort();ocrAbortRef.current?.abort()
-    setAnswer('');setBusy('');setOcrRunning(false);setPageLines([])
+    setConfirmed("");setAnswer('');setBusy('');setOcrRunning(false);setPageLines([])
     pdfCanvasRef.current=null
   }
   async function loadGrant(grantId:string){
@@ -253,8 +256,26 @@ export function StudyReader({
       if(speak) voice.speakPublic(msg)
       return
     }
-    if(warnings.length>0 && !speak){
-      setNotice('Review the symbol warning(s) before relying on the answer.')
+    if(warnings.length&&confirmed!==editedText){
+      const msg='Check the selected symbols, then say confirm symbols or use the review button.'
+      setNotice(msg)
+      if(speak)voice.speakPublic(msg)
+      return
+    }
+    if(['solve','hint','check'].includes(mode)){
+      const checked=verifyProblem(evidence)
+      if(checked){
+        abortRef.current?.abort()
+        const expected=[checked.value,checked.unit].filter(v=>v!==undefined&&v!=='').join(' ')
+        const result=checked.missing?'Please provide the missing quantity in '+checked.missing+'.':
+          mode==='hint'?'Identify the quantities in this relation.':
+          mode==='check'?(attempt.trim()?checkLearnerAnswer(attempt,expected).reason:'Try the problem first and enter your answer.'):
+          'Using the given values in SI units gives '+expected+'.'
+        const answer=[manager.breadcrumb(),checked.formula,result,'Local formula check · Verify the physical assumptions.'].filter(Boolean).join('\n')
+        setAnswer(answer);setBusy('');setNotice('')
+        if(speak)voice.speakPublic(result+' '+checked.formula)
+        return
+      }
     }
     abortRef.current?.abort()
     const ctrl=new AbortController()
@@ -262,21 +283,21 @@ export function StudyReader({
     setBusy('Asking local tutor…');setAnswer('')
     const stream=speak?voice.createSpeechStream():null
     const prompt=buildTutorPrompt({
-      evidence,
+      evidence:evidence.slice(0,900),
       sourceId:activeDoc?.sourceId||'',
       breadcrumb:manager.breadcrumb(),
       course:'',
       topic:'',
       mode,
-      learnerAttempt:attempt,
-      question:q,
+      learnerAttempt:attempt.slice(0,150),
+      question:q.slice(0,220),
       assumptions:[
         sel?.contextBefore?`Previous: ${sel.contextBefore}`:'',
         sel?.contextAfter?`Next: ${sel.contextAfter}`:'',
         activeSlide?.notes?`Speaker notes: ${activeSlide.notes.slice(0,300)}`:'',
         sel?.figureCaption?`Figure: ${sel.figureCaption}`:'',
-      ].filter(Boolean),
-      verifiedSymbols:warnings.length===0,
+      ].filter(Boolean).map(v=>v.slice(0,90)),
+      verifiedSymbols:confirmed===editedText&&!!editedText,
     })
     try{
       const result=await routingApi<RouteResult>(
@@ -300,6 +321,11 @@ export function StudyReader({
   // Voice navigation (Phase 11.08) with duplicate-occurrence disambiguation.
   useEffect(()=>{
     voice.studyInput=(_words,raw)=>{
+      if(_words==='confirm symbols'&&warnings.length){setConfirmed(editedText);setNotice('Symbols reviewed.');return true}
+      if(/^(?:solve|derive|hint|give me a hint|solve this|derive this|solve step by step)$/.test(_words)){
+        void askTutor('',true,_words.includes('hint')?'hint':_words.startsWith('derive')?'derive':'solve')
+        return true
+      }
       const cmd=parseReaderCommand(raw)
       if(!cmd)return false
       if(cmd.kind==='closeNotes'){cleanup();close();return true}
@@ -485,6 +511,7 @@ export function StudyReader({
       </div>
 
       <footer className="sr-foot">
+        {warnings.length>0&&confirmed!==editedText&&<button onClick={()=>setConfirmed(editedText)}>Confirm symbols</button>}
         <span>{busy||notice||(activePdfMeta?.imageOnly?'This page appears image-only — click OCR to read locally.':'Local only · Macros disabled · Read-only grants')}</span>
       </footer>
     </div>
