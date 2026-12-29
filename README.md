@@ -113,7 +113,7 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | 16 | Repeatable routines for ten daily apps | [In review](docs/PHASE-16.md) |
 | 17 | Game room and offline opponents | [In review](docs/PHASE-17.md) |
 | 18 | Complete tasks across apps and recover | [In review](docs/PHASE-18.md) |
-| 19 | Reliability, privacy and response time | Planned |
+| 19 | Reliability, privacy and response time | [In review](docs/PHASE-19.md) |
 | 20 | Windows release and interview demo | Planned |
 
 ## Phase 01 benchmarks

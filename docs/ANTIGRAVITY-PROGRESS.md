@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `19.01`
+- **Current / Next ID**: `20.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -88,16 +88,16 @@
 | 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | verified | Tested in `tests/phase18.test.mjs` | pending push |
 | 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | verified | Tested in `tests/phase18.test.mjs` | pending push |
 | 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | verified | `tests/phase18.test.mjs` | pending push |
-| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | pending | — | — |
-| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | pending | — | — |
-| 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | pending | — | — |
-| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | pending | — | — |
-| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | pending | — | — |
-| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | pending | — | — |
-| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | pending | — | — |
-| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | pending | — | — |
-| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | pending | — | — |
-| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | pending | — | — |
+| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | verified | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | pending push |
+| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | verified | `CORPUS_CASES=234 FALSE_POSITIVES=0` | pending push |
+| 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | owner test | Simulated journeys pass; real laptop mic/tray pending owner | pending push |
+| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | verified | `PHASE19_SOAK` + `PHASE-12` CPU latencies recorded | pending push |
+| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | verified | Direct deterministic paths + `/api/chat think:false` (4× faster) | pending push |
+| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | verified | 200-cycle soak, `148` Node + `120` Python + `READER` smoke | pending push |
+| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | verified | HMAC tickets, DPAPI, injection sanitize, secret block, no URL leak | pending push |
+| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | verified | `ApprovalEngine` + Phase 14/15/18/19 suites | pending push |
+| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | verified | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | pending push |
+| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | verified | `docs/PHASE-19.md` | pending push |
 | 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | pending | — | — |
 | 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | pending | — | — |
 | 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | pending | — | — |
