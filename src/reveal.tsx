@@ -1,6 +1,6 @@
 import {useMission} from './mission-control'
 import {locateLine} from './study-target'
-import {useEffect, useRef, useState} from 'react'
+import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {CommandGuide} from './command-guide'
 import {ApprovalCard} from './approval-card'
 import {ScreenStudy,type Selection} from './screen-study'
@@ -8,8 +8,10 @@ import {LiveStudyNote} from './live-study-note'
 import {FloatingCapsule,type StepEntry} from './capsule'
 import {ScreenAnnotator,type ScreenAnnotation} from './screen-annotator'
 import {EntityCompanion} from './entity-companion'
-import {StudyReader} from './study-reader'
-import {GameRoom} from './game-room'
+const StudyReader = lazy(() => import('./study-reader').then(m => ({default: m.StudyReader})))
+const GameRoom = lazy(() => import('./game-room').then(m => ({default: m.GameRoom})))
+const MessagingPanel = lazy(() => import('./messaging-panel').then(m => ({default: m.MessagingPanel})))
+const RoutinePanel = lazy(() => import('./routine-panel').then(m => ({default: m.RoutinePanel})))
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -68,6 +70,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [annotation,setAnnotation]=useState<ScreenAnnotation|null>(null)
   const [readerOpen,setReaderOpen]=useState(false)
   const [gamesOpen,setGamesOpen]=useState(false)
+  const [messagingOpen,setMessagingOpen]=useState(false)
+  const [routinesOpen,setRoutinesOpen]=useState(false)
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -151,6 +155,9 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='hideCompanion'){setCompanion(false);return}
     if(key==='clearHighlights'){setAnnotation(null);return}
     if(key==='openNotes'){setReaderOpen(true);setGuide(false);return}
+    if(key==='openGames'){setGamesOpen(true);setGuide(false);return}
+    if(key==='openMessaging'){setMessagingOpen(true);setGuide(false);return}
+    if(key==='openRoutines'){setRoutinesOpen(true);setGuide(false);return}
     if(key==='screen'){
       setLiveNote(null)
       if(v.status.pendingApproval)return
@@ -595,8 +602,13 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const study=selection&&voice.current&&<ScreenStudy key={selection.revision} initial={selection} close={()=>setSelection(null)} voice={voice.current}/>
   const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
-  const readerOverlay=readerOpen&&voice.current&&<StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/>
-  const gamesOverlay=gamesOpen&&<GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/>
+  const readerOverlay=readerOpen&&voice.current&&<Suspense fallback={null}><StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/></Suspense>
+  const gamesOverlay=gamesOpen&&<Suspense fallback={null}><GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/></Suspense>
+  const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel onPrepareReview={(service,to,subject,body)=>{
+    setMessagingOpen(false)
+    void voice.current?.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined)
+  }} onClose={()=>setMessagingOpen(false)}/></Suspense>
+  const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel onRunCommand={cmd=>{void voice.current?.runCommand(cmd)}} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
@@ -623,6 +635,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {annotOverlay}
     {readerOverlay}
     {gamesOverlay}
+    {messagingOverlay}
+    {routinesOverlay}
     {orbCompanion}
     {approvalCard}
   </div>
@@ -634,6 +648,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {annotOverlay}
     {readerOverlay}
     {gamesOverlay}
+    {messagingOverlay}
+    {routinesOverlay}
     {orbCompanion}
     {approvalCard}
     {mission.board}
@@ -647,6 +663,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||'Mission'}</span></button>
         <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>Capsule</button>
         <button className="reader-toggle" title="Phase 11 Reading Desk · local PDF & PowerPoint reader" onClick={()=>setReaderOpen(true)}><ScanLine/>Notes</button>
+        <button className="routines-toggle" title="Phase 16 Routine Library · 22 routines across 10 apps" onClick={()=>setRoutinesOpen(true)}>Routines</button>
+        <button className="messaging-toggle" title="Phase 14 Visible-window Gmail & WhatsApp draft composer" onClick={()=>setMessagingOpen(true)}>Draft</button>
         <button className="games-toggle" title="Phase 17 Offline Game Room · Tic-Tac-Toe, Four-in-a-Row & Chess" onClick={()=>setGamesOpen(true)}>Games</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>

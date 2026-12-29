@@ -26,13 +26,12 @@
 | Check | Result |
 | --- | --- |
 | `npm.cmd test` | **148/148 PASS** (`5.58 s`) — incl. `CORPUS=234 (0 FP)`, `CONVERSATION=42`, `GESTURE_SEQ=55 (18/18 drops, 0 unintended)`, `PHASE11=20/20 (4/4 uncertain)`, `PHASE16=130/130`, `PHASE19_SOAK (median=0.011ms, p95=0.021ms)`, TTT `5,478` states, Chess PERFT `20/400/8902` (kiwipete `48`) |
-| `npm.cmd run build` | **PASS** (`758 ms`, `tsc --noEmit` + `vite build`, bundles `pdf.worker.min.mjs` via `prebuild`) |
-| `python -m unittest discover -s tests` | **120/120 PASS** (`20.39 s`) — incl. `PHASE13_LEXICAL=15/15, 5/5`, `PHASE13_HYBRID=15/15, 5/5`, `PHASE14=35/35` (`0` unauth/`0` dup sends), `PHASE15` runner + loopback expense tracker |
+| `npm.cmd run build` | **PASS** (`664 ms`, `tsc --noEmit` + `vite build`; lazy code splitting shrank `index-*.js` **27%**: `1,997 kB` → `1,477 kB`, `game-worker` emitted separately at `9.31 kB`) |
+| `python -m unittest discover -s tests` | **120/120 PASS** (`19.11 s`) — incl. `PHASE13_LEXICAL=15/15, 5/5`, `PHASE13_HYBRID=15/15, 5/5`, `PHASE14=35/35` (`0` unauth/`0` dup sends), `PHASE15` runner & loopback expense tracker |
 | `python -m pip check` | **No broken requirements found** |
 | `./tests/ocr-scenes.ps1` | **20/20 exact** |
-| `JARVIS_READER_ONLY=1 npm.cmd run smoke` | **PASS** (Normal + Capsule entry, TutorPanel tabs, bounds, hit-test, `Esc` close; `tmp/reader-smoke.png` inspected) |
-| `JARVIS_REVIEW_ONLY=1 npm.cmd run smoke` | **PASS** (draft invalidation, spoken correction, mock handoff, duplicate block, Halo cancel) |
-| `scripts/build_rc.ps1` | **PASS** (`C:\Users\Abhi Ram Reddy\AppData\Local\Jarvis\rc\jarvis-rc-0.1.0`, `65` files, `SHA256SUMS.txt`, `signed: false`) |
+| All 11 sequential Electron smokes | **11/11 PASS**: `--standby`, `--hands-free`, `REVEAL` (`99.5%` ≤ 33 ms, 980×680 zero clipping), `VOICE` (`Text 380 ms`, date exact), `HALO` (`WhatsApp 483 ms`, speech `519 ms`, stop `483 ms`), `ROUTING` (`603 ms` first text / `1,794 ms` total), `REVIEW`, `WORKSPACE`, `MISSION+VISION` (all 12 camera tools), `STUDY+VISION` (`alwaysOnTop=true`, `qwen3-vl:2b`), `READER` (`Notes`, `Memory`, `Routines` 22 + dry run, `Draft`, `Games` + Chess Web Worker move, `Capsule`) |
+| `scripts/build_rc.ps1` | **PASS** (`C:\Users\Abhi Ram Reddy\AppData\Local\Jarvis\rc\jarvis-rc-0.1.0`, `75` files, `SHA256SUMS.txt`, `signed: false`) |
 | `scripts/create_demo_workspace.py` | **PASS** (`%TEMP%\jarvis-demo-workspace`, labeled DEMO, zero private files) |
 
 ## New dependencies & licenses

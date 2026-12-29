@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$OutputDir = (Join-Path $env:LOCALAPPDATA 'Jarvis\rc\jarvis-rc-0.1.0')
 )
 

@@ -113,8 +113,8 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         </div>
         <div className="guide-group">
           <h3>Floating Capsule, Guide Mode &amp; Companion</h3>
-          {phrases(['Capsule mode','Exit capsule','Guide mode','Act mode','Show companion','Hide companion','Open notes','What happened?','Step history'])}
-          <p className="guide-note">“Open notes” launches the Phase 11 local PDF &amp; PPTX Reading Desk (voice: “page six”, “next slide”, “find capacitance”, “second occurrence”, “explain this line”, “bookmark”, “previous source”). Capsule holds steps, privacy blacklist, safe-copy CSV/XLSX preview, and MCP bridge (`desktop/mcp.mjs`).</p>
+          {phrases(['Capsule mode','Exit capsule','Guide mode','Act mode','Show companion','Hide companion','Open notes','Open routines','Open messaging','Open game room','Start offline chess','What happened?','Step history'])}
+          <p className="guide-note">“Open notes” launches the Phase 11–13 Reading Desk, Tutor &amp; Memory. “Open routines” browses 22 routines across 10 daily apps. “Open game room” plays offline Tic-Tac-Toe, Four-in-a-Row &amp; Chess (separate from “Open Chess.com”). “Open messaging” prepares visible-window drafts with single-use approval.</p>
         </div>
         <div className="guide-group">
           <h3>Media Controls</h3>

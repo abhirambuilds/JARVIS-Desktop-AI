@@ -5,6 +5,8 @@ import {address, agents, assistantName, isClapAfterName, isClapBeforeName, isSel
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
 import {clockReply} from './clock'
 import {safeMathReply, unsupportedRealtimeReply} from './local-math'
+import {evaluateWithUnits} from './engineering-math'
+import {TelemetryRing} from './telemetry'
 import {type PendingApproval} from './approval'
 import {
   AcknowledgementPicker,
@@ -105,6 +107,11 @@ function localReply(words: string, rawText: string, status: VoiceStatus) {
   if(clock)return clock
   const math = convertUnits(rawText) ?? safeMathReply(rawText)
   if(math)return math
+  if(/[μµΩ]|(?:\d\s*(?:uF|mF|nF|pF|mA|uA|kOhm|ms|us|kV|mV|Hz|kg|Pa|N|J|W)\b)/i.test(rawText) && /[+\-*/^]/.test(rawText)){
+    const expr=rawText.trim().replace(/^(?:(?:what(?:'s| is)|calculate|compute|evaluate|solve)\s+)/i,'').replace(/[?!.]+$/,'')
+    const si=evaluateWithUnits(expr)
+    if(si.ok&&si.formatted)return `${expr} equals ${si.formatted}.`
+  }
   const unsupported = unsupportedRealtimeReply(words)
   if(unsupported)return unsupported
   const time = new Intl.DateTimeFormat('en-US', {timeStyle:'short'}).format(now)
@@ -150,6 +157,7 @@ export class VoiceController {
   private interrupt: AbortController | null = null
   private queuedStop: Utterance | null = null
   private endedAt = 0
+  readonly telemetry = new TelemetryRing(100)
   private speechEnd = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
@@ -243,7 +251,9 @@ export class VoiceController {
 
   private timing() {
     if (!this.endedAt) return
-    this.patch({latency:Math.round(performance.now()-this.endedAt)})
+    const ms=Math.round(performance.now()-this.endedAt)
+    this.telemetry.record('voice-text', ms, true)
+    this.patch({latency:ms})
     this.endedAt=0
   }
 

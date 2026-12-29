@@ -13,8 +13,8 @@ import './game-room.css'
 type GameKind = 'ttt' | 'c4' | 'chess'
 type OpponentMode = 'ai' | 'local'
 
-const GLYPHS: Record<PieceType, [string, string]> = {
-  k: ['♔', '♚'], q: ['♕', '♛'], r: ['♖', '♜'], b: ['♗', '♝'], n: ['♘', '♞'], p: ['♙', '♟'],
+const GLYPHS: Record<PieceType, string> = {
+  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
 }
 const STATS_KEY = 'jarvis-p17-game-stats'
 const SAVE_KEY = 'jarvis-p17-chess-save'
@@ -55,6 +55,37 @@ export function GameRoom({
   const [moveList, setMoveList] = useState<string[]>([])
   const [clockSec, setClockSec] = useState(300)
   const workerReqRef = useRef(0)
+  const workerRef = useRef<Worker | null>(null)
+  const tttRef = useRef(ttt)
+  const c4Ref = useRef(c4)
+  const chessRef = useRef(chess)
+  tttRef.current = ttt
+  c4Ref.current = c4
+  chessRef.current = chess
+
+  useEffect(() => {
+    try {
+      const w = new Worker(new URL('./games/game-worker.ts', import.meta.url), { type: 'module' })
+      workerRef.current = w
+      w.onmessage = (ev: MessageEvent<{ id: number; game: GameKind; move: unknown }>) => {
+        if (ev.data.id !== workerReqRef.current) return
+        if (ev.data.game === 'ttt' && typeof ev.data.move === 'number') {
+          const next = tttMove(tttRef.current, ev.data.move, 'O')
+          if (next) { setTtt(next); setTttTurn('X'); say(`AI played square ${ev.data.move + 1}.`) }
+        } else if (ev.data.game === 'c4' && typeof ev.data.move === 'number') {
+          const res = c4Drop(c4Ref.current, ev.data.move, 'Y')
+          if (res) { setC4(res.board); setC4Turn('R'); say(`AI dropped in column ${ev.data.move + 1}.`) }
+        } else if (ev.data.game === 'chess' && ev.data.move && typeof ev.data.move === 'object') {
+          const mv = ev.data.move as { from: number; to: number; promotion?: 'q' | 'r' | 'b' | 'n'; castle?: 'K' | 'Q'; ep?: boolean }
+          const next = applyMoveUnchecked(chessRef.current, mv)
+          commitChess(next, `${sqName(mv.from)}→${sqName(mv.to)}`)
+        }
+      }
+    } catch {
+      workerRef.current = null
+    }
+    return () => { workerRef.current?.terminate(); workerRef.current = null }
+  }, [])
 
   const chessLegal = useMemo(() => legalMoves(chess), [chess])
   const chessEnd = useMemo(() => gameStatus(chess), [chess])
@@ -100,29 +131,36 @@ export function GameRoom({
   function triggerAi(kind: GameKind, state: unknown) {
     if (mode !== 'ai' || paused) return
     const reqId = ++workerReqRef.current
+    const seed = Date.now()
+    if (workerRef.current) {
+      if (kind === 'ttt') workerRef.current.postMessage({ id: reqId, game: 'ttt', board: state, ai: 'O', difficulty: diff, seed })
+      else if (kind === 'c4') workerRef.current.postMessage({ id: reqId, game: 'c4', board: state, ai: 'Y', difficulty: diff, seed })
+      else workerRef.current.postMessage({ id: reqId, game: 'chess', fen: toFEN(state as ChessState), difficulty: diff, seed })
+      return
+    }
     window.setTimeout(() => {
       if (workerReqRef.current !== reqId) return
       if (kind === 'ttt') {
-        const mv = chooseTTTMove(state as TTTCell[], 'O', diff, Date.now())
+        const mv = chooseTTTMove(state as TTTCell[], 'O', diff, seed)
         if (mv !== null) {
           const next = tttMove(state as TTTCell[], mv, 'O')
           if (next) { setTtt(next); setTttTurn('X'); say(`AI played square ${mv + 1}.`) }
         }
       } else if (kind === 'c4') {
-        const col = chooseC4Move(state as C4Cell[][], 'Y', diff, Date.now())
+        const col = chooseC4Move(state as C4Cell[][], 'Y', diff, seed)
         if (col !== null) {
           const res = c4Drop(state as C4Cell[][], col, 'Y')
           if (res) { setC4(res.board); setC4Turn('R'); say(`AI dropped in column ${col + 1}.`) }
         }
       } else if (kind === 'chess') {
         const st = state as ChessState
-        const mv = chooseChessMove(st, diff, Date.now())
+        const mv = chooseChessMove(st, diff, seed)
         if (mv) {
           const next = applyMoveUnchecked(st, mv)
           commitChess(next, `${sqName(mv.from)}→${sqName(mv.to)}`)
         }
       }
-    }, 120)
+    }, 80)
   }
 
   function handleTTT(idx: number) {
@@ -258,11 +296,11 @@ export function GameRoom({
               const isTarget = selectedSq !== null && chessLegal.some(m => m.from === selectedSq && m.to === sq)
               return <button
                 key={sq}
-                className={`gr-sq ${dark ? 'dark' : 'light'} ${isSel ? 'sel' : ''} ${isTarget ? 'tgt' : ''}`}
+                className={`gr-sq ${dark ? 'dark' : 'light'} ${p ? (p.color === 'w' ? 'piece-w' : 'piece-b') : ''} ${isSel ? 'sel' : ''} ${isTarget ? 'tgt' : ''}`}
                 aria-label={`${sqName(sq)} ${p ? `${p.color === 'w' ? 'white' : 'black'} ${p.type}` : 'empty'}`}
                 onClick={() => handleChessSq(sq)}
               >
-                {p ? GLYPHS[p.type][p.color === 'w' ? 0 : 1] : ''}
+                {p ? GLYPHS[p.type] : ''}
                 {f === (flipped ? 7 : 0) && <span className="coord-r">{8 - r}</span>}
                 {r === (flipped ? 0 : 7) && <span className="coord-f">{'abcdefgh'[f]}</span>}
               </button>

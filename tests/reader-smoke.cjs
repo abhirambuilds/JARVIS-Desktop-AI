@@ -49,7 +49,41 @@ module.exports = async function readerSmoke(win, app, root) {
     await ui("document.querySelector('[aria-label=\"Close Reading Desk\"]').click()")
     await until("!document.querySelector('.sr-shell')")
 
-    console.log('Phase 11 Reading Desk smoke passed (Normal + Capsule entry, bounds, Esc close)')
+    // Closing Reading Desk opened from Capsule returns cleanly to Normal mode
+    await until("document.querySelector('.routines-toggle')")
+
+    await ui("document.querySelector('.routines-toggle').click()")
+    await until("document.querySelector('.rt-shell')")
+    assert.ok((await ui("document.querySelectorAll('.rt-item').length")) >= 22)
+    await ui("[...document.querySelectorAll('.rt-actions button')].find(b=>b.innerText==='Dry run').click()")
+    await until("document.querySelector('.rt-foot')")
+    await ui("document.querySelector('[aria-label=\"Close routines\"]').click()")
+    await until("!document.querySelector('.rt-shell')")
+
+    await ui("document.querySelector('.messaging-toggle').click()")
+    await until("document.querySelector('.msg-shell')")
+    await ui("document.querySelector('[aria-label=\"Close messaging panel\"]').click()")
+    await until("!document.querySelector('.msg-shell')")
+
+    await ui("document.querySelector('.games-toggle').click()")
+    await until("document.querySelector('.gr-chess')")
+    await ui("(()=>{const inp=document.querySelector('.gr-side input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'knight from G1 to F3');inp.dispatchEvent(new Event('input',{bubbles:true}));inp.form.requestSubmit()})()")
+    await until("document.querySelector('.gr-moves').innerText.includes('g1')")
+    await wait(300)
+    await shot('games-smoke')
+    await ui("document.querySelector('[aria-label=\"Close Game Room\"]').click()")
+    await until("!document.querySelector('.gr-shell')")
+
+    await ui("document.querySelector('.reader-toggle').click()")
+    await until("document.querySelector('.sr-shell')")
+    await ui("[...document.querySelectorAll('.sr-top-actions button')].find(b=>b.innerText==='Memory').click()")
+    await until("document.querySelector('.mem-shell')")
+    await ui("document.querySelector('[aria-label=\"Close memory panel\"]').click()")
+    await until("!document.querySelector('.mem-shell')")
+    await ui("document.querySelector('[aria-label=\"Close Reading Desk\"]').click()")
+    await until("!document.querySelector('.sr-shell')")
+
+    console.log('Phase 11-20 full UI smoke passed (Notes, Memory, Routines, Draft, Games + Chess move, Capsule)')
     app.quit()
   } catch (error) {
     await shot('reader-failure').catch(() => {})

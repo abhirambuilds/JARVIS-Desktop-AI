@@ -16,7 +16,7 @@ if (smoke) {
 const pickerKey=require('node:crypto').randomBytes(32).toString('hex')
 let backend, win, service, quitting = false
 const standby = process.argv.includes('--standby')
-let tray, previousBounds, overlayState
+let tray, previousBounds, overlayState, capsuleState
 let deskReady = false
 let pendingLaunch = process.argv.includes('--hands-free') ? 'listen' : (!standby && !smoke ? 'autostart' : undefined)
 let focusTimer
@@ -58,7 +58,7 @@ function foreground() {
     win.setAlwaysOnTop(true)
     focusTimer = setTimeout(() => {
       focusTimer = undefined
-      if (!win.isDestroyed() && !previousBounds && !overlayState) win.setAlwaysOnTop(false)
+      if (!win.isDestroyed() && !previousBounds && !overlayState && !capsuleState) win.setAlwaysOnTop(false)
     }, 650)
   }
   win.show()
@@ -117,6 +117,7 @@ function startService() {
   backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
     env: {...process.env, JARVIS_PICKER_KEY:pickerKey,
       JARVIS_INDEX_DB:path.join(app.getPath('userData'),'local-index.sqlite3'),
+      JARVIS_MEMORY_FILE:path.join(app.getPath('userData'),'personal-memory.json'),
       JARVIS_PRIVACY_FILE:require('./privacy.cjs').configFile(app.getPath('userData')), JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
   backend.stderr.pipe(process.stderr)
   return new Promise((resolve, reject) => {
@@ -313,7 +314,7 @@ async function start() {
     const sig=require('node:crypto').createHmac('sha256',pickerKey).update(file).digest('hex')
     return sig+':'+file
   })
-  let capsuleState=null
+  capsuleState=null
   ipcMain.handle('capsule-overlay',(event,on,expanded=false)=>{
     checkFrame(event)
     if(typeof on!=='boolean')throw Error('Invalid request')
@@ -485,9 +486,11 @@ async function start() {
       const width=Math.min(remote?360:490,area.width), height=Math.min(remote?236:446,area.height)
       const relinquish=remote && win.isVisible() && win.isFocused()
       if(relinquish)win.hide()
+      clearTimeout(focusTimer)
+      focusTimer=undefined
       win.setMinimumSize(320,200)
       win.setBounds({x:area.x+Math.max(0,area.width-width-14),y:area.y+12,width,height})
-      win.setAlwaysOnTop(true)
+      win.setAlwaysOnTop(true,'screen-saver')
       if(relinquish)win.showInactive()
     }else if(overlayState){
       const saved=overlayState

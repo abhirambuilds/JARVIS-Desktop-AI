@@ -41,7 +41,7 @@ from study_vision import describe, locate_element, stream_screen_answer, validat
 approvals = ApprovalEngine()
 doc_store = DocumentStore()
 local_index = LocalRetrievalIndex()
-personal_memory = PersonalMemoryStore()
+personal_memory = PersonalMemoryStore(Path(os.environ["JARVIS_MEMORY_FILE"]) if os.getenv("JARVIS_MEMORY_FILE") else None)
 messaging = MessagingSession(ManualWindowAdapter("Gmail"), ManualWindowAdapter("WhatsApp"), LocalContactDirectory(), approvals=approvals)
 delegation = DelegationManager(approvals=approvals)
 gesture_control = GestureControl()

@@ -262,14 +262,18 @@
 .reveal.compact .mode-buttons { gap: 4px; }
 .reveal.reduced *, .reveal.reduced *::before, .reveal.reduced *::after { animation: none !important; transition: none !important; }
 
-@media (max-width: 1120px) {
+@media (max-width: 1320px) {
   .reveal-brand span { display: none; }
-  .reveal-top, .reveal-bottom { padding-inline: 16px; }
-  .workspace-panel { left: 3%; }
-  .workspace-right { left: auto; right: 3%; }
-  .reveal-bottom { gap: 8px; }
-  .reveal-bottom button { padding-inline: 7px; font-size: 11px; }
-  .mode-buttons, .reveal-actions { gap: 4px; }
+  .reveal-top, .reveal-bottom { padding: 6px 12px; gap: 6px; flex-wrap: wrap; min-width: 0; box-sizing: border-box; }
+  .reveal-controls, .reveal-actions, .mode-buttons { flex-wrap: wrap; gap: 4px; min-width: 0; }
+  .reveal { grid-template-rows: auto minmax(0,1fr) auto; }
+  .reveal-top button, .reveal-bottom button { min-height: 30px; padding: 4px 7px; font-size: 11px; gap: 4px; }
+  .workspace-panel { left: 2%; width: min(240px, 27vw); }
+  .workspace-right { left: auto; right: 2%; }
+}
+@media (max-width: 1120px) {
+  .reveal-brand strong { font-size: 13px; letter-spacing: .2em; }
+  .reveal-top button svg, .reveal-bottom button svg { width: 12px; height: 12px; }
 }
 @media (max-height: 740px) {
   .workspace-panel { top: 43%; padding: 14px 16px; }
