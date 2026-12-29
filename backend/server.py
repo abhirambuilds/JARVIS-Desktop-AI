@@ -29,6 +29,7 @@ from approval import ApprovalEngine
 from doc_convert import converter_status
 from doc_store import DocumentStore
 from local_index import LocalRetrievalIndex
+from messaging import LocalContactDirectory, ManualWindowAdapter, MessagingSession
 from personal_memory import PersonalMemoryStore
 from gesture_control import GestureControl
 from input_actions import available_actions, execute_input_action
@@ -40,6 +41,7 @@ approvals = ApprovalEngine()
 doc_store = DocumentStore()
 local_index = LocalRetrievalIndex()
 personal_memory = PersonalMemoryStore()
+messaging = MessagingSession(ManualWindowAdapter("Gmail"), ManualWindowAdapter("WhatsApp"), LocalContactDirectory(), approvals=approvals)
 gesture_control = GestureControl()
 
 
@@ -940,6 +942,16 @@ async def memory_forget(request: Request):
     require_local_token(request)
     body = json.loads(await read_local_body(request, 1024))
     return personal_memory.forget(str(body.get("target", "")))
+
+
+@app.get("/messaging/status")
+async def messaging_status(request: Request):
+    require_local_token(request)
+    return {
+        "gmail": messaging.adapters["Gmail"].capabilities(),
+        "whatsapp": messaging.adapters["WhatsApp"].capabilities(),
+        "history": messaging.history,
+    }
 
 
 @app.post("/routing/run")

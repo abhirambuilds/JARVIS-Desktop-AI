@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `14.01`
+- **Current / Next ID**: `15.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -38,16 +38,16 @@
 | 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | verified | `desktop/main.cjs` DPAPI `memory-store` + reopen test | pending push |
 | 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | verified | `src/memory-panel.tsx`, injection sanitized test | pending push |
 | 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | pending push |
-| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | pending | — | — |
-| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | pending | — | — |
-| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | pending | — | — |
-| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | pending | — | — |
-| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | pending | — | — |
-| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | pending | — | — |
-| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | pending | — | — |
-| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | pending | — | — |
-| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | pending | — | — |
-| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | pending | — | — |
+| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | verified | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | pending push |
+| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | verified | `open_service()` + `read_aloud_intent` gate | pending push |
+| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | verified | `LocalContactDirectory`, `parse_spoken_email()`, `parse_phone_number()` | pending push |
+| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | verified | `MessageDraft`, `update_field`, `replace_word`, `undo` | pending push |
+| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | verified | `chat_kind` + never assumes `active_chat` | pending push |
+| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | verified | `AttachmentRef` + pre-send SHA-256 verifier | pending push |
+| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | verified | `MessageDraft.digest()` bound to `ApprovalEngine` | pending push |
+| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | verified | Crash-after-submit `unknown` + idempotency key | pending push |
+| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | verified | `src/messaging-panel.tsx`, body redaction test | pending push |
+| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | verified | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | pending push |
 | 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | pending | — | — |
 | 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | pending | — | — |
 | 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | pending | — | — |
