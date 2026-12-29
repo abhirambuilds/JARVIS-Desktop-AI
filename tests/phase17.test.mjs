@@ -99,3 +99,9 @@ test('chess PERFT matches official reference counts & covers special rules and d
     cur = applyMoveUnchecked(cur, ai)
   }
 })
+
+test('game saves reject missing kings and invalid metadata',()=>{
+  assert.throws(()=>fromFEN('8/8/8/8/8/8/8/8 w - - 0 1'))
+  for(const tail of ['- - -1 1','- a1 0 1','ZZ - 0 1','- - 0 0'])
+    assert.throws(()=>fromFEN('4k3/8/8/8/8/8/8/4K3 w '+tail))
+})

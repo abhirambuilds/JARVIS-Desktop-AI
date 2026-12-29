@@ -86,6 +86,13 @@ export function fromFEN(fen: string = START_FEN): ChessState {
     if (f !== 8) throw Error('Invalid FEN rank length.')
   }
   const turn: Color = parts[1] === 'b' ? 'b' : parts[1] === 'w' ? 'w' : (() => { throw Error('Invalid FEN side to move.') })()
+  if(parts.length>6||!/^(-|K?Q?k?q?)$/.test(parts[2])||
+    !/^\d{1,8}$/.test(parts[4]??'0')||!/^[1-9]\d{0,7}$/.test(parts[5]??'1'))
+    throw Error('Invalid FEN counters or castling rights.')
+  for(const color of ['w','b']){
+    if(board.filter(p=>p?.type==='k'&&p.color===color).length!==1)throw Error('One king per side required.')
+  }
+  if(parts[3]!=='-'&&!(turn==='w'?/^[a-h]6$/:/^[a-h]3$/).test(parts[3]))throw Error('Invalid en passant rank.')
   const c = parts[2]
   const ep = parts[3] === '-' ? null : parseSq(parts[3])
   if (ep === -1) throw Error('Invalid FEN en passant square.')

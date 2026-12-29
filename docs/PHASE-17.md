@@ -15,3 +15,7 @@
 ## Dependencies
 
 No new npm or Python dependencies added (pure TypeScript chess, Connect-4, and Tic-Tac-Toe engines).
+
+### Independent follow-up · 17
+
+Game Room accepts spoken moves, game choice, pause, resume, shared device, difficulty and exit through the common voice controller. Computer turns block player moves. Undo restores the board and local save. Imported positions require both kings and valid counters. Test microphone accuracy, delayed opponent moves, all endings and Halo interaction on hardware. Dedicated dwell selection and full match history across restarts remain open.

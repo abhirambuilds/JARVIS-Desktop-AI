@@ -68,16 +68,16 @@
 | 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | owner test | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | e4e07ef |
 | 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | verified | `PHASE16_UTTERANCES=130/130` | e4e07ef |
 | 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | owner test | `tests/phase16.test.mjs` (`22` routines total) | e4e07ef |
-| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | verified | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | 51b1e56 |
+| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | owner test | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | 51b1e56 |
 | 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | verified | `5,478` reachable states + hard AI block test | 51b1e56 |
 | 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | verified | Gravity, diagonal, forced win & block tests | 51b1e56 |
-| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | verified | `PERFT`: d1=20, d2=400, d3=8902, kiwi=48 | 51b1e56 |
-| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | verified | `src/game-room.tsx` + `fromFEN`/`toFEN` validation | 51b1e56 |
-| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | verified | `src/games/game-worker.ts` (`reqId` cancel guard) | 51b1e56 |
-| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | verified | `parseSpokenChessMove` + ambiguity rejection test | 51b1e56 |
-| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | verified | Keyboard/click/voice UI isolated from OS shortcuts | 51b1e56 |
-| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | verified | `localStorage` save/clocks/stats clear | 51b1e56 |
-| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | verified | `tests/phase17.test.mjs` | 51b1e56 |
+| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | owner test | `PERFT`: d1=20, d2=400, d3=8902, kiwi=48 | 51b1e56 |
+| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | owner test | `src/game-room.tsx` + `fromFEN`/`toFEN` validation | 51b1e56 |
+| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | owner test | `src/games/game-worker.ts` (`reqId` cancel guard) | 51b1e56 |
+| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | owner test | `parseSpokenChessMove` + ambiguity rejection test | 51b1e56 |
+| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | owner test | Keyboard/click/voice UI isolated from OS shortcuts | 51b1e56 |
+| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | owner test | `localStorage` save/clocks/stats clear | 51b1e56 |
+| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | owner test | `tests/phase17.test.mjs` | 51b1e56 |
 | 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | verified | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | 0febac6 |
 | 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | verified | `ContextResolver` tested (unique/ambiguous/missing) | 0febac6 |
 | 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | verified | `safeRead` retry + `verify()` → `unknown` test | 0febac6 |
@@ -134,3 +134,7 @@ Approved prompts replace the clipboard, open a fixed provider URL and require ma
 ### Independent follow-up · 16
 
 Routine cards use explicit queries, dates, folder pickers, exact prompt review or manual steps. Favorites and disabled flags persist separately from inputs and consent. Browser destinations use the default browser. Live result selection, authenticated inbox searches, calendar conflict checks and VS Code changes still need manual interaction. The fixture matrix measures routing only.
+
+### Independent follow-up · 17
+
+Game Room accepts spoken moves, game choice, pause, resume, shared device, difficulty and exit through the common voice controller. Computer turns block player moves. Undo restores the board and local save. Imported positions require both kings and valid counters. Test microphone accuracy, delayed opponent moves, all endings and Halo interaction on hardware. Dedicated dwell selection and full match history across restarts remain open.

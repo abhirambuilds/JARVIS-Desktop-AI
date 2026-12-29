@@ -310,7 +310,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
         } catch {
           hands = []
         }
-        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.guide-mask,.screen-study,.live-study-note,.annot-mask,.mc-mask'))
+        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.gr-mask,.sr-shell,.rt-mask,.msg-mask,.mem-mask,.guide-mask,.screen-study,.live-study-note,.annot-mask,.mc-mask'))
         if(blocked || document.hidden){
           if(air.api.current.exclusive)air.api.current.leave()
           hands=[]

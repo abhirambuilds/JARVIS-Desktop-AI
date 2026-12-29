@@ -156,7 +156,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='hideCompanion'){setCompanion(false);return}
     if(key==='clearHighlights'){setAnnotation(null);return}
     if(key==='openNotes'){setReaderOpen(true);setGuide(false);return}
-    if(key==='openGames'){setGamesOpen(true);setGuide(false);return}
+    if(key==='openGames'){setCapsule(false);setGamesOpen(true);setGuide(false);return}
     if(key==='openMessaging'){setMessagingOpen(true);setGuide(false);return}
     if(key==='openRoutines'){setRoutinesOpen(true);setGuide(false);return}
     if(key==='screen'){
@@ -604,7 +604,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
   const readerOverlay=readerOpen&&voice.current&&<Suspense fallback={null}><StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/></Suspense>
-  const gamesOverlay=gamesOpen&&<Suspense fallback={null}><GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/></Suspense>
+  const gamesOverlay=gamesOpen&&voice.current&&<Suspense fallback={null}><GameRoom voice={voice.current} onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/></Suspense>
   const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel initialService={messagingService} onPrepareReview={async (service,to,subject,body,copies)=>{
     if(!voice.current || voiceStatus.previewActions)return false
     return voice.current.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined,copies)

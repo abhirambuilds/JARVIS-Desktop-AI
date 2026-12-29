@@ -192,6 +192,9 @@ export class VoiceController {
   onScreenAsk:((question:string,typed:boolean,share:boolean)=>Promise<boolean>)|null=null
   cameraToolsActive=false
   onMission:((action:Mission)=>Promise<string>)|null=null
+  gameInput:((words:string)=>boolean)|null=null
+  gameChoice:'chess'|'c4'|'ttt'='chess'
+  sharedGame=false
   onLocateElement:((target:string)=>Promise<string|null>)|null=null
   onStep:((status:'running'|'done'|'guide'|'blocked'|'cancelled',title:string)=>void)|null=null
   private recentSteps:{status:string;title:string;at:string}[]=[]
@@ -816,6 +819,11 @@ export class VoiceController {
         return
       }
     }
+    if(!this.status.pendingApproval && this.gameInput?.(words)){
+      this.patch({heard:text})
+      if(this.status.mic&&this.status.stage!=='speaking')this.listen(true)
+      return
+    }
     if(!typed && !this.status.pendingApproval && this.studyInput?.(words,text)){
       if (this.status.stage !== 'speaking' && this.status.stage !== 'processing') this.listen(true)
       return
@@ -1005,6 +1013,10 @@ export class VoiceController {
       if (action === 'halo' || action === 'camOn' || action === 'normal' || action === 'hide') {
         const workspaceMode = action === 'halo' || action === 'camOn' ? 'halo' : action === 'hide' ? 'standby' : 'normal'
         void requestVoice('session', JSON.stringify({action:'set_state', workspaceMode}), 'application/json').catch(()=>{})
+      }
+      if(action==='openGames'){
+        this.gameChoice=words.includes('tic tac')?'ttt':words.includes('four in')?'c4':'chess'
+        this.sharedGame=words.includes('two player')
       }
       this.ui(action)
       if(action==='halo')this.cue('haloEnter')

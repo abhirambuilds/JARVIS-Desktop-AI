@@ -8,6 +8,7 @@ import {
   START_FEN, applyMoveUnchecked, chooseChessMove, fromFEN, gameStatus, inCheck,
   legalMoves, parseSpokenChessMove, sqName, toFEN, type ChessState, type PieceType,
 } from './games/chess'
+import type {VoiceController} from './voice'
 import './game-room.css'
 
 type GameKind = 'ttt' | 'c4' | 'chess'
@@ -20,14 +21,15 @@ const STATS_KEY = 'jarvis-p17-game-stats'
 const SAVE_KEY = 'jarvis-p17-chess-save'
 
 export function GameRoom({
-  onSpeak,
+  voice, onSpeak,
   onClose,
 }: {
+  voice:VoiceController
   onSpeak?: (text: string) => void
   onClose: () => void
 }) {
-  const [game, setGame] = useState<GameKind>('chess')
-  const [mode, setMode] = useState<OpponentMode>('ai')
+  const [game, setGame] = useState<GameKind>(voice.gameChoice)
+  const [mode, setMode] = useState<OpponentMode>(voice.sharedGame?'local':'ai')
   const [diff, setDiff] = useState<Difficulty>('medium')
   const [paused, setPaused] = useState(false)
   const [spoken, setSpoken] = useState('')
@@ -77,6 +79,7 @@ export function GameRoom({
           if (res) { setC4(res.board); setC4Turn('R'); say(`AI dropped in column ${ev.data.move + 1}.`) }
         } else if (ev.data.game === 'chess' && ev.data.move && typeof ev.data.move === 'object') {
           const mv = ev.data.move as { from: number; to: number; promotion?: 'q' | 'r' | 'b' | 'n'; castle?: 'K' | 'Q'; ep?: boolean }
+          if(!legalMoves(chessRef.current).some(m=>m.from===mv.from&&m.to===mv.to&&m.promotion===mv.promotion))return
           const next = applyMoveUnchecked(chessRef.current, mv)
           commitChess(next, `${sqName(mv.from)}→${sqName(mv.to)}`)
         }
@@ -84,7 +87,7 @@ export function GameRoom({
     } catch {
       workerRef.current = null
     }
-    return () => { workerRef.current?.terminate(); workerRef.current = null }
+    return () => { workerReqRef.current++; workerRef.current?.terminate(); workerRef.current = null }
   }, [])
 
   const chessLegal = useMemo(() => legalMoves(chess), [chess])
@@ -116,7 +119,7 @@ export function GameRoom({
   }
 
   function commitChess(next: ChessState, label: string, fromUndo = true) {
-    if (fromUndo) setChessUndo(u => [...u.slice(-20), chess])
+    if (fromUndo) setChessUndo(u => [...u.slice(-20), chessRef.current])
     setChess(next)
     setMoveList(ml => [...ml, label])
     setSelectedSq(null)
@@ -163,8 +166,18 @@ export function GameRoom({
     }, 80)
   }
 
+  useEffect(()=>{
+    if(mode==='ai'&&!paused){
+      if(game==='ttt'&&tttTurn==='O'&&!tttRes.winner)triggerAi('ttt',ttt)
+      if(game==='c4'&&c4Turn==='Y'&&!c4Res.winner)triggerAi('c4',c4)
+      if(game==='chess'&&chess.turn==='b'&&chessEnd==='playing')triggerAi('chess',chess)
+    }
+    return ()=>{workerReqRef.current++}
+  },[game,paused,mode,diff,ttt,c4,chess,tttTurn,c4Turn])
+
+  const aiTurn=mode==='ai'&&(game==='chess'?chess.turn==='b':game==='ttt'?tttTurn==='O':c4Turn==='Y')
   function handleTTT(idx: number) {
-    if (paused || tttRes.winner) return
+    if (paused || aiTurn || tttRes.winner) return
     const next = tttMove(ttt, idx, tttTurn)
     if (!next) { say('That square is unavailable.'); return }
     setTtt(next)
@@ -172,11 +185,10 @@ export function GameRoom({
     if (w) { say(w === 'draw' ? 'Tic-Tac-Toe draw.' : `${w} wins!`); bumpStat(w === 'draw' ? 'draws' : w === 'X' ? 'wins' : 'losses'); return }
     const nextTurn: TTTMark = tttTurn === 'X' ? 'O' : 'X'
     setTttTurn(nextTurn)
-    if (nextTurn === 'O') triggerAi('ttt', next)
   }
 
   function handleC4(col: number) {
-    if (paused || c4Res.winner) return
+    if (paused || aiTurn || c4Res.winner) return
     const res = c4Drop(c4, col, c4Turn)
     if (!res) { say(`Column ${col + 1} is full or invalid.`); return }
     setC4(res.board)
@@ -184,11 +196,10 @@ export function GameRoom({
     if (w) { say(w === 'draw' ? 'Four-in-a-Row draw.' : `${w === 'R' ? 'Red' : 'Yellow'} wins!`); bumpStat(w === 'draw' ? 'draws' : w === 'R' ? 'wins' : 'losses'); return }
     const nextTurn: C4Mark = c4Turn === 'R' ? 'Y' : 'R'
     setC4Turn(nextTurn)
-    if (nextTurn === 'Y') triggerAi('c4', res.board)
   }
 
   function handleChessSq(sq: number) {
-    if (paused || chessEnd !== 'playing') return
+    if (paused || aiTurn || chessEnd !== 'playing') return
     if (selectedSq === null) {
       const p = chess.board[sq]
       if (p && p.color === chess.turn) setSelectedSq(sq)
@@ -202,11 +213,29 @@ export function GameRoom({
     }
     const next = applyMoveUnchecked(chess, mv)
     commitChess(next, `${sqName(mv.from)}→${sqName(mv.to)}`)
-    if (gameStatus(next) === 'playing' && next.turn === 'b') triggerAi('chess', next)
   }
 
-  function submitSpokenMove() {
-    const q = spoken.trim()
+  useEffect(()=>{
+    voice.gameInput=(words)=>{
+      if(/^(close|exit|leave) (the )?game( room)?$/.test(words)){onClose();return true}
+      if(/^(pause|resume)( game)?$/.test(words)){setPaused(words.startsWith('pause'));return true}
+      if(/^(play |start )?(tic tac toe|four in a row|offline chess)$/.test(words)){
+        setGame(words.includes('tic')?'ttt':words.includes('four')?'c4':'chess');return true
+      }
+      if(/^(rematch|reset game)$/.test(words)){resetGame();return true}
+      if(/^(easy|medium|hard)$/.test(words)){setDiff(words as Difficulty);return true}
+      if(/^(shared device|two players|play against me)$/.test(words)){setMode(words==='play against me'?'ai':'local');return true}
+      if(!/^(?:show legal moves|why (?:is|was) that illegal|column |top |bottom |middle|cent(?:er|re)|square |[1-9]$|castle|[a-h] ?[1-8]|(?:move )?(?:knight|rook|bishop|queen|king|pawn)\b)/.test(words))return false
+      submitSpokenMove(words)
+      return true
+    }
+    return ()=>{voice.gameInput=null}
+  })
+  function submitSpokenMove(input=spoken) {
+    const q = input.trim().replace(/\b([a-h]) ([1-8])\b/gi,'$1$2')
+    if(/^why /.test(q)){say(msg+' Try a free square or ask for legal moves.');return}
+    if(paused||aiTurn){say(paused?'Resume the game first.':'Wait for the computer move.');return}
+    if(game==='chess'&&chessEnd!=='playing'){say('Game over. Say rematch.');return}
     setSpoken('')
     if (!q) return
     if (/show legal moves/i.test(q)) {
@@ -226,7 +255,6 @@ export function GameRoom({
       if (parsed.error || !parsed.move) { say(parsed.error || 'Could not parse move.'); return }
       const next = applyMoveUnchecked(chess, parsed.move)
       commitChess(next, `${sqName(parsed.move.from)}→${sqName(parsed.move.to)}`)
-      if (gameStatus(next) === 'playing' && next.turn === 'b') triggerAi('chess', next)
     }
   }
 
@@ -319,12 +347,15 @@ export function GameRoom({
           {game === 'chess' && <>
             <div className="gr-row">
               <button onClick={() => setFlipped(f => !f)}><Shuffle size={12} /> Flip</button>
-              <button disabled={!chessUndo.length} onClick={() => { setChess(chessUndo[chessUndo.length - 1]); setChessUndo(u => u.slice(0, -1)) }}><Undo2 size={12} /> Undo</button>
-              <button onClick={() => { say('Resigned.'); bumpStat('losses'); resetGame() }}><Flag size={12} /> Resign</button>
+              <button disabled={!chessUndo.length} onClick={() => { const n=mode==='ai'&&chess.turn==='w'&&chessUndo.length>=2?2:1
+                const prior=chessUndo[chessUndo.length-n]
+                workerReqRef.current++;setChess(prior);setSelectedSq(null);setMoveList(v=>v.slice(0,-n));setChessUndo(u=>u.slice(0,-n))
+                localStorage.setItem(SAVE_KEY,toFEN(prior)) }}><Undo2 size={12} /> Undo</button>
+              <button onClick={() => { if(!window.confirm('Resign this game?'))return; say('Resigned.'); bumpStat('losses'); resetGame() }}><Flag size={12} /> Resign</button>
             </div>
             <div className="gr-row">
               <input value={fenInput} onChange={e => setFenInput(e.target.value)} aria-label="FEN string" />
-              <button onClick={() => { try { setChess(fromFEN(fenInput)); say('FEN loaded.') } catch (e) { say(e instanceof Error ? e.message : 'Invalid FEN.') } }}>Load FEN</button>
+              <button onClick={() => { try { const pos=fromFEN(fenInput);workerReqRef.current++;setChess(pos);setSelectedSq(null);setChessUndo([]);setMoveList([]);localStorage.setItem(SAVE_KEY,toFEN(pos)); say('FEN loaded.') } catch (e) { say(e instanceof Error ? e.message : 'Invalid FEN.') } }}>Load FEN</button>
               <button onClick={() => setFenInput(toFEN(chess))}>Export FEN</button>
             </div>
             <div className="gr-moves">{moveList.join(' · ') || 'No moves yet.'}</div>

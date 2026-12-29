@@ -81,6 +81,7 @@ module.exports = async function readerSmoke(win, app, root) {
     await ui("document.querySelector('[aria-label=\"Close messaging panel\"]').click()")
     await until("!document.querySelector('.msg-shell')")
 
+    await ui("localStorage.removeItem('jarvis-p17-chess-save')")
     await ui("document.querySelector('.games-toggle').click()")
     await until("document.querySelector('.gr-chess')")
     await ui("(()=>{const inp=document.querySelector('.gr-side input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'knight from G1 to F3');inp.dispatchEvent(new Event('input',{bubbles:true}));inp.form.requestSubmit()})()")

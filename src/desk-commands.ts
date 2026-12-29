@@ -85,7 +85,7 @@ export const deskCommands = {
   hideCompanion:['Hide companion','hide orb','close companion','disable companion'],
   clearHighlights:['Clear highlights','clear annotation','hide highlight','dismiss highlight'],
   openNotes:['Open notes','reading desk','open reading desk','open pdf reader','open slide reader'],
-  openGames:['Open game room','open games','game room','start offline chess','play chess offline','play tic tac toe','play four in a row'],
+  openGames:['Open game room','open games','game room','start offline chess','start an offline chess game against me','play offline chess','start two player chess','play chess offline','play tic tac toe','play four in a row'],
   openMessaging:['Open messaging','messaging panel','open draft panel','compose message'],
   openRoutines:['Open routines','show routines','routine library','my routines'],
   skip: ['Skip opening','skip intro','skip startup'],
