@@ -71,6 +71,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [readerOpen,setReaderOpen]=useState(false)
   const [gamesOpen,setGamesOpen]=useState(false)
   const [messagingOpen,setMessagingOpen]=useState(false)
+  const [messagingService,setMessagingService]=useState<'Gmail'|'WhatsApp'>('Gmail')
   const [routinesOpen,setRoutinesOpen]=useState(false)
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
@@ -604,11 +605,13 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
   const readerOverlay=readerOpen&&voice.current&&<Suspense fallback={null}><StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/></Suspense>
   const gamesOverlay=gamesOpen&&<Suspense fallback={null}><GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/></Suspense>
-  const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel onPrepareReview={async (service,to,subject,body,copies)=>{
+  const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel initialService={messagingService} onPrepareReview={async (service,to,subject,body,copies)=>{
     if(!voice.current || voiceStatus.previewActions)return false
     return voice.current.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined,copies)
   }} onClose={()=>setMessagingOpen(false)}/></Suspense>
-  const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel onRunCommand={cmd=>{void voice.current?.runCommand(cmd)}} onClose={()=>setRoutinesOpen(false)}/></Suspense>
+  const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel blocked={voiceStatus.previewActions||!!voiceStatus.pendingApproval}
+    onCompose={service=>{setMessagingService(service);setMessagingOpen(true)}}
+    onPrompt={async (service,text)=>await voice.current?.requestDraftReview(service,text)??false} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard

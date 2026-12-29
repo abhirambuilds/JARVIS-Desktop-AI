@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   setCompact: value => ipcRenderer.invoke('compact', value),
   setFullscreen: value => ipcRenderer.invoke('fullscreen', value),
   getReducedMotion: () => ipcRenderer.invoke('read-reduced-motion'),
+  routineOpen: (id,input) => ipcRenderer.invoke("routine-open",id,input),
   handoff: task => ipcRenderer.invoke('task-handoff', task),
   openStudyFile: () => ipcRenderer.invoke('study-file'),
   setReducedMotion: value => ipcRenderer.invoke('write-reduced-motion', value),

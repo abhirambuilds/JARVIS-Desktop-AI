@@ -58,16 +58,16 @@
 | 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | owner test | `run_explicit_check()` allowlist (`python`/`node`), `shell=False` | 30ccbca |
 | 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | owner test | `LocalPreviewServer` + `EXPENSE_OK` CRUD check | 30ccbca |
 | 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | owner test | `tests/test_phase15_delegation.py` | 30ccbca |
-| 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | verified | `src/routines.ts` (`neverPersistConsent`) | e4e07ef |
-| 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | verified | `stripPlatformSuffix()` + 4 routines tested | e4e07ef |
-| 16.03 | 16 | ChatGPT & Claude routines (2 each) | verified | 4 AI routines requiring fresh approval | e4e07ef |
-| 16.04 | 16 | Gmail & WhatsApp routines (2 each) | verified | 4 messaging routines (logged-out/approval guards) | e4e07ef |
-| 16.05 | 16 | File Explorer & VS Code routines (2 each) | verified | 4 file/editor routines (trust + unsaved guards) | e4e07ef |
-| 16.06 | 16 | Google Calendar & Chess.com routines (2 each) | verified | 4 planning/chess routines | e4e07ef |
-| 16.07 | 16 | Common window/app operations with unsaved-work & ambiguous-target protection | verified | `SafeWindowOp` typed union & guards | e4e07ef |
-| 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | verified | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | e4e07ef |
+| 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | owner test | `src/routines.ts` (`neverPersistConsent`) | e4e07ef |
+| 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | owner test | `stripPlatformSuffix()` + 4 routines tested | e4e07ef |
+| 16.03 | 16 | ChatGPT & Claude routines (2 each) | owner test | 4 AI routines requiring fresh approval | e4e07ef |
+| 16.04 | 16 | Gmail & WhatsApp routines (2 each) | owner test | 4 messaging routines (logged-out/approval guards) | e4e07ef |
+| 16.05 | 16 | File Explorer & VS Code routines (2 each) | owner test | 4 file/editor routines (trust + unsaved guards) | e4e07ef |
+| 16.06 | 16 | Google Calendar & Chess.com routines (2 each) | owner test | 4 planning/chess routines | e4e07ef |
+| 16.07 | 16 | Common window/app operations with unsaved-work & ambiguous-target protection | owner test | `SafeWindowOp` typed union & guards | e4e07ef |
+| 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | owner test | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | e4e07ef |
 | 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | verified | `PHASE16_UTTERANCES=130/130` | e4e07ef |
-| 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | verified | `tests/phase16.test.mjs` (`22` routines total) | e4e07ef |
+| 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | owner test | `tests/phase16.test.mjs` (`22` routines total) | e4e07ef |
 | 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | verified | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | 51b1e56 |
 | 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | verified | `5,478` reachable states + hard AI block test | 51b1e56 |
 | 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | verified | Gravity, diagonal, forced win & block tests | 51b1e56 |
@@ -130,3 +130,7 @@ The visible composer validates international numbers and supports a single addre
 ### Independent follow-up · 15
 
 Approved prompts replace the clipboard, open a fixed provider URL and require manual paste and submission. Clipboard history may retain a copy. Capsule now displays the reviewed fields. Workspace tests check unreviewed additions, altered content and rollback conflicts. Only trusted development fixtures can use the subprocess helper. Live account detection, provider response import in the UI, attachments and an interactive patch editor remain outstanding.
+
+### Independent follow-up · 16
+
+Routine cards use explicit queries, dates, folder pickers, exact prompt review or manual steps. Favorites and disabled flags persist separately from inputs and consent. Browser destinations use the default browser. Live result selection, authenticated inbox searches, calendar conflict checks and VS Code changes still need manual interaction. The fixture matrix measures routing only.

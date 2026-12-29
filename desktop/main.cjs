@@ -405,6 +405,29 @@ async function start() {
     savingMotion = save.catch(() => {})
     return save
   })
+  ipcMain.handle('routine-open',async(event,id,input)=>{
+    if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame||smoke)
+      throw Error('Unavailable')
+    if(['explorer-open-folder','explorer-locate-file','vscode-open-workspace'].includes(id)){
+      const file=id==='explorer-locate-file'
+      const result=await dialog.showOpenDialog(win,{properties:[file?'openFile':'openDirectory']})
+      if(result.canceled||!result.filePaths.length)return 'Cancelled'
+      const [picked]=result.filePaths
+      if(file)shell.showItemInFolder(picked)
+      else if(id==='vscode-open-workspace'){
+        const exe=path.join(process.env.LOCALAPPDATA,'Programs','Microsoft VS Code','Code.exe')
+        await fs.access(exe)
+        await new Promise((resolve,reject)=>{
+          const proc=spawn(exe,['--new-window',picked],{shell:false,stdio:'ignore',windowsHide:true})
+          proc.once('error',reject)
+          proc.once('spawn',()=>{proc.unref();resolve()})
+        })
+      }else if(await shell.openPath(picked))throw Error('Folder unavailable')
+      return 'Requested the selected item. Check the destination window.'
+    }
+    await shell.openExternal(require('./routine-target.cjs').routineTarget(id,input))
+    return 'Opened in your default browser. Verify the account and finish there.'
+  })
   ipcMain.handle('task-handoff', async (event, decision) => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame)
       throw Error('Task unavailable')

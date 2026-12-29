@@ -155,3 +155,16 @@ test('matches 105+ natural utterances including alternates, chained phrases, pro
   assert.ok(total >= 120)
   assert.ok(matched / total >= 0.98)
 })
+
+import targets from '../desktop/routine-target.cjs'
+test('routine destinations bind literal input and reject arbitrary actions',()=>{
+  const query='test & close notepad #1'
+  for(const id of ['google-search','google-refine','youtube-search']){
+    const url=new URL(targets.routineTarget(id,query))
+    assert.deepEqual([...url.searchParams.values()],[query])
+    assert.throws(()=>targets.routineTarget(id,''))
+  }
+  assert.throws(()=>targets.routineTarget('calendar-day-schedule','2027-02-29'))
+  assert.throws(()=>targets.routineTarget('https://example.org',''))
+  assert.match(targets.routineTarget('calendar-day-schedule','2028-02-29'),/2028\/02\/29$/)
+})

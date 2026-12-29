@@ -38,6 +38,7 @@ declare global {
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>
       getReducedMotion:()=>Promise<boolean|null>
+      routineOpen:(id:string,input:string)=>Promise<string>
       handoff:(decision:{id:string;text:string})=>Promise<string>
       openStudyFile:()=>Promise<string>
       setReducedMotion:(value:boolean)=>Promise<void>

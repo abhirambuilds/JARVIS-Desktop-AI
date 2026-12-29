@@ -22,21 +22,62 @@ const previewAdapter: RoutineAdapter = {
 }
 
 export function RoutinePanel({
-  onRunCommand,
-  onClose,
+  blocked, onPrompt, onCompose, onClose,
 }: {
-  onRunCommand: (text: string) => void
+  blocked:boolean
+  onCompose:(service:'Gmail'|'WhatsApp')=>void
+  onPrompt:(service:'Claude'|'ChatGPT',text:string)=>Promise<boolean>
   onClose: () => void
 }) {
-  const engine = useMemo(() => new RoutineEngine(), [])
+  const engine = useMemo(() => {
+    const e=new RoutineEngine()
+    try {
+      const settings=JSON.parse(localStorage.getItem('routine-settings')||'{}')
+      for(const r of e.searchLibrary('')){
+        if(settings[r.id]){ r.favorite=settings[r.id].favorite===true; r.enabled=settings[r.id].enabled!==false }
+      }
+    }catch{}
+    return e
+  }, [])
+  function save(){
+    const flags=engine.searchLibrary('').map(r=>[r.id,{favorite:r.favorite,enabled:r.enabled}])
+    try {localStorage.setItem('routine-settings',JSON.stringify(Object.fromEntries(flags)))}catch{}
+    setVer(v=>v+1)
+  }
+  const [input,setInput]=useState('')
+  const [notice,setNotice]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function launch(r:Routine){
+    if(blocked||busy||!r.enabled)return
+    setReport(null);setNotice('');setBusy(true)
+    try{
+      if(r.id.endsWith('-compose-reply')){
+        onCompose(r.app==='Gmail'?'Gmail':'WhatsApp');onClose();return
+      }
+      if(r.category==='ai'){
+        if(!input.trim()||input.length>800){setNotice('Enter a prompt of up to 800 characters. Include any context explicitly.');return}
+        if(await onPrompt(r.app==='Claude'?'Claude':'ChatGPT',input))onClose()
+        else setNotice('Could not open review. Check for a pending action.')
+        return
+      }
+      if(r.id==='youtube-open-result'||r.id==='vscode-show-changes'||r.category==='preset'){
+        setNotice('Manual steps · '+r.steps.map(s=>s.description).join(' → '));return
+      }
+      const useInput=['google-search','google-refine','youtube-search','calendar-day-schedule'].includes(r.id)
+      if(useInput&&!input.trim()&&r.app!=='Google Calendar'){setNotice('Enter the exact query first.');return}
+      setNotice(await window.jarvis.routineOpen(r.id,useInput?input:''))
+    }catch{setNotice('Could not open this destination. Check your input, installed app or date.')}
+    finally{setBusy(false)}
+  }
   const [query, setQuery] = useState('')
   const [ver, setVer] = useState(0)
   const [report, setReport] = useState<RoutineRunReport | null>(null)
 
-  const list: Routine[] = useMemo(() => engine.searchLibrary(query), [engine, query, ver])
+  const list: Routine[] = useMemo(() => [...engine.searchLibrary(query)].sort((a,b)=>Number(b.favorite)-Number(a.favorite)), [engine, query, ver])
 
   function dryRun(id: string) {
-    setReport(engine.run(id, previewAdapter, {}, { dryRun: true }))
+    setNotice("")
+    setReport(engine.run(id, previewAdapter, {query:input,prompt:input}, { dryRun: true }))
   }
 
   return <div className="rt-mask" role="dialog" aria-label="Daily app routine library">
@@ -50,28 +91,30 @@ export function RoutinePanel({
         <Search size={13} />
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search apps or routines (e.g. Gmail, workday, Chess)…" />
       </div>
+      <div className="rt-search"><input aria-label="Routine input" value={input} onChange={e=>{setInput(e.target.value); setReport(null);setNotice('')}} placeholder="Search query, exact AI prompt or calendar date (YYYY-MM-DD)" /></div>
       <div className="rt-list">
         {list.map(r => <div key={r.id} className={'rt-item' + (r.enabled ? '' : ' is-off')}>
           <div className="rt-meta">
             <strong>{r.name} <small>({r.app})</small></strong>
-            <span>{r.examples[0]}</span>
+            <span>{r.prerequisites.join(' · ')} · Example only — {r.examples[0]}</span>
           </div>
           <div className="rt-actions">
-            <button aria-label="Toggle favorite" aria-pressed={Boolean(r.favorite)} onClick={() => { engine.toggleFavorite(r.id); setVer(v => v + 1) }}>
+            <button aria-label="Toggle favorite" aria-pressed={Boolean(r.favorite)} onClick={() => { engine.toggleFavorite(r.id); save() }}>
               <Star size={12} />
             </button>
-            <button onClick={() => { engine.setEnabled(r.id, !r.enabled); setVer(v => v + 1) }}>
+            <button onClick={() => { engine.setEnabled(r.id, !r.enabled); save() }}>
               {r.enabled ? 'Enabled' : 'Disabled'}
             </button>
             <button disabled={!r.enabled} onClick={() => dryRun(r.id)}>Dry run</button>
-            <button disabled={!r.enabled} onClick={() => { onRunCommand(r.examples[0]); onClose() }}>
-              <Play size={11} /> Run
+            <button disabled={!r.enabled||busy||blocked} onClick={()=>void launch(r)}>
+              <Play size={11} /> {r.category==="ai"?"Review":r.category==="preset"||r.id==="youtube-open-result"||r.id==="vscode-show-changes"?"Steps":"Open"}
             </button>
           </div>
         </div>)}
       </div>
+      {(notice||blocked)&&<footer className="rt-foot" role="status">{blocked?'Exit preview and finish any approval to open apps.':notice}</footer>}
       {report && <footer className="rt-foot">
-        <b>{report.routineId}</b> ({report.status}): {report.steps.map(s => `${s.id}→${s.detail}`).join(' · ')}
+        <b>Simulation · {report.routineId}</b> ({report.status}): {report.steps.map(s => `${s.id}→${s.detail}`).join(' · ')}
       </footer>}
     </div>
   </div>

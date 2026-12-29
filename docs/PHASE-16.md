@@ -23,3 +23,7 @@
 ## Dependencies
 
 No new npm or Python dependencies added.
+
+### Independent follow-up · 16
+
+Routine cards use explicit queries, dates, folder pickers, exact prompt review or manual steps. Favorites and disabled flags persist separately from inputs and consent. Browser destinations use the default browser. Live result selection, authenticated inbox searches, calendar conflict checks and VS Code changes still need manual interaction. The fixture matrix measures routing only.

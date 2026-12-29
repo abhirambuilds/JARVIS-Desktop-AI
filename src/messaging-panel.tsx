@@ -4,13 +4,14 @@ import { Mail, MessageCircle, ShieldCheck, Square, X } from 'lucide-react'
 import './messaging-panel.css'
 
 export function MessagingPanel({
-  onPrepareReview,
+  initialService, onPrepareReview,
   onClose,
 }: {
+  initialService:'Gmail'|'WhatsApp'
   onPrepareReview: (service: 'Gmail' | 'WhatsApp', to: string, subject: string, body: string, copies: {cc?:string,bcc?:string}) => Promise<boolean>
   onClose: () => void
 }) {
-  const [service, setService] = useState<'Gmail' | 'WhatsApp'>('Gmail')
+  const [service, setService] = useState<'Gmail' | 'WhatsApp'>(initialService)
   const [to, setTo] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
