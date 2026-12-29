@@ -609,7 +609,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(!voice.current || voiceStatus.previewActions)return false
     return voice.current.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined,copies)
   }} onClose={()=>setMessagingOpen(false)}/></Suspense>
-  const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel blocked={voiceStatus.previewActions||!!voiceStatus.pendingApproval}
+  const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel voice={voice.current} blocked={voiceStatus.previewActions||!!voiceStatus.pendingApproval}
     onCompose={service=>{setMessagingService(service);setMessagingOpen(true)}}
     onPrompt={async (service,text)=>await voice.current?.requestDraftReview(service,text)??false} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>

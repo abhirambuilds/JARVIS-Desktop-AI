@@ -96,3 +96,18 @@ test('Workflows 2 & 3 (study & search->share) + fault injection (retries, duplic
   assert.equal(rv.status, 'failed')
   assert.equal(rv.statuses.click, 'unknown')
 })
+
+test('a timeout or interruption cannot repeat an uncertain effect, even after recovery',async()=>{
+  let calls=0
+  const plan={id:'demo',steps:[{id:'open',dependsOn:[],externalSideEffect:true,safeRead:true,timeoutMs:10,
+    run:()=>{calls++;return new Promise(()=>{})},verify:()=>true}]}
+  const session=new TaskOrchestrator()
+  const first=session.execute(plan,{})
+  assert.equal((await session.execute(plan,{})).status,'duplicate')
+  assert.equal((await first).statuses.open,'unknown')
+  assert.equal((await session.execute(plan,{})).status,'blocked')
+  const recovered=new TaskOrchestrator()
+  recovered.restoreCheckpoint(session.checkpoint('demo',{body:'private',fileId:'abc'}))
+  assert.equal((await recovered.execute(plan,{})).status,'blocked')
+  assert.equal(calls,1)
+})

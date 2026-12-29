@@ -192,6 +192,7 @@ export class VoiceController {
   onScreenAsk:((question:string,typed:boolean,share:boolean)=>Promise<boolean>)|null=null
   cameraToolsActive=false
   onMission:((action:Mission)=>Promise<string>)|null=null
+  routineControl:((words:string)=>boolean)|null=null
   gameInput:((words:string)=>boolean)|null=null
   gameChoice:'chess'|'c4'|'ttt'='chess'
   sharedGame=false
@@ -350,6 +351,7 @@ export class VoiceController {
   private markInterrupted() {
     clearTimeout(this.interruptedTimer)
     this.cancelStudy?.()
+    this.routineControl?.('stop')
     this.cue('interrupt')
     this.patch({interrupted:true, pendingApproval:null})
     this.interruptedTimer = window.setTimeout(() => this.patch({interrupted:false}), 1200)
@@ -818,6 +820,10 @@ export class VoiceController {
         else if(this.status.mic)this.followUp()
         return
       }
+    }
+    if(!this.status.pendingApproval&&this.routineControl?.(words)){
+      if(this.status.mic)this.listen(true)
+      return
     }
     if(!this.status.pendingApproval && this.gameInput?.(words)){
       this.patch({heard:text})

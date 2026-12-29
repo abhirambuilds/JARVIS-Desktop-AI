@@ -15,3 +15,7 @@
 ## Dependencies
 
 No new npm or Python dependencies added.
+
+### Independent follow-up · 18
+
+Workday and study presets use the task runner and a picker. The timeline records launch acknowledgements only. Check the target windows yourself. Pause takes effect between steps. Stop cannot undo an open request already issued. Recovery preserves uncertainty and refuses automatic replay. The email, coding and revision workflows remain synthetic integration tests. No persistent journal is enabled.

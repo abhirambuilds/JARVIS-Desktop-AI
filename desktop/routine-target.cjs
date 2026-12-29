@@ -3,6 +3,7 @@ function routineTarget(id, input) {
   if(typeof input!=='string'||input.length>500)throw Error('Invalid routine input')
   const text=input.trim()
   switch(id){
+    case 'google-home':return 'https://www.google.com/'
     case 'google-search':
     case 'google-refine':
     case 'youtube-search':

@@ -1,5 +1,7 @@
 // Phase 16 — Searchable Routine Library UI (22 routines across 10 daily apps, dry-run preview, favorites, enable/disable).
-import { useMemo, useState } from 'react'
+import {TaskOrchestrator,type ExecutionPlan} from './orchestrator'
+import type {VoiceController} from './voice'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ListChecks, Play, Search, Star, X } from 'lucide-react'
 import { RoutineEngine, type Routine, type RoutineAdapter, type RoutineRunReport } from './routines'
 import './routine-panel.css'
@@ -22,8 +24,9 @@ const previewAdapter: RoutineAdapter = {
 }
 
 export function RoutinePanel({
-  blocked, onPrompt, onCompose, onClose,
+  voice, blocked, onPrompt, onCompose, onClose,
 }: {
+  voice:VoiceController
   blocked:boolean
   onCompose:(service:'Gmail'|'WhatsApp')=>void
   onPrompt:(service:'Claude'|'ChatGPT',text:string)=>Promise<boolean>
@@ -47,8 +50,57 @@ export function RoutinePanel({
   const [input,setInput]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
+  const active=useRef<{runner:TaskOrchestrator,plan:ExecutionPlan}|null>(null)
+  const [running,setRunning]=useState(false)
+  const [paused,setPaused]=useState(false)
+  function stop(){
+    active.current?.runner.stop();active.current=null
+    setRunning(false);setPaused(false);setBusy(false)
+    setNotice('Stopped. Check any window already requested.')
+  }
+  function pause(){active.current?.runner.pause();setPaused(true)}
+  useEffect(()=>{
+    voice.routineControl=words=>{
+      if(!active.current)return false
+      if(words==='stop'||words==='stop routine')stop()
+      else if(words==='pause routine')pause()
+      else if(words==='resume routine'&&!busy&&!blocked)void proceed()
+      else return false
+      return true
+    }
+    return ()=>{voice.routineControl=null}
+  })
+  useEffect(()=>()=>{active.current?.runner.stop();active.current=null},[])
+  async function proceed(){
+    const run=active.current
+    if(!run||blocked)return
+    setPaused(false);setBusy(true);run.runner.resume()
+    const result=await run.runner.execute(run.plan,{})
+    if(run!==active.current)return
+    setBusy(false)
+    if(result.status==='paused'){setPaused(true);return}
+    active.current=null;setRunning(false);setPaused(false)
+    setNotice(result.status==='completed'?'All window requests acknowledged. Check each window.':'Stopped. Check the last destination before starting over.')
+  }
+  async function startPreset(r:Routine){
+    const ids=r.id==='preset-workday'?['google-home','vscode-open-workspace','calendar-day-schedule']:['google-home','explorer-open-folder']
+    const runner=new TaskOrchestrator()
+    const plan:ExecutionPlan={id:r.id,title:r.name,owner:'jarvis',steps:ids.map((id,i)=>({
+      id,title:id,dependsOn:i?[ids[i-1]]:[],externalSideEffect:true,timeoutMs:90000,
+      run:async ctx=>{
+        if(voice.status.pendingApproval||voice.status.previewActions||runner.cancelled)return {ok:false}
+        setNotice((i+1)+' / '+ids.length+' · '+id)
+        const result=await window.jarvis.routineOpen(id,'')
+        if(result==='Cancelled')return {ok:false}
+        ctx[id]='requested'
+        return {ok:true,evidence:'Launch requested'}
+      },verify:ctx=>ctx[id]==='requested'
+    }))}
+    active.current={runner,plan};setRunning(true);await proceed()
+  }
   async function launch(r:Routine){
-    if(blocked||busy||!r.enabled)return
+    if(blocked||busy||running||!r.enabled)return
+    if(r.category==="preset"){setReport(null);await startPreset(r);return}
     setReport(null);setNotice('');setBusy(true)
     try{
       if(r.id.endsWith('-compose-reply')){
@@ -60,7 +112,7 @@ export function RoutinePanel({
         else setNotice('Could not open review. Check for a pending action.')
         return
       }
-      if(r.id==='youtube-open-result'||r.id==='vscode-show-changes'||r.category==='preset'){
+      if(r.id==='youtube-open-result'||r.id==='vscode-show-changes'){
         setNotice('Manual steps · '+r.steps.map(s=>s.description).join(' → '));return
       }
       const useInput=['google-search','google-refine','youtube-search','calendar-day-schedule'].includes(r.id)
@@ -107,11 +159,15 @@ export function RoutinePanel({
             </button>
             <button disabled={!r.enabled} onClick={() => dryRun(r.id)}>Dry run</button>
             <button disabled={!r.enabled||busy||blocked} onClick={()=>void launch(r)}>
-              <Play size={11} /> {r.category==="ai"?"Review":r.category==="preset"||r.id==="youtube-open-result"||r.id==="vscode-show-changes"?"Steps":"Open"}
+              <Play size={11} /> {r.category==="ai"?"Review":r.category==="preset"?"Start":r.id==="youtube-open-result"||r.id==="vscode-show-changes"?"Steps":"Open"}
             </button>
           </div>
         </div>)}
       </div>
+      {running&&<div className="rt-actions">
+        <button disabled={paused&&(busy||blocked)} onClick={()=>paused?void proceed():pause()}>{paused?'Resume':'Pause'}</button>
+        <button onClick={stop}>Stop</button>
+      </div>}
       {(notice||blocked)&&<footer className="rt-foot" role="status">{blocked?'Exit preview and finish any approval to open apps.':notice}</footer>}
       {report && <footer className="rt-foot">
         <b>Simulation · {report.routineId}</b> ({report.status}): {report.steps.map(s => `${s.id}→${s.detail}`).join(' · ')}

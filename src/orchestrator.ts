@@ -34,6 +34,7 @@ export interface TimelineEntry {
 
 export interface Checkpoint {
   planId: string
+  uncertain?: string[]
   completedExternal: string[]
   verifiedSteps: string[]
   refs: Record<string, string>
@@ -79,6 +80,9 @@ export class TaskOrchestrator {
   cancelled = false
   generation = 0
   completedExternal = new Set<string>()
+  private activePlan=''
+  private inFlight=false
+  private uncertain=new Set<string>()
   private undoStack: Array<{ stepId: string; external: boolean; fn?: () => { ok: boolean; conflict?: string } }> = []
   private seenEvents = new Set<string>()
 
@@ -101,10 +105,11 @@ export class TaskOrchestrator {
     const safeRefs: Record<string, string> = {}
     for (const [k, v] of Object.entries(refs)) {
       if (/token|approval|secret|password/i.test(k)) continue
-      safeRefs[k] = v
+      if(/^[a-z]+Id$/i.test(k)&&/^[a-z0-9_-]{1,64}$/i.test(v)&&!/^(sk-|gsk_|AIza)/i.test(v))safeRefs[k] = v
     }
     return {
       planId,
+      uncertain: [...this.uncertain],
       completedExternal: [...this.completedExternal],
       verifiedSteps: Object.entries(this.statuses).filter(([, s]) => s === 'verified').map(([id]) => id),
       refs: safeRefs,
@@ -114,8 +119,12 @@ export class TaskOrchestrator {
 
   restoreCheckpoint(cp: Checkpoint, now = Date.now()): { ok: boolean; reason?: string } {
     if (now >= cp.expiresAt) return { ok: false, reason: 'Checkpoint expired — re-run after verification.' }
+    if(this.inFlight||this.activePlan)return {ok:false,reason:'Use a fresh session for recovery.'}
+    this.activePlan=cp.planId
+    this.uncertain=new Set(cp.uncertain??[])
     this.completedExternal = new Set(cp.completedExternal)
-    for (const id of cp.verifiedSteps) this.statuses[id] = 'verified'
+    // Recheck local prerequisites. Never replay an external action to verify it.
+    for(const id of cp.completedExternal)this.statuses[id]='verified'
     return { ok: true }
   }
 
@@ -150,10 +159,16 @@ export class TaskOrchestrator {
       eventKey?: string
     } = {},
   ): Promise<{ status: 'completed' | 'failed' | 'cancelled' | 'paused' | 'blocked' | 'duplicate'; statuses: Record<string, StepStatus> }> {
+    if(this.inFlight)return {status:'duplicate',statuses:{...this.statuses}}
+    if((this.activePlan&&this.activePlan!==plan.id)||new Set(plan.steps.map(s=>s.id)).size!==plan.steps.length)
+      return {status:'blocked',statuses:{...this.statuses}}
+    this.activePlan=plan.id
     if (opts.eventKey) {
       if (this.seenEvents.has(opts.eventKey)) return { status: 'duplicate', statuses: { ...this.statuses } }
       this.seenEvents.add(opts.eventKey)
     }
+    this.inFlight=true
+    try {
     const gen = ++this.generation
     this.cancelled = false
 
@@ -162,6 +177,11 @@ export class TaskOrchestrator {
         this.statuses[step.id] = 'cancelled'
         this.log(plan.id, step.id, 'cancelled', 'Global stop or superseded callback.')
         return { status: 'cancelled', statuses: { ...this.statuses } }
+      }
+      if(this.uncertain.has(step.id)){
+        this.statuses[step.id]='unknown'
+        this.log(plan.id,step.id,'unknown','Check the destination manually. Automatic replay blocked.')
+        return {status:'blocked',statuses:{...this.statuses}}
       }
       if (this.paused) {
         this.statuses[step.id] = 'waiting'
@@ -181,24 +201,26 @@ export class TaskOrchestrator {
         this.log(plan.id, step.id, 'blocked', 'Dependency not verified.')
         return { status: 'blocked', statuses: { ...this.statuses } }
       }
-      if (step.requiresFreshApproval && !opts.approvals?.[step.id]) {
+      if (step.requiresFreshApproval && opts.approvals?.[step.id]!==true) {
         this.statuses[step.id] = 'waiting'
         this.log(plan.id, step.id, 'waiting', 'Fresh approval required before continuing.')
         return { status: 'blocked', statuses: { ...this.statuses } }
       }
 
       this.statuses[step.id] = 'running'
-      const maxAttempts = step.safeRead ? 2 : 1 // NEVER retry unsafe side effects!
+      if(step.externalSideEffect)this.uncertain.add(step.id)
+      const maxAttempts = step.safeRead&&!step.externalSideEffect ? 2 : 1 // NEVER retry unsafe side effects!
       let lastErr = ''
       let done = false
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           const timeoutMs = step.timeoutMs ?? 5000
+          let timer:ReturnType<typeof setTimeout>|undefined
           const outcome = await Promise.race([
             step.run(ctx),
-            new Promise<{ ok: false; error: string }>(resolve => setTimeout(() => resolve({ ok: false, error: 'timeout' }), timeoutMs)),
-          ])
+            new Promise<{ ok: false; error: string }>(resolve => {timer=setTimeout(() => resolve({ ok: false, error: 'timeout' }), timeoutMs)}),
+          ]).finally(()=>clearTimeout(timer))
           if (this.cancelled || gen !== this.generation) {
             this.statuses[step.id] = 'cancelled'
             return { status: 'cancelled', statuses: { ...this.statuses } }
@@ -210,6 +232,7 @@ export class TaskOrchestrator {
               return { status: 'failed', statuses: { ...this.statuses } }
             }
             this.statuses[step.id] = 'verified'
+            this.uncertain.delete(step.id)
             if (step.externalSideEffect) this.completedExternal.add(step.id)
             this.undoStack.push({ stepId: step.id, external: Boolean(step.externalSideEffect), fn: step.undo })
             this.log(plan.id, step.id, 'verified', outcome.evidence || 'Verified.')
@@ -223,11 +246,12 @@ export class TaskOrchestrator {
       }
 
       if (!done) {
-        this.statuses[step.id] = 'failed'
-        this.log(plan.id, step.id, 'failed', lastErr)
+        this.statuses[step.id] = step.externalSideEffect?'unknown':'failed'
+        this.log(plan.id, step.id, this.statuses[step.id], step.externalSideEffect?'Check the destination manually.':lastErr)
         return { status: 'failed', statuses: { ...this.statuses } }
       }
     }
     return { status: 'completed', statuses: { ...this.statuses } }
+    }finally{this.inFlight=false}
   }
 }

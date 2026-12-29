@@ -78,16 +78,16 @@
 | 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | owner test | Keyboard/click/voice UI isolated from OS shortcuts | 51b1e56 |
 | 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | owner test | `localStorage` save/clocks/stats clear | 51b1e56 |
 | 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | owner test | `tests/phase17.test.mjs` | 51b1e56 |
-| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | verified | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | 0febac6 |
-| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | verified | `ContextResolver` tested (unique/ambiguous/missing) | 0febac6 |
-| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | verified | `safeRead` retry + `verify()` → `unknown` test | 0febac6 |
-| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | verified | Token strip + expiry + no duplicate external side effect | 0febac6 |
-| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | verified | `generation` counter + `skipOptional` | 0febac6 |
-| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | verified | `undoLastLocal()` refuses external undo | 0febac6 |
-| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | verified | `whatHappened`/`whatNext`/`clearHistory` redacted | 0febac6 |
-| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | verified | Tested in `tests/phase18.test.mjs` | 0febac6 |
-| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | verified | Tested in `tests/phase18.test.mjs` | 0febac6 |
-| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | verified | `tests/phase18.test.mjs` | 0febac6 |
+| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | owner test | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | 0febac6 |
+| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | owner test | `ContextResolver` tested (unique/ambiguous/missing) | 0febac6 |
+| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | owner test | `safeRead` retry + `verify()` → `unknown` test | 0febac6 |
+| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | owner test | Token strip + expiry + no duplicate external side effect | 0febac6 |
+| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | owner test | `generation` counter + `skipOptional` | 0febac6 |
+| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | owner test | `undoLastLocal()` refuses external undo | 0febac6 |
+| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | owner test | `whatHappened`/`whatNext`/`clearHistory` redacted | 0febac6 |
+| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | owner test | Tested in `tests/phase18.test.mjs` | 0febac6 |
+| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | owner test | Tested in `tests/phase18.test.mjs` | 0febac6 |
+| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | owner test | `tests/phase18.test.mjs` | 0febac6 |
 | 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | verified | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | 9bb0c6a |
 | 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | verified | `CORPUS_CASES=234 FALSE_POSITIVES=0` | 9bb0c6a |
 | 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | owner test | Simulated journeys pass; real laptop mic/tray pending owner | 9bb0c6a |
@@ -138,3 +138,7 @@ Routine cards use explicit queries, dates, folder pickers, exact prompt review o
 ### Independent follow-up · 17
 
 Game Room accepts spoken moves, game choice, pause, resume, shared device, difficulty and exit through the common voice controller. Computer turns block player moves. Undo restores the board and local save. Imported positions require both kings and valid counters. Test microphone accuracy, delayed opponent moves, all endings and Halo interaction on hardware. Dedicated dwell selection and full match history across restarts remain open.
+
+### Independent follow-up · 18
+
+Workday and study presets use the task runner and a picker. The timeline records launch acknowledgements only. Check the target windows yourself. Pause takes effect between steps. Stop cannot undo an open request already issued. Recovery preserves uncertainty and refuses automatic replay. The email, coding and revision workflows remain synthetic integration tests. No persistent journal is enabled.
