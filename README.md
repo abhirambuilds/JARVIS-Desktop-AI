@@ -110,7 +110,7 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | 13 | Local retrieval and personal memory | [In review](docs/PHASE-13.md) |
 | 14 | Gmail and WhatsApp conversations | [In review](docs/PHASE-14.md) |
 | 15 | Delegate work to other AI tools | [In review](docs/PHASE-15.md) |
-| 16 | Repeatable routines for ten daily apps | Planned |
+| 16 | Repeatable routines for ten daily apps | [In review](docs/PHASE-16.md) |
 | 17 | Game room and offline opponents | Planned |
 | 18 | Complete tasks across apps and recover | Planned |
 | 19 | Reliability, privacy and response time | Planned |
