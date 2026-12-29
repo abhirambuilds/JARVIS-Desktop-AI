@@ -101,6 +101,18 @@ class ReviewRoutes(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(allowed.json()["task"], draft)
         self.execute.assert_not_called()
 
+    async def test_copy_fields_are_reviewed_and_single_use(self):
+        draft = dict(service="Gmail", recipient="to@example.org", subject="Notes",
+                     cc="a+b@example.org", bcc="b@example.org", content="Line one\n\nLine two & three")
+        for change in [dict(cc="not email"), dict(bcc="b@example.org\nTo:bad"), dict(content="x"*801),
+                       dict(service="WhatsApp", recipient="1234567890")]:
+            self.assertEqual((await self.client.post("/voice/review", json=draft | change)).status_code, 422)
+        ticket = (await self.client.post("/voice/review", json=draft)).json()
+        self.assertEqual(ticket["parameters"]["bcc"],draft["bcc"])
+        decision = dict(id=ticket["id"], text="yes confirm")
+        self.assertEqual((await self.client.post("/voice/decision", json=decision)).json()["task"],draft)
+        self.assertNotIn("task",(await self.client.post("/voice/decision", json=decision)).json())
+
     async def test_invalid_draft_and_foreign_origin(self):
         invalid = {"service":"Gmail", "recipient":"missing", "subject":"Question", "content":"Problem"}
         self.assertEqual((await self.client.post("/voice/review", json=invalid)).status_code, 422)

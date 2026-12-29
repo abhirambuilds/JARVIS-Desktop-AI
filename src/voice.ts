@@ -690,15 +690,15 @@ export class VoiceController {
     this.patch({stage:this.status.mic?'listening':'off',reply:'Cancelled.'})
   }
 
-  async requestDraftReview(service:'ChatGPT'|'Claude'|'Gmail'|'WhatsApp', content:string, recipient?:string, subject?:string) {
-    if (!content.trim() || this.status.pendingApproval) return false
+  async requestDraftReview(service:'ChatGPT'|'Claude'|'Gmail'|'WhatsApp', content:string, recipient?:string, subject?:string, copies?:{cc?:string,bcc?:string}) {
+    if (!content.trim() || content.length>800 || this.status.pendingApproval) return false
     if (this.status.previewActions) {
       this.speakPublic('Preview only. No text will be shared with '+service+'.')
       return true
     }
     const version = ++this.reviewVersion
     try {
-      const payload = {service, content: content.slice(0, 800), ...(recipient ? {recipient} : {}), ...(subject ? {subject} : {})}
+      const payload = {service, content, ...(service==="Gmail"?copies:{}), ...(recipient ? {recipient} : {}), ...(subject ? {subject} : {})}
       const response = await requestVoice('review', JSON.stringify(payload), 'application/json')
       const card = await response.json() as PendingApproval
       if (version !== this.reviewVersion) return false

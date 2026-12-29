@@ -38,16 +38,16 @@
 | 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | owner test | `desktop/main.cjs` DPAPI `memory-store` + reopen test | be9fa60 |
 | 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | owner test | `src/memory-panel.tsx`, injection sanitized test | be9fa60 |
 | 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | be9fa60 |
-| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | verified | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | 1c7c744 |
-| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | verified | `open_service()` + `read_aloud_intent` gate | 1c7c744 |
-| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | verified | `LocalContactDirectory`, `parse_spoken_email()`, `parse_phone_number()` | 1c7c744 |
-| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | verified | `MessageDraft`, `update_field`, `replace_word`, `undo` | 1c7c744 |
-| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | verified | `chat_kind` + never assumes `active_chat` | 1c7c744 |
-| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | verified | `AttachmentRef` + pre-send SHA-256 verifier | 1c7c744 |
-| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | verified | `MessageDraft.digest()` bound to `ApprovalEngine` | 1c7c744 |
-| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | verified | Crash-after-submit `unknown` + idempotency key | 1c7c744 |
-| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | verified | `src/messaging-panel.tsx`, body redaction test | 1c7c744 |
-| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | verified | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | 1c7c744 |
+| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | owner test | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | 1c7c744 |
+| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | owner test | `open_service()` + `read_aloud_intent` gate | 1c7c744 |
+| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | owner test | `LocalContactDirectory`, `parse_spoken_email()`, `parse_phone_number()` | 1c7c744 |
+| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | owner test | `MessageDraft`, `update_field`, `replace_word`, `undo` | 1c7c744 |
+| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | owner test | `chat_kind` + never assumes `active_chat` | 1c7c744 |
+| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | owner test | `AttachmentRef` + pre-send SHA-256 verifier | 1c7c744 |
+| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | owner test | `MessageDraft.digest()` bound to `ApprovalEngine` | 1c7c744 |
+| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | owner test | Crash-after-submit `unknown` + idempotency key | 1c7c744 |
+| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | owner test | `src/messaging-panel.tsx`, body redaction test | 1c7c744 |
+| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | owner test | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | 1c7c744 |
 | 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | verified | `backend/delegation.py`, `/delegation/providers` | 30ccbca |
 | 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | verified | `DelegationManager.prepare()` (verbatim + explicit shorten) | 30ccbca |
 | 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | verified | `redact_secrets()` tested on secret excerpt | 30ccbca |
@@ -122,3 +122,7 @@ Solve, Hint and Check use a constrained formula checker for supported single pro
 ### Independent follow-up · 13
 
 Windows now protects saved preferences with user-scoped DPAPI. An unreadable file is preserved. Blank and substring forget requests cannot delete entries. Private mode prevents persistent preference writes. Course changes invalidate results and citations reopen the matching loaded source. The SQLite index remains readable by the Windows account. Verify complex document layout, cross-document answers and moved files manually.
+
+### Independent follow-up · 14
+
+The visible composer validates international numbers and supports a single address each for To, Cc and Bcc. Review binds the complete message and refuses oversize text. Browser compose links can appear in history. Verify the account, fields and attachments in the browser and send manually. The simulated inbox tests do not establish login, message reading, attachment upload, group targeting or delivery. No real messages were sent.

@@ -495,6 +495,14 @@ async def review_draft(request: Request):
         kind, fields = {"ChatGPT":("ai_prompt", {"content"}), "Claude":("ai_prompt", {"content"}),
                         "WhatsApp":("whatsapp_draft", {"recipient","content"}),
                         "Gmail":("email_draft", {"recipient","subject","content"})}[target]
+        if target == "Gmail":
+            for key in ("cc", "bcc"):
+                if key in draft:
+                    if not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}", draft[key], re.I):
+                        raise ValueError
+                    fields.add(key)
+            if any(ch in draft.get("subject", "") for ch in "\r\n"):
+                raise ValueError
         if target == "Gmail" and (len(draft.get("subject", "")) > 400 or
                                   not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}", draft.get("recipient", ""), re.I)):
             raise ValueError
@@ -504,7 +512,7 @@ async def review_draft(request: Request):
             raise ValueError
     except (KeyError,TypeError,ValueError):
         raise HTTPException(422, "Invalid draft.") from None
-    summary = "Open this draft for review?" if "recipient" in fields else "Share this prompt?"
+    summary = "Open a draft in the browser? Check the signed-in account and send manually. Draft details can appear in browser history." if "recipient" in fields else "Share this prompt?"
     return review_card(approvals.request(kind,target,draft,summary),draft)
 
 
@@ -948,7 +956,7 @@ async def memory_forget(request: Request):
     return personal_memory.forget(str(body.get("target", "")))
 
 
-@app.get("/messaging/status")
+@app.post("/messaging/status")
 async def messaging_status(request: Request):
     require_local_token(request)
     return {

@@ -604,9 +604,9 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
   const readerOverlay=readerOpen&&voice.current&&<Suspense fallback={null}><StudyReader voice={voice.current} close={()=>setReaderOpen(false)}/></Suspense>
   const gamesOverlay=gamesOpen&&<Suspense fallback={null}><GameRoom onSpeak={t=>voice.current?.speakPublic(t)} onClose={()=>setGamesOpen(false)}/></Suspense>
-  const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel onPrepareReview={(service,to,subject,body)=>{
-    setMessagingOpen(false)
-    void voice.current?.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined)
+  const messagingOverlay=messagingOpen&&voice.current&&<Suspense fallback={null}><MessagingPanel onPrepareReview={async (service,to,subject,body,copies)=>{
+    if(!voice.current || voiceStatus.previewActions)return false
+    return voice.current.requestDraftReview(service, body, to, service==='Gmail'?subject:undefined,copies)
   }} onClose={()=>setMessagingOpen(false)}/></Suspense>
   const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel onRunCommand={cmd=>{void voice.current?.runCommand(cmd)}} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>

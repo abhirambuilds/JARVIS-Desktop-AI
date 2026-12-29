@@ -428,6 +428,11 @@ async function start() {
         && typeof subject==='string' && subject.length<=400) {
       url=new URL('https://mail.google.com/mail/')
       url.search=new URLSearchParams({view:'cm',fs:'1',to:recipient,su:subject,body:content}).toString()
+      for(const key of ['cc','bcc']){
+        if(task[key]===undefined)continue
+        if(typeof task[key]!=='string'||!/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(task[key]))throw Error('Invalid copy recipient')
+        url.searchParams.set(key,task[key])
+      }
     } else if (destination==='WhatsApp' && typeof recipient==='string' && /^[1-9]\d{7,14}$/.test(recipient)) {
       url=new URL('https://wa.me/'+recipient)
       url.searchParams.set('text', content)

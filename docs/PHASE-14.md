@@ -24,3 +24,7 @@ No new npm or Python dependencies added. Zero Gmail API keys or external credent
 1. Sign in to Gmail and WhatsApp Web inside your normal visible Chrome window.
 2. Say **“Open Gmail”** / **“Draft an email”**, dictate a test recipient, subject, and message, edit one word, read it back, then say **“Cancel”** — confirm nothing was sent.
 3. Repeat with a test account and confirm manually in the visible window (no automated send is claimed by `ManualWindowAdapter`).
+
+### Independent follow-up · 14
+
+The visible composer validates international numbers and supports a single address each for To, Cc and Bcc. Review binds the complete message and refuses oversize text. Browser compose links can appear in history. Verify the account, fields and attachments in the browser and send manually. The simulated inbox tests do not establish login, message reading, attachment upload, group targeting or delivery. No real messages were sent.
