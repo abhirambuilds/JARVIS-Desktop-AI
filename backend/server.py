@@ -28,6 +28,8 @@ from intent import ConversationContext, execute_intent, recognize_intent, valida
 from approval import ApprovalEngine
 from doc_convert import converter_status
 from doc_store import DocumentStore
+from local_index import LocalRetrievalIndex
+from personal_memory import PersonalMemoryStore
 from gesture_control import GestureControl
 from input_actions import available_actions, execute_input_action
 from office_tools import export_safe_copy, preview_file
@@ -36,6 +38,8 @@ from study_vision import describe, locate_element, stream_screen_answer, validat
 
 approvals = ApprovalEngine()
 doc_store = DocumentStore()
+local_index = LocalRetrievalIndex()
+personal_memory = PersonalMemoryStore()
 gesture_control = GestureControl()
 
 
@@ -845,6 +849,97 @@ async def study_ask(request: Request):
                 await asyncio.gather(task, return_exceptions=True)
 
     return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/index/status")
+async def index_status(request: Request):
+    require_local_token(request)
+    return local_index.status()
+
+
+@app.post("/index/private")
+async def index_private(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 1024))
+    local_index.private_mode = bool(body.get("enabled", False))
+    return local_index.status()
+
+
+@app.post("/index/add")
+async def index_add(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 2_000_000))
+    doc_id = str(body.get("docId", "")).strip()[:80]
+    title = str(body.get("title", "Untitled")).strip()[:160]
+    course = str(body.get("course", "general")).strip()[:80]
+    scope = str(body.get("scope", "document"))
+    pages = body.get("pages", [])
+    if not doc_id or not isinstance(pages, list):
+        raise HTTPException(422, "Invalid index request.")
+    return await asyncio.to_thread(local_index.index_document, doc_id, title, course, pages, scope=scope)
+
+
+@app.post("/index/search")
+async def index_search(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 4096))
+    query = str(body.get("query", "")).strip()[:400]
+    course = body.get("course")
+    doc_id = body.get("docId")
+    mode = "lexical" if body.get("mode") == "lexical" else "hybrid"
+    return await asyncio.to_thread(
+        local_index.search, query,
+        course=str(course) if course else None,
+        doc_id=str(doc_id) if doc_id else None,
+        top_k=max(1, min(10, int(body.get("topK", 5)))),
+        mode=mode,
+    )
+
+
+@app.post("/index/delete")
+async def index_delete(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 1024))
+    return await asyncio.to_thread(local_index.delete_source, str(body.get("docId", "")))
+
+
+@app.post("/index/rebuild")
+async def index_rebuild(request: Request):
+    require_local_token(request)
+    return await asyncio.to_thread(local_index.rebuild_all)
+
+
+@app.post("/index/clear")
+async def index_clear(request: Request):
+    require_local_token(request)
+    return await asyncio.to_thread(local_index.clear_all)
+
+
+@app.post("/memory/remember")
+async def memory_remember(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 4096))
+    return personal_memory.remember(
+        str(body.get("text", "")),
+        category=str(body.get("category", "preference"))[:40],
+        scope="session" if body.get("scope") == "session" else "saved",
+        explicit_approval=bool(body.get("explicitApproval", False)),
+        ttl_days=int(body["ttlDays"]) if body.get("ttlDays") else None,
+    )
+
+
+@app.post("/memory/recall")
+async def memory_recall(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 2048))
+    return {"items": personal_memory.recall(str(body.get("query", "")))}
+
+
+@app.post("/memory/forget")
+async def memory_forget(request: Request):
+    require_local_token(request)
+    body = json.loads(await read_local_body(request, 1024))
+    return personal_memory.forget(str(body.get("target", "")))
 
 
 @app.post("/routing/run")

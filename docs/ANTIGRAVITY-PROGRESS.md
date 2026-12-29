@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `13.01`
+- **Current / Next ID**: `14.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -28,16 +28,16 @@
 | 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | verified | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | pending push |
 | 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | pending push |
 | 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | pending push |
-| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | pending | — | — |
-| 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | pending | — | — |
-| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | pending | — | — |
-| 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | pending | — | — |
-| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | pending | — | — |
-| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | pending | — | — |
-| 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | pending | — | — |
-| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | pending | — | — |
-| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | pending | — | — |
-| 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | pending | — | — |
+| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | verified | `backend/local_index.py`, `src/memory-panel.tsx` | pending push |
+| 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | verified | SQLite WAL + SHA-256 skip + context-managed close | pending push |
+| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | verified | `chunk_document()` tested (table header + block dedup) | pending push |
+| 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | verified | Lexical `15/15, 5/5`, Hybrid `15/15, 5/5` | pending push |
+| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | verified | `validate_citations()` + `missingEvidence` tests | pending push |
+| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | verified | SQL `course` isolation + `ambiguousSources` | pending push |
+| 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | verified | `backend/personal_memory.py` tested (secret/approval/TTL) | pending push |
+| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | verified | `desktop/main.cjs` DPAPI `memory-store` + reopen test | pending push |
+| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | verified | `src/memory-panel.tsx`, injection sanitized test | pending push |
+| 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | pending push |
 | 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | pending | — | — |
 | 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | pending | — | — |
 | 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | pending | — | — |

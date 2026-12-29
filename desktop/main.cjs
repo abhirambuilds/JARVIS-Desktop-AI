@@ -116,6 +116,7 @@ function startService() {
   const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
   backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
     env: {...process.env, JARVIS_PICKER_KEY:pickerKey,
+      JARVIS_INDEX_DB:path.join(app.getPath('userData'),'local-index.sqlite3'),
       JARVIS_PRIVACY_FILE:require('./privacy.cjs').configFile(app.getPath('userData')), JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
   backend.stderr.pipe(process.stderr)
   return new Promise((resolve, reject) => {
@@ -225,6 +226,32 @@ async function start() {
           if(!safeStorage.isEncryptionAvailable())throw Error('Encryption unavailable')
           disk.writeFileSync(profileFile+'.tmp',safeStorage.encryptString(data))
           disk.renameSync(profileFile+'.tmp',profileFile)
+        }
+      }else throw Error()
+      event.returnValue=true
+    }catch{event.returnValue=null}
+  })
+  const memoryFile=path.join(app.getPath('userData'),'memory-store.dat')
+  let mockMemory='{}'
+  ipcMain.on('memory-store',(event,op,data)=>{
+    try{
+      checkFrame(event)
+      if(op==='read'){
+        if(!smoke && (!safeStorage.isEncryptionAvailable() || !disk.existsSync(memoryFile))){event.returnValue='{}';return}
+        event.returnValue=smoke?mockMemory:safeStorage.decryptString(disk.readFileSync(memoryFile))
+        return
+      }
+      if(op==='delete'){
+        if(smoke)mockMemory='{}'
+        else disk.rmSync(memoryFile,{force:true})
+      }else if(op==='save'){
+        if(typeof data!=='string'||data.length>2000000)throw Error()
+        JSON.parse(data)
+        if(smoke)mockMemory=data
+        else{
+          if(!safeStorage.isEncryptionAvailable())throw Error('Encryption unavailable')
+          disk.writeFileSync(memoryFile+'.tmp',safeStorage.encryptString(data))
+          disk.renameSync(memoryFile+'.tmp',memoryFile)
         }
       }else throw Error()
       event.returnValue=true

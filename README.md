@@ -107,7 +107,7 @@ The benchmark renderer uses a 1280 × 720 drawing buffer. The local service meas
 | 10 | Screen understanding and problem selection | In review |
 | 11 | PDF and PowerPoint reading desk | [In review](docs/PHASE-11.md) |
 | 12 | Engineering tutor and exam practice | [In review](docs/PHASE-12.md) |
-| 13 | Local retrieval and personal memory | Planned |
+| 13 | Local retrieval and personal memory | [In review](docs/PHASE-13.md) |
 | 14 | Gmail and WhatsApp conversations | Planned |
 | 15 | Delegate work to other AI tools | Planned |
 | 16 | Repeatable routines for ten daily apps | Planned |

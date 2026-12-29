@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('jarvis', {
     setItem:(_key,data)=>{if(!ipcRenderer.sendSync('gesture-profile','save',data))throw Error('Could not store profile')},
     removeItem:()=>{if(!ipcRenderer.sendSync('gesture-profile','delete'))throw Error('Could not clear profile')}
   },
+  memoryStore:{
+    getItem:()=>ipcRenderer.sendSync('memory-store','read'),
+    setItem:(data)=>{if(!ipcRenderer.sendSync('memory-store','save',data))throw Error('Could not save memory')},
+    removeItem:()=>{if(!ipcRenderer.sendSync('memory-store','delete'))throw Error('Could not clear memory')}
+  },
   screenCapture:opts=>ipcRenderer.invoke('study-capture',opts),
   savePhoto:dataUrl=>ipcRenderer.invoke('save-photo',dataUrl),
   readCrop:data=>ipcRenderer.invoke('study-ocr',data),

@@ -9,6 +9,7 @@ import {studyWarnings} from './study-checks'
 import {routingApi,type RouteResult} from './routing'
 import {PdfViewer} from './pdf-viewer'
 import {TutorPanel} from './tutor-panel'
+import {MemoryPanel} from './memory-panel'
 import {buildTutorPrompt,type TutorMode} from './tutor-model'
 import type {VoiceController} from './voice'
 import './study-reader.css'
@@ -77,6 +78,7 @@ export function StudyReader({
   const [notice,setNotice]=useState('')
   const [ocrRunning,setOcrRunning]=useState(false)
   const [bookmarksVersion,bumpBookmarks]=useState(0)
+  const [memoryOpen,setMemoryOpen]=useState(false)
   const [pageLines,setPageLines]=useState<string[]>([])
   const pdfCanvasRef=useRef<HTMLCanvasElement|null>(null)
   const abortRef=useRef<AbortController|null>(null)
@@ -337,6 +339,7 @@ export function StudyReader({
         <strong>Reading Desk</strong>
         <span className="sr-crumb">{manager.breadcrumb()||'No document open'}</span>
         <div className="sr-top-actions">
+          <button onClick={()=>setMemoryOpen(true)}>Memory</button>
           <button onClick={()=>void pickAndOpen()}><FileUp size={14}/> Open PDF / PPTX</button>
           {docs.length>1&&<select aria-label="Switch open document" value={activeGrant} onChange={e=>void loadGrant(e.target.value)}>
             {docs.map(d=><option key={d.grantId} value={d.grantId}>{d.name} [{d.sourceId.slice(4,10)}]</option>)}
@@ -460,5 +463,15 @@ export function StudyReader({
         <span>{busy||notice||(activePdfMeta?.imageOnly?'This page appears image-only — click OCR to read locally.':'Local only · Macros disabled · Read-only grants')}</span>
       </footer>
     </div>
+    {memoryOpen&&<MemoryPanel
+      activeDoc={activeDoc?{
+        sourceId:activeDoc.sourceId,
+        name:activeDoc.name,
+        pages:activeDoc.format==='pdf'
+          ?(activeDoc.pages??[]).map(p=>({index:p.index,text:p.text}))
+          :(activeDoc.slides??[]).map(s=>({index:s.index,text:`${s.heading}\n${s.text}\n${s.notes}`})),
+      }:null}
+      onClose={()=>setMemoryOpen(false)}
+    />}
   </div>
 }
