@@ -85,10 +85,17 @@ class Phase15DelegationTests(unittest.TestCase):
             self.assertEqual(res_empty["applied"], [])
 
             # Accept + rollback restores exact original
+            self.assertFalse(ws.apply_changeset({"a.txt": "different"}, preview["expectedHashes"], ["a.txt"])["ok"])
+            self.assertFalse(ws.apply_changeset({"a.txt": "updated\n", "b.txt": "new\n"}, preview["expectedHashes"], ["b.txt"])["ok"])
+            preview = ws.preview_changeset({"a.txt": "updated\n", "b.txt": "new\n"})
             res = ws.apply_changeset({"a.txt": "updated\n", "b.txt": "new\n"}, preview["expectedHashes"], ["a.txt", "b.txt"])
             self.assertTrue(res["ok"])
             self.assertEqual((ws.root / "a.txt").read_text(encoding="utf-8"), "updated\n")
-            ws.rollback(res["snapshotId"])
+            ws.write_file("b.txt", b"owner edit")
+            self.assertFalse(ws.rollback(res["snapshotId"])["ok"])
+            self.assertEqual((ws.root / "b.txt").read_bytes(), b"owner edit")
+            ws.write_file("b.txt", b"new\n")
+            self.assertTrue(ws.rollback(res["snapshotId"])["ok"])
             self.assertEqual((ws.root / "a.txt").read_text(encoding="utf-8"), "hello\n")
             self.assertFalse((ws.root / "b.txt").exists())
 
@@ -110,6 +117,7 @@ class Phase15DelegationTests(unittest.TestCase):
             self.assertFalse(run_explicit_check(["cmd", "/c", "echo hi"], proj)["ok"])
 
             # Verify synthetic expense tracker CRUD logic via node (add, total, edit, remove)
+            self.assertFalse(run_explicit_check(["node", "-e", "process.exit(0)"], proj)["ok"])
             chk = run_explicit_check([
                 "node", "-e",
                 "const t=require('./app.js');"
@@ -120,7 +128,7 @@ class Phase15DelegationTests(unittest.TestCase):
                 "if(!t.removeExpense(2))process.exit(4);"
                 "if(t.total()!==3)process.exit(5);"
                 "console.log('EXPENSE_OK');"
-            ], proj)
+            ], proj, trusted_fixture=True)
             self.assertTrue(chk["ok"], chk)
             self.assertIn("EXPENSE_OK", chk["stdout"])
 
@@ -136,7 +144,7 @@ class Phase15DelegationTests(unittest.TestCase):
                 srv.stop()
 
             # Explicit failing test reported accurately
-            bad = run_explicit_check([sys.executable, "-c", "raise SystemExit(3)"], proj)
+            bad = run_explicit_check([sys.executable, "-c", "raise SystemExit(3)"], proj, trusted_fixture=True)
             self.assertFalse(bad["ok"])
             self.assertEqual(bad["returncode"], 3)
 

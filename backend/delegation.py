@@ -13,6 +13,9 @@ import os
 import re
 import socketserver
 import subprocess
+import sys
+import shutil
+from pathlib import PureWindowsPath
 import threading
 import time
 import urllib.request
@@ -149,9 +152,9 @@ class DelegationManager:
 
     def import_response(self, handoff_id: str, text: str, *, conversation_id: str = "") -> dict[str, Any]:
         rec = self.records.get(handoff_id)
-        if not rec or rec.state == "cancelled":
+        if not rec or rec.state in ("complete", "cancelled"):
             return {"ok": False, "error": "Unknown or cancelled handoff."}
-        if rec.conversation_id and conversation_id and rec.conversation_id != conversation_id:
+        if rec.conversation_id and rec.conversation_id != conversation_id:
             return {"ok": False, "error": "Stale answer from a different conversation ignored."}
         rec.conversation_id = conversation_id or rec.conversation_id
         rec.response_text = text
@@ -166,11 +169,16 @@ class SafeProjectWorkspace:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+        self._preview: tuple[dict, dict] | None = None
+        self._written: dict[str, dict[str, bytes]] = {}
         self._snapshots: dict[str, dict[str, bytes | None]] = {}
 
     def _safe_path(self, rel: str) -> Path:
         if not rel or rel.startswith(("/", "\\")) or ":" in rel.split("/")[0]:
             raise ValueError("Absolute or drive-prefixed path rejected.")
+        if any(p in {"", ".", ".."} or ":" in p or p.endswith((" ", ".")) or (os.path.isreserved(p) if hasattr(os.path, "isreserved") else PureWindowsPath(p).is_reserved())
+               for p in rel.replace("\\", "/").split("/")):
+            raise ValueError("Unsupported file name.")
         target = (self.root / rel).resolve()
         if not str(target).startswith(str(self.root) + os.sep) and target != self.root:
             raise ValueError("Path escapes isolated workspace.")
@@ -178,8 +186,10 @@ class SafeProjectWorkspace:
         cur = self.root
         for part in Path(rel).parts:
             cur = cur / part
-            if cur.is_symlink():
+            if cur.is_symlink() or getattr(cur, "is_junction", lambda: False)():
                 raise ValueError("Symlink path rejected.")
+        if target.is_file() and (target.stat().st_nlink != 1 or target.stat().st_size > MAX_FILE_BYTES):
+            raise ValueError("Unsafe file or file too large.")
         return target
 
     def write_file(self, rel: str, data: bytes) -> Path:
@@ -193,6 +203,7 @@ class SafeProjectWorkspace:
     def import_zip_bytes(self, raw_zip: bytes) -> list[str]:
         imported: list[str] = []
         total = 0
+        staged = {}
         with zipfile.ZipFile(io.BytesIO(raw_zip)) as zf:
             for info in zf.infolist():
                 if info.is_dir():
@@ -206,14 +217,19 @@ class SafeProjectWorkspace:
                 if total > MAX_WORKSPACE_BYTES:
                     raise ValueError("Archive exceeds workspace cap.")
                 target = self._safe_path(info.filename)
-                if target.exists():
+                if target.exists() or target in staged or len(staged) >= 512:
                     raise ValueError(f"Refusing to overwrite existing file: {info.filename}")
                 data = zf.read(info)
                 if len(data) > MAX_FILE_BYTES:
                     raise ValueError(f"Decompressed entry too large: {info.filename}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+                staged[target] = data
                 imported.append(info.filename)
+        if any(p in staged for target in staged for p in target.parents):
+            raise ValueError("File and directory collision")
+        for target, data in staged.items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as f:
+                f.write(data)
         return imported
 
     def file_tree(self) -> list[str]:
@@ -224,6 +240,13 @@ class SafeProjectWorkspace:
         )
 
     def preview_changeset(self, proposed: dict[str, str]) -> dict[str, Any]:
+        self._preview = None
+        sizes = [len(t.encode()) for t in proposed.values()]
+        if max(sizes, default=0)>MAX_FILE_BYTES or sum(sizes)>MAX_WORKSPACE_BYTES:
+            raise ValueError("Proposal exceeds workspace bounds.")
+        paths = {self._safe_path(rel) for rel in proposed}
+        if len(paths)!=len(proposed) or any(p in paths for target in paths for p in target.parents):
+            raise ValueError("Ambiguous file paths.")
         diffs: dict[str, str] = {}
         expected_hashes: dict[str, str | None] = {}
         for rel, new_text in proposed.items():
@@ -237,6 +260,7 @@ class SafeProjectWorkspace:
                 old_lines = []
             new_lines = new_text.splitlines(keepends=True)
             diffs[rel] = "".join(difflib.unified_diff(old_lines, new_lines, fromfile=f"a/{rel}", tofile=f"b/{rel}"))
+        self._preview = (dict(proposed), dict(expected_hashes))
         return {"files": sorted(proposed.keys()), "diffs": diffs, "expectedHashes": expected_hashes}
 
     def apply_changeset(
@@ -245,6 +269,12 @@ class SafeProjectWorkspace:
         expected_hashes: dict[str, str | None],
         accepted_files: list[str],
     ) -> dict[str, Any]:
+        if not accepted_files:
+            return {"ok": True, "applied": []}
+        if (self._preview != (proposed, expected_hashes) or len(set(accepted_files)) != len(accepted_files)
+                or not set(accepted_files).issubset(proposed)):
+            return {"ok": False, "error": "Review the exact changes first."}
+        self._preview = None
         # Pre-check conflict on every accepted file before writing any byte.
         for rel in accepted_files:
             if rel not in proposed:
@@ -263,15 +293,21 @@ class SafeProjectWorkspace:
             target = self._safe_path(rel)
             snap[rel] = target.read_bytes() if target.exists() else None
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(proposed[rel], encoding="utf-8")
+            target.write_bytes(proposed[rel].encode())
             applied.append(rel)
+        self._written[snap_id] = {rel: proposed[rel].encode() for rel in applied}
         self._snapshots[snap_id] = snap
         return {"ok": True, "snapshotId": snap_id, "applied": applied}
 
     def rollback(self, snapshot_id: str) -> dict[str, Any]:
-        snap = self._snapshots.pop(snapshot_id, None)
+        snap = self._snapshots.get(snapshot_id)
         if snap is None:
             return {"ok": False, "error": "Snapshot not found."}
+        for rel, expected in self._written[snapshot_id].items():
+            path = self._safe_path(rel)
+            if not path.is_file() or path.read_bytes() != expected:
+                return {"ok": False, "error": "Files changed since application."}
+        del self._written[snapshot_id], self._snapshots[snapshot_id]
         for rel, old_bytes in snap.items():
             target = self._safe_path(rel)
             if old_bytes is None:
@@ -281,10 +317,17 @@ class SafeProjectWorkspace:
         return {"ok": True, "restored": sorted(snap.keys())}
 
 
-def run_explicit_check(argv: list[str], cwd: Path, timeout: float = 15.0) -> dict[str, Any]:
+def run_explicit_check(argv: list[str], cwd: Path, timeout: float = 15.0, *, trusted_fixture: bool = False) -> dict[str, Any]:
     """Run an explicit allowlisted command without shell=True, with minimal env and output bounds."""
     if not argv or not all(isinstance(a, str) for a in argv):
         return {"ok": False, "error": "Invalid argv."}
+    # Never expose this fixture runner to renderer requests or imported projects.
+    if trusted_fixture is not True or argv[0] not in ("node", sys.executable):
+        return {"ok": False, "error": "Only trusted development fixtures are supported."}
+    executable = sys.executable if argv[0] == sys.executable else shutil.which("node")
+    if not executable or Path(executable).resolve().is_relative_to(Path(cwd).resolve()):
+        return {"ok": False, "error": "Trusted runtime unavailable."}
+    argv = [executable, *argv[1:]]
     exe_name = Path(argv[0]).stem.lower()
     if exe_name not in _ALLOWED_COMMANDS:
         return {"ok": False, "error": f"Executable '{exe_name}' is not allowlisted."}

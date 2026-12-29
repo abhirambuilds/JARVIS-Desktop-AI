@@ -162,7 +162,10 @@ export function FloatingCapsule({
     </div>
 
     {pending&&<div className="cap-approval">
-      <span><strong>{pending.target}:</strong> {pending.summary}</span>
+      <span style={{overflow:'auto',maxHeight:94,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>
+        <strong>{pending.target}</strong> {pending.summary}
+        {Object.entries(pending.parameters).map(([key,value])=><div key={key}><b>{key}</b> {value}</div>)}
+      </span>
       <div>
         <button className="cap-ok" onClick={()=>void voice.confirmPending()}><Check size={12}/> Confirm</button>
         <button onClick={()=>voice.cancelPending()}><X size={12}/> Cancel</button>

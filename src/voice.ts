@@ -703,7 +703,7 @@ export class VoiceController {
       const card = await response.json() as PendingApproval
       if (version !== this.reviewVersion) return false
       if(!document.hasFocus())void window.jarvis.setVisible(true)
-      this.patch({pendingApproval: card, reply: `Share this with ${service}? Say yes, confirm or cancel.`})
+      this.patch({pendingApproval:card,reply:card.summary+' Say yes, confirm or cancel.'})
       if (this.status.mic) {
         this.followUp()
         void this.speak(this.status.reply,'Review the text on screen. Do you approve?')

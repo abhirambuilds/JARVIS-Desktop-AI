@@ -21,3 +21,7 @@ No new npm or Python dependencies added.
 
 1. Say **“Ask ChatGPT to build a basic expense tracker”** to verify the review card shows the exact prompt and destination before opening the browser composer.
 2. No prompt text is placed in URL query strings; complete submission manually in the visible window.
+
+### Independent follow-up · 15
+
+Approved prompts replace the clipboard, open a fixed provider URL and require manual paste and submission. Clipboard history may retain a copy. Capsule now displays the reviewed fields. Workspace tests check unreviewed additions, altered content and rollback conflicts. Only trusted development fixtures can use the subprocess helper. Live account detection, provider response import in the UI, attachments and an interactive patch editor remain outstanding.

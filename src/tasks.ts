@@ -8,7 +8,7 @@ export type Handoff = {
 type Field = 'recipient'|'subject'|'message'|'prompt'
 type Turn = {message:string; task?:Handoff; review?:Handoff}
 
-const assistant = /^(?:ask|tell|send (?:a )?prompt to) (chat ?g ?p ?t|claude)(?: to)?\b[ ,:.-]*(.*)$/i
+const assistant = /^(?:ask|tell|send (?:a )?prompt to) (chat ?g ?p ?t|claude)(?: to)?\b[ ,:.-]*(.*)$/is
 const CORRECTION_WITH_VALUE = /^(?:(?:sorry|no|actually)[, ]+)?(?:change|update|replace) (?:the )?(recipient|subject|message|body|prompt) (?:to|with)\s+(.+)$/i
 const CORRECTION_BARE = /^(?:(?:sorry|no|actually)[, ]+)?(?:change|update|replace) (?:the )?(recipient|subject|message|body|prompt)(?:\s+(?:to|with))?\s*$/i
 const REPLACE_IT_WITH = /^replace (?:it|that) with\s+(.+)$/i
@@ -171,7 +171,7 @@ export class TaskFlow {
     }
     this.pendingField=undefined
     this.reviewValid=true
-    const verb=draft.recipient?'Open this draft':'Share this prompt'
+    const verb=draft.recipient?'Open this draft':'Copy this prompt to your clipboard and open the site for manual paste'
     return {review:{...draft},message:summary+'. '+verb+'? Say yes, confirm or cancel.'}
   }
 
@@ -198,7 +198,7 @@ export class TaskFlow {
       return {message:'Opening '+task.service+'.',task}
     }
     const ask=assistant.exec(text)
-    const dictate=/^(?:type(?: this)?(?: prompt)?|say this|send this prompt)\b[ ,:.-]*(.*)$/i.exec(text)
+    const dictate=/^(?:type(?: this)?(?: prompt)?|say this|send this prompt)\b[ ,:.-]*(.*)$/is.exec(text)
     // Ordinary typing belongs to the focused editor. Only an explicit prompt
     // or an active AI destination should start an AI handoff.
     if (dictate && !ask && !this.draft && /^type\b/i.test(text)

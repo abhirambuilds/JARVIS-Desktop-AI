@@ -512,7 +512,7 @@ async def review_draft(request: Request):
             raise ValueError
     except (KeyError,TypeError,ValueError):
         raise HTTPException(422, "Invalid draft.") from None
-    summary = "Open a draft in the browser? Check the signed-in account and send manually. Draft details can appear in browser history." if "recipient" in fields else "Share this prompt?"
+    summary = "Open a draft in the browser? Check the signed-in account and send manually. Draft details can appear in browser history." if "recipient" in fields else "Replace the clipboard with this prompt and open the provider for manual paste?"
     return review_card(approvals.request(kind,target,draft,summary),draft)
 
 
@@ -966,7 +966,7 @@ async def messaging_status(request: Request):
     }
 
 
-@app.get("/delegation/providers")
+@app.post("/delegation/providers")
 async def delegation_providers(request: Request):
     require_local_token(request)
     return {"providers": delegation.registry()}

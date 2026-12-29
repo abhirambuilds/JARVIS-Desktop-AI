@@ -48,16 +48,16 @@
 | 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | owner test | Crash-after-submit `unknown` + idempotency key | 1c7c744 |
 | 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | owner test | `src/messaging-panel.tsx`, body redaction test | 1c7c744 |
 | 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | owner test | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | 1c7c744 |
-| 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | verified | `backend/delegation.py`, `/delegation/providers` | 30ccbca |
-| 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | verified | `DelegationManager.prepare()` (verbatim + explicit shorten) | 30ccbca |
-| 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | verified | `redact_secrets()` tested on secret excerpt | 30ccbca |
-| 15.04 | 15 | Review-bound handoffs avoiding sensitive URL query strings; prepared/entered/submitted states | verified | No `?` in destination URL, `ApprovalEngine` gate | 30ccbca |
-| 15.05 | 15 | Response collection / explicit import; untrusted code/proposal boundary | verified | `import_response()` stale-conv guard + `untrusted=True` | 30ccbca |
-| 15.06 | 15 | Isolated project workspace with path/size/archive/symlink protection & diff tree | verified | `SafeProjectWorkspace` zip-slip/symlink/1 MiB tests | 30ccbca |
-| 15.07 | 15 | Approval-bound change set with per-file accept/reject, conflict detection, rollback | verified | SHA-256 conflict + exact rollback tests | 30ccbca |
-| 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | verified | `run_explicit_check()` allowlist (`python`/`node`), `shell=False` | 30ccbca |
-| 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | verified | `LocalPreviewServer` + `EXPENSE_OK` CRUD check | 30ccbca |
-| 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | verified | `tests/test_phase15_delegation.py` | 30ccbca |
+| 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | owner test | `backend/delegation.py`, `/delegation/providers` | 30ccbca |
+| 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | owner test | `DelegationManager.prepare()` (verbatim + explicit shorten) | 30ccbca |
+| 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | owner test | `redact_secrets()` tested on secret excerpt | 30ccbca |
+| 15.04 | 15 | Review-bound handoffs avoiding sensitive URL query strings; prepared/entered/submitted states | owner test | No `?` in destination URL, `ApprovalEngine` gate | 30ccbca |
+| 15.05 | 15 | Response collection / explicit import; untrusted code/proposal boundary | owner test | `import_response()` stale-conv guard + `untrusted=True` | 30ccbca |
+| 15.06 | 15 | Isolated project workspace with path/size/archive/symlink protection & diff tree | owner test | `SafeProjectWorkspace` zip-slip/symlink/1 MiB tests | 30ccbca |
+| 15.07 | 15 | Approval-bound change set with per-file accept/reject, conflict detection, rollback | owner test | SHA-256 conflict + exact rollback tests | 30ccbca |
+| 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | owner test | `run_explicit_check()` allowlist (`python`/`node`), `shell=False` | 30ccbca |
+| 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | owner test | `LocalPreviewServer` + `EXPENSE_OK` CRUD check | 30ccbca |
+| 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | owner test | `tests/test_phase15_delegation.py` | 30ccbca |
 | 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | verified | `src/routines.ts` (`neverPersistConsent`) | e4e07ef |
 | 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | verified | `stripPlatformSuffix()` + 4 routines tested | e4e07ef |
 | 16.03 | 16 | ChatGPT & Claude routines (2 each) | verified | 4 AI routines requiring fresh approval | e4e07ef |
@@ -126,3 +126,7 @@ Windows now protects saved preferences with user-scoped DPAPI. An unreadable fil
 ### Independent follow-up · 14
 
 The visible composer validates international numbers and supports a single address each for To, Cc and Bcc. Review binds the complete message and refuses oversize text. Browser compose links can appear in history. Verify the account, fields and attachments in the browser and send manually. The simulated inbox tests do not establish login, message reading, attachment upload, group targeting or delivery. No real messages were sent.
+
+### Independent follow-up · 15
+
+Approved prompts replace the clipboard, open a fixed provider URL and require manual paste and submission. Clipboard history may retain a copy. Capsule now displays the reviewed fields. Workspace tests check unreviewed additions, altered content and rollback conflicts. Only trusted development fixtures can use the subprocess helper. Live account detection, provider response import in the UI, attachments and an interactive patch editor remain outstanding.

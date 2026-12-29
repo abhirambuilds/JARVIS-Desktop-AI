@@ -423,7 +423,14 @@ async function start() {
     let url
     if (destination === 'ChatGPT' || destination === 'Claude') {
       url=new URL(destination==='ChatGPT'?'https://chatgpt.com/':'https://claude.ai/new')
-      url.searchParams.set('q', content)
+      // Only the fixed destination enters browser history. The owner pastes manually.
+      const {clipboard}=require('electron')
+      clipboard.writeText(content)
+      if(clipboard.readText().replace(/\r\n/g,'\n')!==content.replace(/\r\n/g,'\n'))
+        return 'Clipboard changed. Nothing submitted.'
+      try {await shell.openExternal(url.href)}
+      catch {return 'Prompt copied. Could not open '+destination+'. Nothing submitted.'}
+      return 'Copied to your clipboard. Check the account, paste and submit in '+destination+'.'
     } else if (destination === 'Gmail' && typeof recipient==='string' && /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(recipient)
         && typeof subject==='string' && subject.length<=400) {
       url=new URL('https://mail.google.com/mail/')
@@ -438,8 +445,7 @@ async function start() {
       url.searchParams.set('text', content)
     } else throw Error('Invalid destination')
     await shell.openExternal(url.href)
-    return recipient ? 'Opening your draft. Review and send in '+destination+'.' :
-      'Opening '+destination+' with your prompt. Check the chat for the result.'
+    return 'Opening your draft. Review and send in '+destination+'.'
   })
   ipcMain.handle('study-file', async event => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame || smoke)
