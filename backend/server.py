@@ -26,6 +26,7 @@ from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
 from intent import ConversationContext, execute_intent, recognize_intent, validate_intent, StructuredIntent
 from approval import ApprovalEngine
+from delegation import DelegationManager
 from doc_convert import converter_status
 from doc_store import DocumentStore
 from local_index import LocalRetrievalIndex
@@ -42,6 +43,7 @@ doc_store = DocumentStore()
 local_index = LocalRetrievalIndex()
 personal_memory = PersonalMemoryStore()
 messaging = MessagingSession(ManualWindowAdapter("Gmail"), ManualWindowAdapter("WhatsApp"), LocalContactDirectory(), approvals=approvals)
+delegation = DelegationManager(approvals=approvals)
 gesture_control = GestureControl()
 
 
@@ -952,6 +954,12 @@ async def messaging_status(request: Request):
         "whatsapp": messaging.adapters["WhatsApp"].capabilities(),
         "history": messaging.history,
     }
+
+
+@app.get("/delegation/providers")
+async def delegation_providers(request: Request):
+    require_local_token(request)
+    return {"providers": delegation.registry()}
 
 
 @app.post("/routing/run")

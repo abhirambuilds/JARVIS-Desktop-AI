@@ -2,7 +2,7 @@
 
 [Download the illustrated plan](JARVIS_20_Phase_Plan.pdf) · [Study plan and model table](STUDY-PLAN.md) · [Project overview](../README.md)
 
-**4 completed · [Phases 05–14 in review](PHASE-14.md) · 6 planned**
+**4 completed · [Phases 05–15 in review](PHASE-15.md) · 5 planned**
 
 Build a personal Windows assistant that listens, understands the active screen and carries out familiar tasks. JARVIS and FRIDAY handle the conversation. You choose which app or AI service does the work. Start with about ten daily apps and measure success on specific tasks in each one.
 
