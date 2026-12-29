@@ -8,12 +8,24 @@
 
 ![Platform](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)
 ![Version](https://img.shields.io/badge/build-0.1.0-39c8c8)
-![Phase](https://img.shields.io/badge/Phases-05_to_10_in_review-1680bb)
+![Phase](https://img.shields.io/badge/Phases-05_to_20_in_review-1680bb)
 ![Stack](https://img.shields.io/badge/AI-local_first-183044)
 
 [Overview](#overview) · [Roadmap](#roadmap) · [Getting started](#getting-started) · [Benchmarks](#phase-01-benchmarks) · [Architecture](#architecture)
 
 </div>
+
+## Try the Windows candidate
+
+RC2 is an unsigned local build. In the packaged folder, run **Setup runtime.cmd** once with Python 3.13 x64 installed. It creates a dedicated Python environment under `%LOCALAPPDATA%\Jarvis\runtime\0.1.0-rc2`. First setup downloads dependencies and speech assets. Keep several GB free. The package contains Electron, the desktop app and a synthetic lesson. It uses existing local models when available.
+
+- **Show demo.cmd** opens a three-page circuit lesson, a matching slide deck and local chess in an isolated test profile. The preview closes itself. No live inbox or camera is needed.
+- **Start JARVIS.cmd** opens the full app. Say **Open notes**, **Show routines** or **Open game room**. Use **Show commands** and select Tasks for examples.
+- **Mission Control** shows median and P95 times for the latest 20 text and speech responses. The local test suite does not measure your room or microphone.
+- **Gmail and WhatsApp** open browser drafts. Verify the signed-in account and send manually. Draft URLs may remain in browser history. AI handoffs replace your clipboard only after review and require manual paste.
+- **Memory** indexes documents only on request. Preferences use Windows account protection. The local SQLite index is readable by your Windows account.
+
+For a source build, see the setup section below. [Review evidence and remaining work](docs/ANTIGRAVITY-FINAL-HANDOFF.md) · [Package instructions](docs/PHASE-20.md)
 
 ## Overview
 

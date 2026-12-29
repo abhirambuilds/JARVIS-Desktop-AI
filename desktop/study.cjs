@@ -22,7 +22,7 @@ function readLocal(exe,args,input=''){
 }
 
 async function readSelection(config,mode="--selection"){
-  return readLocal(path.join(process.env.LOCALAPPDATA,'Jarvis/phase01/venv/Scripts/python.exe'),
+  return readLocal(require('./runtime.cjs'),
     [path.join(__dirname,'../backend/selection.py'),mode,config])
 }
 

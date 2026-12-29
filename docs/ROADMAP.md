@@ -165,3 +165,8 @@ This is an example using a fictional contact. A final “yes” applies only to 
 Start with Google Search in Chrome, ChatGPT, Gmail and WhatsApp. Suggested additions are Claude, File Explorer, VS Code, YouTube, Google Calendar and Chess.com. These six can change after a week of real usage. Pick two high-value routines for each app and test the exact workflow before expanding.
 
 All pass criteria for Phases 05–20 are proposed targets. Voice and keyboard control remain available with the camera off. Each phase ends with a personal review and fixes before the next begins.
+
+
+## Independent review through Phase 20
+
+The local RC2 build is for review. Consult [the verification matrix](ANTIGRAVITY-FINAL-HANDOFF.md) before treating a phase as accepted. Simulated inboxes, selected application launch requests and fixture timings do not establish live provider integration or microphone latency.

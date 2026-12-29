@@ -18,3 +18,8 @@ This local-first desktop assistant bundles or references open-source packages un
 | `Ollama` / `Qwen3` (`qwen3:4b`, `qwen3-vl:2b`) | MIT / Apache-2.0 | Local offline text and vision inference (installed separately) |
 
 Optional Groq cloud routing requires an explicit user-provided key stored outside the repository and explicit per-request sharing approval.
+
+
+## RC2 packaging
+
+The package includes the Electron distribution license and Chromium notices under `runtime`. PDF generation uses pypdf (BSD-3-Clause). Demo slides use python-pptx (MIT) at build time. The separate build dependency list is in `scripts/demo-requirements.lock`. The runtime installer retrieves Python packages from the locked list. Keep package notices with the local build. Redistribution of packaged fonts, models and assets still needs review before publication.

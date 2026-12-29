@@ -1,0 +1,5 @@
+const path=require('node:path')
+const fs=require('node:fs')
+const release=fs.existsSync(path.join(__dirname,'../rc-manifest.json'))
+const home=path.join(process.env.LOCALAPPDATA,'Jarvis')
+module.exports=path.join(home,release?'runtime/0.1.0-rc2':'phase01/venv','Scripts/python.exe')

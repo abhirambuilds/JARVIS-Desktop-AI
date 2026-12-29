@@ -12,12 +12,58 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"backend"))
 from delegation import SYNTHETIC_EXPENSE_TRACKER
 
 
+def create_lesson(root: Path):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+    from pptx.dml.color import RGBColor
+
+    deck = Presentation()
+    deck.slide_width, deck.slide_height = Inches(12), Inches(6.75)
+    deck.core_properties.author = "JARVIS Demo"
+    notes = PdfWriter()
+    font = DictionaryObject({NameObject(k): NameObject(v) for k, v in
+                             [("/Type", "/Font"), ("/Subtype", "/Type1"), ("/BaseFont", "/Helvetica")]})
+    lessons = [
+        ("The ideal capacitor", "i = C dV/dt", "10 uF at constant 5 V draws zero current."),
+        ("A voltage ramp", "5 V to 7 V in 2 ms", "i = 10 uF x 2 V / 2 ms = 10 mA"),
+        ("Check the evidence", "What if duration is missing?", "Ask for the time interval before calculating current."),
+    ]
+    for i, (title, eq, tip) in enumerate(lessons, 1):
+        slide = deck.slides.add_slide(deck.slide_layouts[6])
+        fill = slide.background.fill
+        fill.solid()
+        fill.fore_color.rgb = RGBColor.from_string("061629")
+        page = notes.add_blank_page(width=864, height=486)
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        ops = ["0.024 0.086 0.16 rg 0 0 864 486 re f"]
+        for y, size, color, text in [(0.7,16,"56DDED",f"JARVIS   /   CIRCUITS     0{i}   /   DEMO"),
+                                     (1.85,38,"FFFFFF",title),(3.1,30,"56DDED",eq),(4.9,20,"DCEAFF",tip)]:
+            box = slide.shapes.add_textbox(Inches(.8), Inches(y), Inches(10.7), Inches(1))
+            run = box.text_frame.paragraphs[0].add_run()
+            run.text = text
+            run.font.size = Pt(size)
+            run.font.color.rgb = RGBColor.from_string(color)
+            rgb = " ".join(f"{b/255:.3f}" for b in bytes.fromhex(color))
+            ops.append(f"{rgb} rg BT /F1 {size} Tf 60 {int(486-y*72-size)} Td ({text}) Tj ET")
+        stream = DecodedStreamObject()
+        stream.set_data("\n".join(ops).encode("ascii"))
+        page[NameObject("/Contents")] = notes._add_object(stream)
+    deck.save(root / "capacitor.pptx")
+    notes.write(root / "capacitor.pdf")
+
+
 def build_demo_workspace(dest: Path | None = None) -> Path:
-    root = Path(dest) if dest else Path(tempfile.gettempdir()) / "jarvis-demo-workspace"
-    root.mkdir(parents=True, exist_ok=True)
+    root = Path(dest) if dest else Path(tempfile.mkdtemp(prefix="jarvis-demo-"))
+    if dest:
+        root.mkdir(parents=True, exist_ok=False)
+    create_lesson(root)
 
     (root / "DEMO_MODE_README.txt").write_text(
         "SYNTHETIC DEMO WORKSPACE — real external sharing, email sending, and OS actions are disabled.\n",
@@ -51,7 +97,7 @@ def build_demo_workspace(dest: Path | None = None) -> Path:
         "# DEMO 20mm cube\n"
         "v 0 0 0\nv 20 0 0\nv 20 20 0\nv 0 20 0\n"
         "v 0 0 20\nv 20 0 20\nv 20 20 20\nv 0 20 20\n"
-        "f 1 2 3\nf 1 3 4\nf 5 6 7\nf 5 7 8\n",
+        "f 3 2 1\nf 4 3 1\nf 5 6 7\nf 5 7 8\nf 1 2 6 5\nf 2 3 7 6\nf 3 4 8 7\nf 4 1 5 8\n",
         encoding="utf-8",
     )
 

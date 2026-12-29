@@ -5,7 +5,9 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const { mkdirSync } = require('node:fs')
 
-const smoke = process.argv.includes('--smoke')
+const demo=process.argv.includes('--demo-check')
+const smoke = demo||process.argv.includes('--smoke')
+if(demo)process.env.JARVIS_READER_ONLY='1'
 if (smoke) {
   const profile = path.join(app.getPath('temp'), 'jarvis-bench-smoke')
   mkdirSync(profile, {recursive:true})
@@ -113,9 +115,9 @@ function ensureTray() {
 }
 
 function startService() {
-  const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
+  const python = require('./runtime.cjs')
   backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
-    env: {...process.env, JARVIS_PICKER_KEY:pickerKey,
+    env: {...process.env, PYTHONDONTWRITEBYTECODE:'1', JARVIS_PICKER_KEY:pickerKey,
       JARVIS_INDEX_DB:path.join(app.getPath('userData'),'local-index.sqlite3'),
       JARVIS_MEMORY_FILE:path.join(app.getPath('userData'),'personal-memory.json'),
       JARVIS_PRIVACY_FILE:require('./privacy.cjs').configFile(app.getPath('userData')), JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
@@ -265,7 +267,7 @@ async function start() {
     if(capturing || (!allowUnfocused && !win.isFocused()))throw Error('Focus JARVIS before capturing')
     capturing=true
     try{
-      if(smoke && allowUnfocused && process.env.JARVIS_TEST_VISION && win.fixtureImage)return win.fixtureImage
+      if(smoke && allowUnfocused && win.fixtureImage)return win.fixtureImage
       return await study.snapshot(win,smoke,allowUnfocused?{maxSide:1280,windowOnly:true}:{})
     }
     finally{capturing=false}
@@ -576,7 +578,7 @@ async function start() {
     win.webContents.setAudioMuted(true)
     win.setTitle('JARVIS · Automated test with simulated microphone')
     win.webContents.on('console-message', (details) => console.log(details.message))
-    await fs.mkdir(path.join(root,'tmp'), {recursive:true})
+    if(!demo)await fs.mkdir(path.join(root,'tmp'), {recursive:true})
   }
   await win.loadURL(url)
   if (!standby && !smoke) void recordBootMs(performance.now() - bootStartedAt)
@@ -601,7 +603,8 @@ async function start() {
     const test = process.env.JARVIS_READER_ONLY ? '../tests/reader-smoke.cjs' : process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
-    await require(test)(win, app, root)
+    if(demo)await require('../scripts/demo-check.cjs')(win,app,root)
+    else await require(test)(win, app, root)
   }
 }
 

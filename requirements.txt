@@ -8,3 +8,4 @@ faster-whisper>=1.1,<2
 kokoro-onnx>=0.6.1,<0.7
 pydantic>=2.10,<3
 pywin32>=312; sys_platform == "win32"
+pypdf>=7.4.2,<8

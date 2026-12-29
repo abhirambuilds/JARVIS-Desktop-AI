@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- Independent follow-up through Phase 11. Earlier evidence is historical. See the audit notes below for current limitations.
+- Independent follow-up through Phase 20. See [the independent review](ANTIGRAVITY-FINAL-HANDOFF.md) for the follow-up commits, current test results and unfinished items. Earlier evidence is historical. See the audit notes below for current limitations.
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@
 | 11.04 | 11 | PPTX parser for slide order, headings, shapes, runs, tables, images, speaker notes | verified | `backend/pptx_reader.py`, `tests/test_phase11_docs.py` | 2eae7ee |
 | 11.05 | 11 | Local fidelity fallback for complex slides & legacy PPT guidance | owner test | `backend/doc_convert.py` (LibreOffice absent; explicit export guidance) | 2eae7ee |
 | 11.06 | 11 | OCR/vision integration for image-only pages & diagrams + symbol correction | owner test | `src/study-reader.tsx`, `src/study-checks.ts`, `UNCERTAIN=4/4` | 2eae7ee |
-| 11.07 | 11 | Side-by-side reader & tutor, resizable divider, context, bookmarks, undo selection, citations | verified | `src/study-reader.tsx`, `src/study-reader.css`, `tmp/reader-smoke.png` | 2eae7ee |
+| 11.07 | 11 | Side-by-side reader & tutor, resizable divider, context, bookmarks, undo selection, citations | owner test | `src/study-reader.tsx`, `src/study-reader.css`, `tmp/reader-smoke.png` | 2eae7ee |
 | 11.08 | 11 | Voice navigation for reader & duplicate expression disambiguation | verified | `src/doc-voice.ts`, `tests/phase11.test.mjs` | 2eae7ee |
 | 11.09 | 11 | Normal/Halo/Capsule entry points, gesture scrolling, per-doc history, resource release | owner test | `src/reveal.tsx`, `src/capsule.tsx`, `JARVIS_READER_ONLY=1` smoke pass | 2eae7ee |
 | 11.10 | 11 | 20 labeled selection fixtures (≥18/20 + uncertainty), Phase 11 closeout & push | verified | `PHASE11_SELECTIONS=20/20 UNCERTAIN=4/4`, 132 Node / 108 Python / 20 OCR | 2eae7ee |
@@ -100,14 +100,14 @@
 | 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | owner test | `docs/PHASE-19.md` | 9bb0c6a |
 | 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | verified | `scripts/build_rc.ps1` (`rc-manifest.json` separated dirs) | b487be8 |
 | 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | verified | `scripts/build_rc.ps1`, `THIRD-PARTY-NOTICES.md` | b487be8 |
-| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | verified | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | b487be8 |
-| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | verified | Preserves `--enable-wake-at-login`, `%APPDATA%\JARVIS` untouched | b487be8 |
+| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | owner test | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | b487be8 |
+| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | owner test | Check the new executable path and tray toggle before enabling login | b487be8 |
 | 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | verified | `%LOCALAPPDATA%\Jarvis\rc\jarvis-rc-0.1.0` (`65` files, unsigned) | b487be8 |
 | 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | owner test | Repeatable checklist in `docs/PHASE-20.md` | b487be8 |
 | 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | verified | `scripts/create_demo_workspace.py` (`%TEMP%\jarvis-demo-workspace`) | b487be8 |
-| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | verified | `docs/DEMO-SCRIPTS.md` | b487be8 |
-| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | verified | `README.md`, `THIRD-PARTY-NOTICES.md` | b487be8 |
-| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | verified | `docs/ANTIGRAVITY-FINAL-HANDOFF.md` | b487be8 |
+| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + synthetic demo steps and outstanding recording | owner test | `docs/DEMO-SCRIPTS.md` | b487be8 |
+| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | owner test | `README.md`, `THIRD-PARTY-NOTICES.md` | b487be8 |
+| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | owner test | `docs/ANTIGRAVITY-FINAL-HANDOFF.md` | b487be8 |
 
 
 ### Independent follow-up · 11
@@ -146,3 +146,8 @@ Workday and study presets use the task runner and a picker. The timeline records
 ### Independent follow-up · 19
 
 The local vision test read both INPUT and OUTPUT on a synthetic diagram, answered the follow-up and passed repeat, interruption, review cancellation, listening and window restoration. Speech in this test uses injected fixtures. The latest test suite passed 154 Node and 122 Python cases plus 20/20 OCR scenes. Live accent accuracy, the 2–3 second speech target and long device soak remain unmeasured. Say clear history to remove recent step summaries. Clear timings resets the local session samples.
+
+
+### Independent follow-up · 20
+
+RC2 includes Electron, separate Python runtime setup, a checksummed manifest, a working demo launcher and real synthetic slides and PDF. The original RC1 was incomplete and should be retired. This replaces its package evidence. Clean-machine deployment, owner hardware checks, live account behavior and unfinished features in the handoff remain open. Release is on hold.
