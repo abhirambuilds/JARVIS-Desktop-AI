@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('jarvis', {
     return () => ipcRenderer.removeListener('desk-state',listener)
   },
   onMinimize: callback => ipcRenderer.on('minimize', () => callback()),
+  setGestureOverlay: on=>ipcRenderer.invoke('gesture-overlay',on),
+  setCapsuleOverlay: (on,expanded)=>ipcRenderer.invoke('capsule-overlay',on,Boolean(expanded)),
+  getPrivacy: ()=>ipcRenderer.invoke('privacy-get'),
+  setPrivacy: state=>ipcRenderer.invoke('privacy-set',state),
+  pickOfficeFile: ()=>ipcRenderer.invoke('office-pick-preview'),
+  saveDrawing: data=>ipcRenderer.invoke('save-drawing',data),
   setStudyOverlay: on => ipcRenderer.invoke('study-overlay', on),
   setCompact: value => ipcRenderer.invoke('compact', value),
   setFullscreen: value => ipcRenderer.invoke('fullscreen', value),

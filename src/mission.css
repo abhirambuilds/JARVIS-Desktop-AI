@@ -1,0 +1,51 @@
+.mc-mask{position:fixed;inset:0;z-index:110;display:grid;place-items:center;background:#000b16b8;backdrop-filter:blur(14px);padding:14px}
+.mc{--teal:#68ffdc;--line:#89dbf62b;width:min(740px,96vw);max-height:94vh;overflow:auto;background:radial-gradient(ellipse at 10% 45%,#06364977,transparent 60%),#05111efc;border:1px solid #5691a4;border-radius:22px;box-shadow:0 25px 120px #000b,0 0 65px #10b6df16;color:#ecfbff;text-align:left;font:14px/1.4 "Segoe UI",sans-serif;letter-spacing:normal;text-transform:none}
+.mc :is(header,footer,form,.mc-list div,.mc-buttons,.mc-traces,.mc-metrics){display:flex;align-items:center;gap:12px}
+.mc header,.mc footer{padding:14px 24px;border-bottom:1px solid var(--line)}
+.mc h2{font-size:20px;margin:0;margin-right:auto;font-weight:550;letter-spacing:-.4px}
+.mc svg{width:16px;height:16px;flex-shrink:0}
+.mc header>svg{color:var(--teal);width:24px;height:24px}
+.mc :is(label,header small){display:flex;gap:6px;font:11px/1.5 Consolas,monospace;color:#94c8dc;letter-spacing:1.6px;text-transform:uppercase}
+.mc small{color:#91b2c3}
+.mc button{display:flex;justify-content:center;align-items:center;gap:7px;border:1px solid var(--line);background:#0c2435;border-radius:9px;padding:9px;color:#daf6ff;font:inherit;letter-spacing:0;text-transform:none;cursor:pointer}
+.mc button:hover{background:#194860;border-color:#58d7fc}
+.mc-metrics{padding:16px 24px;background:#02091370}
+.mc-metrics div{flex:1;background:linear-gradient(#ffffff16,#ffffff16) bottom/100% 3px no-repeat}
+.mc .mc-metrics label{display:inline-flex;width:auto;margin:0}
+.mc .mc-metrics div{display:grid;grid-template-columns:auto 1fr;align-items:center}
+.mc .mc-metrics i{grid-column:1/-1}
+.mc .mc-metrics b{text-align:right}
+.mc-metrics b{float:right;font:14px Consolas,monospace}
+.mc-metrics i{display:block;margin-top:7px;height:3px;background:var(--teal);transition:width .4s}
+.mc-grid{display:grid;grid-template-columns:45% 55%;border-block:1px solid var(--line)}
+.mc section{margin:0;min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.mc .mc-trace{padding:4px}
+.mc .mc-clock label{position:static;width:auto;align-items:center}
+.mc .mc-clock label svg{position:static;width:14px;height:14px}
+.mc-focus,.mc-tasks{padding:20px}
+.mc-clock{position:relative;width:196px;height:196px;margin:auto;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#053044,transparent 70%)}
+.mc-clock>svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:#194455;stroke-width:4}
+.mc-clock circle+circle{stroke:var(--teal);stroke-linecap:round;filter:drop-shadow(0 0 5px #4afadf64);transition:stroke-dasharray .4s}
+.mc-clock strong{font:42px/1.4 Consolas,monospace;letter-spacing:-2px}
+.mc-buttons{justify-content:center;margin-top:14px}
+.mc-buttons button:first-child{background:var(--teal);color:#032127;font-weight:600}
+.mc-tasks{border-left:1px solid var(--line)}
+.mc form{margin:12px 0;gap:6px}
+.mc input{width:0;flex:1;border-radius:8px;border:1px solid var(--line);background:#010913;padding:10px;color:white;font:inherit}
+.mc-list{max-height:140px;overflow:auto}
+.mc-list div{gap:0}
+.mc-list button{background:transparent;border:0;text-align:left}
+.mc-list button:first-child{flex:1;justify-content:flex-start;overflow-wrap:anywhere}
+.mc-list button[aria-pressed=true]{color:var(--teal);text-decoration:line-through}
+.mc-list p{color:#98b7c8;max-width:300px;line-height:1.65}
+.mc-plan{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:10px}
+.mc-plan svg{height:12px;color:var(--teal)}
+.mc-traces{padding:16px 24px}
+.mc-trace{flex:1;display:grid;align-items:center;grid-template-columns:auto 1fr;gap:4px 14px}
+.mc-trace strong{font:22px Consolas,monospace}
+.mc-trace div{grid-column:2;grid-row:1/3;display:flex;gap:3px;align-items:end;height:38px}
+.mc-trace i{background:#6aceff;flex:1;border-radius:2px}
+.mc-trace:last-child i{background:#bbafff}
+.mc-trace small{grid-column:1/-1}
+.mc footer{color:var(--teal);background:#08324380}
+@media(max-width:670px){.mc-grid{display:block}.mc-metrics,.mc-traces{flex-wrap:wrap}.mc-traces>svg,.mc header small{display:none}.mc-metrics div,.mc-trace{min-width:130px}.mc-tasks{border-top:1px solid var(--line)}}

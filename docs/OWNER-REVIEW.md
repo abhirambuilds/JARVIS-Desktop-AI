@@ -48,9 +48,27 @@ The gesture, model simulator, and screen workflows are implemented and verified 
 For a failed trial, record the exact phrase or gesture, the heard text, active mode, expected result and actual result. Note background noise or lighting if relevant.
 
 
+## New controls to test before approval
+
+Use a disposable test window and start with **Guide mode** before trying gestures that affect Windows. Say **Act mode** only when you are ready to control the foreground app. You can turn the camera off by voice or leave a tool with Escape.
+
+- [ ] **Mission Control** · Say “Start a study session.” Check the 25-minute timer, add a task, complete the next task and pause. Close and reopen Mission Control. Resume, cancel, then set a timer for ten seconds. Wait while listening. Check “System vitals” and “Response times” after several spoken questions.
+- [ ] **Engineering utilities** · Ask both voices to convert 72 km/h to m/s and 2 kWh to joules. Expect 20 and 7,200,000 respectively. Ask for volts to feet and expect a unit mismatch.
+- [ ] **Capsule** · Say “Capsule mode,” expand details and inspect Steps. In Privacy, add a unique test word, put it in another window title and try “Highlight Settings” on that window. Expect a block. Remove the rule and repeat on a harmless window. Say “Clear highlights.”
+- [ ] **Local files** · In Capsule → Files pick a sample CSV or XLSX. Filter it, check the preview and, in Act mode, save a copy. Compare the original and copy. Say “Exit capsule.”
+- [ ] **Camera controls** · Say “Activate Halo Desk,” then “Activate cam.” Hold three fingers to open the radial menu. Point and dwell on a sector. Hold a fist to pause, release, and hold again to resume. Check “Desk gestures,” “Camera off” and “Normal mode.”
+- [ ] **Air canvas** · Pinch to draw. Use two fingers to erase. Try the laser, shape snapping, symmetry, undo and redo. “Save drawing” writes a PNG under Pictures/JARVIS in Act mode.
+- [ ] **Air keyboard and Air calculator** · Dwell over keys. Check suggestions and backspace. Write a short test line in a blank Notepad window. Try brackets, division by zero and clear on the calculator.
+- [ ] **Model gestures** · Pinch and move to orbit. Hold two pinches to pan, spread to zoom, rotate your hands for roll. Drop one hand, then both. The view should stay steady. Test Reset and the virtual print preview.
+- [ ] **Physics sandbox and Air synth** · Attract and fling particles. Try a circle and a palm. In the synth, move vertically for pitch and horizontally for filter. Remove both hands and check that the sound stops.
+- [ ] **Windows and media** · In Window gestures try palm swipes and open-hand spread. In Gesture macros try a V for play or pause. In Media gestures use a thumb or a circle to change volume. Check that these gestures do not control Windows after leaving the tool.
+- [ ] **Air mouse and Presentation mode** · Use a harmless foreground app on your primary display. Point before a tap or drag. Move the physical mouse during a drag and check release. Use a blank PowerPoint slideshow to test navigation, laser and pen. Stop the slideshow and verify slide shortcuts no longer fire.
+
 ## Independent checks on this Windows laptop
 
-The production build completed. All 114 JavaScript checks and 95 Python checks passed. The Windows OCR test matched 20 of 20 generated text crops. All 211 primary desktop phrases returned previews. Preview checks do not prove the shortcuts work in every application.
+The production build completed. All 129 JavaScript checks and 104 Python checks passed. The Windows OCR test matched 20 of 20 generated text crops. All 211 primary desktop phrases returned previews. Preview checks do not prove the shortcuts work in every application.
+
+The follow-up integration test opened Mission Control, checked a local conversion, paused and resumed a study timer, checked off a task, restored the capsule window and located a generated Settings label. Synthesized commands opened the radial menu and each of its 11 tools before returning to the workspace and releasing the simulated camera. In one repeat of the local voice test, text appeared at 1,415 ms and speech began at 2,836 ms. These timings vary by request and model state.
 
 | Desktop test | Observation |
 | --- | --- |

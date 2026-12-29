@@ -1,3 +1,4 @@
+import {useAirTools} from './gesture-tools'
 import {useEffect, useRef, useState, type RefObject} from 'react'
 import {
   Camera,
@@ -32,6 +33,7 @@ type Props = {
   launchApp: (target: string) => void
   stopSpeech: () => void
   enable: () => void
+  speak?: (text: string) => void
 }
 
 type DockItem = {
@@ -51,17 +53,9 @@ const HAND_CONNECTIONS: readonly [number, number][] = [
   [0, 17],
 ]
 
-function isOpenPalm(hand: Point[]) {
-  if (hand.length < 21) return false
-  const palm = distance(hand[0], hand[9])
-  if (palm < 0.03) return false
-  const extended = (tip: number, pip: number) => distance(hand[tip], hand[0]) > distance(hand[pip], hand[0]) * 1.18
-  return extended(8, 6) && extended(12, 10) && extended(16, 14) && extended(20, 18) && distance(hand[4], hand[5]) > palm * 0.42
-}
-
 // Halo Mode: full hands-free AI experience powered by The Entity volumetric iris.
 // Camera and local MediaPipe hand tracking stay completely OFF until "Activate cam" is spoken or triggered.
-export function HaloDesk({action, camActive, status, entityInput, reduced, dispatch, launchApp, stopSpeech, enable}: Props) {
+export function HaloDesk({action, camActive, status, entityInput, reduced, dispatch, launchApp, stopSpeech, enable, speak}: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -77,6 +71,8 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
   const [replyVisible, setReplyVisible] = useState(false)
   const poseRef = useRef<Pose>(homePose())
   const {current:workspace,panels}=usePanels(action,camActive,p=>{poseRef.current=p;applyPose()},dispatch,handState)
+  const live = camera === 'Live'
+  const air=useAirTools({active:camActive&&live,action,status,workspace,stop:stopSpeech,dispatch,speak})
   const timer = useRef(0)
   const replyTimer = useRef(0)
   const reducedRef = useRef(reduced)
@@ -189,8 +185,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
     let orbPinched = false
     let lastTriggerAt = 0
     let lastHoverId: string | null = null
-    let palmStartedAt = 0
-    let lastPalmStopAt = 0
+    let tracking = false
     let reportedCount = -1
 
     function clearOverlay() {
@@ -200,6 +195,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
     function release() {
       cancelAnimationFrame(raf)
       workspace.current.cancel()
+      air.api.current.reset()
       clearOverlay()
       stream?.getTracks().forEach(track => {
         track.onended = null
@@ -314,9 +310,12 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
         } catch {
           hands = []
         }
-        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.guide-mask,.screen-study,.live-study-note'))
-        if(!blocked)workspace.current.sample(hands,frameNow)
-        else {hands=[];workspace.current.cancel()}
+        const blocked=Boolean(statusRef.current.pendingApproval || rootRef.current?.parentElement?.querySelector('.guide-mask,.screen-study,.live-study-note,.annot-mask,.mc-mask'))
+        if(blocked || document.hidden){
+          if(air.api.current.exclusive)air.api.current.leave()
+          hands=[]
+          workspace.current.cancel()
+        }else if(!air.api.current.exclusive)workspace.current.sample(hands,frameNow)
         if (hands.length !== reportedCount) {
           reportedCount = hands.length
           setHandCount(hands.length)
@@ -348,7 +347,13 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
             }
           }
 
-          const busy=workspace.current.frame(mapped,w,h,frameNow,Boolean(hit))
+          tracking=true
+          const taken=air.api.current.frame({
+            hand:hands[0].map(p=>project(p,w,h,vw,vh)),
+            hands:hands.map(entry=>entry.map(p=>project(p,w,h,vw,vh))),
+            point:primary,w,h,now:frameNow,single:hands.length===1,dock:Boolean(hit),
+          })
+          const busy=taken || workspace.current.frame(mapped,w,h,frameNow,Boolean(hit))
           if(busy)hit=null
           let dwellRatio = 0
           if (hit) {
@@ -383,28 +388,14 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
             }
           }
 
-          // Open-palm hold (~1.2s) pauses/interrupts speaking hands-free.
-          if (!busy && hands.some(isOpenPalm) && !hit && !fingers.some(f => f.pinched)) {
-            const now = performance.now()
-            if (!palmStartedAt) palmStartedAt = now
-            if (now - palmStartedAt > 1200 && now - lastPalmStopAt > 2000 &&
-                (statusRef.current.stage === 'speaking' || statusRef.current.stage === 'processing')) {
-              lastPalmStopAt = now
-              palmStartedAt = 0
-              stopSpeechRef.current()
-            }
-          } else {
-            palmStartedAt = 0
-          }
-
           if (!reducedRef.current || hands.length) {
             hands.forEach((hand, i) => {
-              drawHand(hand, w, h, vw, vh, fingers[i], i === 0 && activeOrb ? dwellRatio : 0)
+              drawHand(hand, w, h, vw, vh, fingers[i], i===0?(activeOrb?dwellRatio:air.api.current.progress):0)
             })
           }
         } else {
           prevHeld = []
-          palmStartedAt = 0
+          if(tracking){air.api.current.reset();tracking=false}
           if (lastHoverId !== null) {
             lastHoverId = null
             activeOrb = null
@@ -413,6 +404,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
           workspace.current.frame([],w,h,frameNow,false)
         }
       } else if(frameNow-lastDetectAt>280){
+        if(tracking){air.api.current.reset();tracking=false}
         workspace.current.cancel('tracking paused')
       }
       raf = requestAnimationFrame(loop)
@@ -463,7 +455,6 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
     }
   }, [camActive, attempt])
 
-  const live = camera === 'Live'
   const issue = camActive && camera !== 'Starting camera' && camera !== 'Off' && !live
   const micOff = !status.mic && status.stage !== 'starting'
   const speaking = status.stage === 'speaking'
@@ -474,6 +465,8 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
     <div
       ref={rootRef}
       className={'halo' + (live ? ' halo-cam-live' : ' halo-entity-only') + (speaking ? ' halo-speaking' : '') + (listening ? ' halo-listening' : '') + (processing ? ' halo-thinking' : '')}
+      data-air-mode={air.mode}
+      data-air-paused={air.paused}
       data-camera={camera}
       data-entity="live"
       data-hands={handState}
@@ -481,6 +474,7 @@ export function HaloDesk({action, camActive, status, entityInput, reduced, dispa
       data-controls={controls || issue || micOff || !preview || handCount > 0}
     >
       {panels}
+      {air.tools}
       {/* Mirrored AR camera feed only mounts actively when the user says "Activate cam" */}
       <video
         ref={video}

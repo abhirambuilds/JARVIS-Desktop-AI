@@ -1,3 +1,4 @@
+import {skills} from './mission'
 import {useState,useEffect} from 'react'
 import {X} from 'lucide-react'
 import {deskCommands} from './desk-commands'
@@ -99,9 +100,21 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         </div>
       </div><div>
         <div className="guide-group">
-          <h3>Phase 10 · Live Screen Note &amp; Search</h3>
-          {phrases(['What is on my screen?','Explain my screen','Search this on ChatGPT',deskCommands.screen[0],'Search Google for …','Search YouTube for …','Open study material','Close study material'])}
-          <p className="guide-note">“What is on my screen?” opens a live note using local qwen3-vl:2b and speaks the answer aloud while you ask follow-ups. “Study screen” opens the precision crop &amp; OCR dialog.</p>
+          <h3>Phase 10 · Live Screen Note, Annotation &amp; Search</h3>
+          {phrases(['What is on my screen?','Explain my screen','Where is … on my screen?','Highlight …','Circle …','Point to …','Clear highlights','Search this on ChatGPT',deskCommands.screen[0],'Search Google for …','Search YouTube for …','Open study material','Close study material'])}
+          <p className="guide-note">Highlight a label in the active window using Windows OCR or local vision. The ring is a visual guide. Privacy Shield checks window titles and app names.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Local unit conversions</h3>
+          {phrases(['Convert 72 km/h to m/s','Convert 5 miles to kilometers','Convert 32 Fahrenheit to Celsius','Convert 2 kWh to joules','Convert 180 degrees to radians','Convert 5 volts to millivolts'])}
+          <h3>Mission Control</h3>
+          {phrases([...skills.map(item=>item[1]),'Set a timer for five minutes','Add task revise circuits'])}
+          <p className="guide-note">Timers and tasks last for this desktop session. Keep JARVIS open. The timer speaks when listening and idle.</p>
+        </div>
+        <div className="guide-group">
+          <h3>Floating Capsule, Guide Mode &amp; Companion</h3>
+          {phrases(['Capsule mode','Exit capsule','Guide mode','Act mode','Show companion','Hide companion','What happened?','Step history'])}
+          <p className="guide-note">Capsule mode shrinks JARVIS to a floating pill with voice+text steering, step trail, privacy blacklist, safe-copy CSV/XLSX/JSON/TXT preview, and MCP ready bridge (`desktop/mcp.mjs`).</p>
         </div>
         <div className="guide-group">
           <h3>Media Controls</h3>
@@ -112,6 +125,8 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
       {tab==='tools' && <div className="guide-columns"><div>
         <div className="guide-group">
           <h3>Camera Power vs. Preview</h3>
+          <p className="guide-note">With the camera live, hold 3 fingers for the Iron Man Radial Menu (point at a sector until its ring fills). Hold a fist to pause/resume. Uses One-Euro smoothing, 16 hand signs (incl. OK, Rock, Shaka, L-Frame, ring/pinky pinch), dynamic CW/CCW circles, double-pinch, and two-hand spread/clap/frame snip.</p>
+          {phrases(['Gesture tools','Air canvas','Air keyboard','Media gestures','Presentation mode','Air mouse','Model gestures','Window gestures','Physics sandbox','Air calculator','Air synth','Gesture macros','Desk gestures','Undo stroke','Redo stroke','Clear drawing','Save drawing'])}
           {phrases([deskCommands.halo[0],deskCommands.camOn[0],deskCommands.camOff[0],deskCommands.noPreview[0],deskCommands.preview[0],deskCommands.retry[0],deskCommands.normal[0]])}
           <p className="guide-note"><strong>Camera off</strong> releases the webcam completely. <strong>Hide camera preview</strong> hides the video layer while keeping hand tracking running. <strong>Normal mode</strong> exits Halo Desk and releases the camera.</p>
         </div>

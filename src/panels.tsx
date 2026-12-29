@@ -1,3 +1,4 @@
+import type {OrbitPort} from './orbit-gesture'
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react'
 import {Lock,Unlock,SlidersHorizontal,X} from 'lucide-react'
 import {deskCommands,type DeskAction} from './desk-commands'
@@ -46,6 +47,7 @@ export function usePanels(action:{key:DeskAction}|null,cam:boolean,apply:(p:Pose
   const subscribe=useCallback((fn:Listener)=>{listeners.current.add(fn);return ()=>{listeners.current.delete(fn)}},[])
   const [selected,select]=useState<Panel>('entity')
   const [study,setStudy]=useState(false),[model,setModel]=useState(false),[train,setTrain]=useState(false)
+  const orbit=useRef<OrbitPort['current']>(null)
   const [command,setCommand]=useState<ModelProps['command']>(null)
   const [paused,pause]=useState(false),[side,setSide]=useState<Side>('right')
   const [menu,setMenu]=useState(false),[hint,notify]=useState('')
@@ -289,11 +291,12 @@ export function usePanels(action:{key:DeskAction}|null,cam:boolean,apply:(p:Pose
       className={`float-panel parts${data.current.model.locked?' is-locked':''}${selected==='model'?' is-selected':''}`}
       data-panel="model" data-locked={data.current.model.locked?'true':'false'} onPointerDown={()=>select('model')}>
       {controls('model')}
-      <Suspense fallback="Loading parts…"><Model command={command} angle={data.current.model.angle} scale={data.current.model.size} onClose={()=>{setModel(false);setCommand(null);select('entity')}}/></Suspense>
+      <Suspense fallback="Loading parts…"><Model orbit={orbit} command={command} angle={data.current.model.angle} scale={data.current.model.size} onClose={()=>{setModel(false);setCommand(null);select('entity')}}/></Suspense>
     </div>}
     {train&&<Suspense fallback="Loading trainer…"><Trainer subscribe={subscribe} onGesture={a=>{if(a==='pause')pause(true);else setMenu(true)}} onClose={()=>setTrain(false)}/></Suspense>}
   </>
-  const current=useRef({frame,sample,cancel,side,map:(p:Finger,w:number,h:number)=>({...aim(p,side,reach.current,w,h),pinched:p.pinched})})
-  current.current={frame,sample,cancel,side,map:(p,w,h)=>({...aim(p,side,reach.current,w,h),pinched:p.pinched})}
+  const protectedInput=()=>Boolean(train||menu||paused||calibration.current||drag.current.active)
+  const current=useRef({orbit,frame,sample,cancel,side,protectedInput,handle,map:(p:Finger,w:number,h:number)=>({...aim(p,side,reach.current,w,h),pinched:p.pinched})})
+  current.current={orbit,frame,sample,cancel,side,protectedInput,handle,map:(p,w,h)=>({...aim(p,side,reach.current,w,h),pinched:p.pinched})}
   return {current,panels}
 }

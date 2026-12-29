@@ -1,7 +1,7 @@
 const {spawn}=require('node:child_process')
 const path=require('node:path')
 const fs=require('node:fs/promises')
-const {desktopCapturer,screen,nativeImage}=require('electron')
+const {app,desktopCapturer,screen,nativeImage}=require('electron')
 
 function readLocal(exe,args,input=''){
   return new Promise((resolve,reject)=>{
@@ -21,9 +21,9 @@ function readLocal(exe,args,input=''){
   })
 }
 
-async function readSelection(){
+async function readSelection(config,mode="--selection"){
   return readLocal(path.join(process.env.LOCALAPPDATA,'Jarvis/phase01/venv/Scripts/python.exe'),
-    [path.join(__dirname,'../backend/selection.py')])
+    [path.join(__dirname,'../backend/selection.py'),mode,config])
 }
 
 async function readCrop(data){
@@ -46,9 +46,14 @@ async function snapshot(win,smoke,opts={}){
   if(wasVisible)win.hide()
   try{
     await new Promise(r=>setTimeout(r,260))
+    const config=require('./privacy.cjs').configFile(app.getPath('userData'))
+    const check=async()=>{
+      const status=await readSelection(config,opts.windowOnly?'--foreground':'--display')
+      if(status.blocked!==false)throw Error('Privacy Shield blocked capture. Minimize sensitive windows and try again.')
+      return status
+    }
+    const active=await check()
     if(opts.windowOnly) {
-      const active=await readLocal(path.join(process.env.LOCALAPPDATA,'Jarvis/phase01/venv/Scripts/python.exe'),
-        [path.join(__dirname,'../backend/selection.py'),'--foreground'])
       const [left,top,right,bottom]=active.bounds
       const w=right-left,h=bottom-top
       if(w<=0||h<=0)throw Error('No active window')
@@ -57,12 +62,14 @@ async function snapshot(win,smoke,opts={}){
         width:Math.round(w*ratio),height:Math.round(h*ratio)}})
       const match=windows.find(source=>source.id.split(':')[1]===String(active.hwnd))
       if(!match||match.thumbnail.isEmpty())throw Error('Could not read the active window')
+      if((await check()).hwnd!==active.hwnd)throw Error('Active window changed. Try again.')
       return match.thumbnail.toDataURL()
     }
     const sources=await desktopCapturer.getSources({types:['screen'],thumbnailSize:{
       width:Math.round(width*factor),height:Math.round(height*factor)}})
     const source=sources.find(s=>s.display_id===String(target.id))??(sources.length===1?sources[0]:null)
     if(!source||source.thumbnail.isEmpty())throw Error('Display unavailable')
+    await check()
     return source.thumbnail.toDataURL()
   }finally{
     if(!win.isDestroyed()){if(opts.windowOnly)win.showInactive();else {win.show();win.focus()}}

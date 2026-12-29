@@ -37,6 +37,21 @@ export const deskCommands = {
   lock:['Lock panel','lock the panel','log panel','luck panel','luck panels','knock panel','look panel','lock panels','lock it','lock selection'], unlock:['Unlock panel','unlock the panel','unlock it','unlock selection'],
   snapLeft:['Snap left','dock left'],snapRight:['Snap right','dock right'],center:['Center panel','centre panel'],
   calibrate:['Calibrate reach','calibrate hands','calibrate hand'],rightHand:['Right hand','use right hand','switch to right hand'],leftHand:['Left hand','use left hand','switch to left hand'],
+  gestureMenu:['Gesture tools','radial menu','open radial menu','open gesture menu','open gesture tools','show gestures','show hand gestures','hand controls','show gesture menu'],
+  gestureDesk:['Desk gestures','close gesture tools','exit gesture mode','return to desk','close air mouse','close air keyboard','close air canvas','exit presentation mode'],
+  gestureInk:['Air canvas','air painter','drawing mode','open whiteboard','air drawing'],
+  gestureKeys:['Air keyboard','virtual keyboard','open air keyboard'],
+  gestureMouse:['Air mouse','mouse mode','virtual mouse','activate air mouse'],
+  gestureSlides:['Presentation mode','slide controls','slide mode'],
+  gestureMedia:['Media gestures','media mode','media controls','volume gestures'],
+  gestureModel:['Model gestures','model controls','3d controls'],
+  gestureWindows:['Window gestures','window manager','window mode','spatial windows'],
+  gesturePhysics:['Physics sandbox','air physics','gravity sandbox','particle physics','open physics'],
+  gestureCalc:['Air calculator','gesture calculator','open air calculator'],
+  gestureSynth:['Air synth','air theremin','gesture synth','gesture music','open synth'],
+  gestureMacros:['Gesture macros','macro deck','shortcut gestures','open macros'],
+  inkUndo:['Undo stroke','undo drawing'],inkRedo:['Redo stroke','redo drawing'],
+  inkClear:['Clear drawing','clear whiteboard'],inkSave:['Save drawing','save whiteboard'],
   practice:['Gesture practice','practice gestures','show gesture practice','open gesture practice'],
   pauseHands:['Pause gestures','pause hands'],resumeHands:['Resume gestures','resume hands'],
   resetLayout:['Reset layout','reset workspace'],
@@ -62,6 +77,13 @@ export const deskCommands = {
   fullscreen:['Full screen','fullscreen','enter full screen','enter fullscreen','go full screen','make screen full screen','full screen mode'],
   exitFullscreen:['Exit full screen','remove full screen','leave full screen','exit fullscreen','remove fullscreen','close full screen','windowed mode'],
   takePhoto:['Take a photo','take a photo of me','take a picture','take a picture of me','take a selfie','click a photo','capture photo','take my photo'],
+  capsule:['Capsule mode','floating capsule','open capsule','mini capsule','show capsule'],
+  exitCapsule:['Exit capsule','close capsule','expand window','full window'],
+  guideMode:['Guide mode','hint mode','guide only mode','preview mode on','enable guide mode'],
+  actMode:['Act mode','normal execution','preview mode off','disable guide mode','execute mode'],
+  showCompanion:['Show companion','show orb','companion orb','show sky orb','enable companion'],
+  hideCompanion:['Hide companion','hide orb','close companion','disable companion'],
+  clearHighlights:['Clear highlights','clear annotation','hide highlight','dismiss highlight'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],
   preview: ['Show camera preview','show preview','show camera'],
@@ -71,12 +93,15 @@ export const deskCommands = {
 }
 export type DeskAction = keyof typeof deskCommands
 export const workspaceActions=new Set<DeskAction>([
+  'gestureMenu','gestureDesk','gestureInk','gestureKeys','gestureMouse','gestureSlides','gestureMedia','gestureModel',
+  'gestureWindows','gesturePhysics','gestureCalc','gestureSynth','gestureMacros',
+  'inkUndo','inkRedo','inkClear','inkSave',
   'studyPanel','corePanel','modelPanel','trainer','clearPanels','lock','unlock','snapLeft','snapRight','center',
   'calibrate','rightHand','leftHand','practice','pauseHands','resumeHands','resetLayout','samplePart','nextPart','turnLeft',
   'previousPart','meshView','solidView','spinPart','stopSpin','tiltPart','rollPart','closerPart','fartherPart','fineLayers','normalLayers','draftLayers','lightFill','normalFill','strongFill','solidFill',
   'turnRight','resetPart','printPreview','simulate','cancelPrint'
 ])
-export function deskAction(words:string) {
+export function deskAction(words:string,liveCameraSpeech=false) {
   const normalized = words.toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim()
   const name = normalized.replace(/^(?:(?:can|could|would) you )?(?:please |just )?/,'').replace(/ please$/,'')
   // Strip optional wake name strictly for read-only guide commands so "Jarvis show commands" works without risking sensitive actions.
@@ -84,6 +109,9 @@ export function deskAction(words:string) {
   // Permit sound-alikes only for opening this read-only panel or unhiding an already-live preview.
   if (/^(?:show|sho|sure|shore|so|showed|display|list|open)(?: me)?(?: all)?(?: the| my| your)?(?: available| voice)? (?:commands?|comments?|commence|commons|come on|comands?|com mons|com mands?)(?: list)?$/.test(guideCandidate)) return 'guide'
   if (/^(?:show|sho|sure|shore|so|showed) (?:the )?(?:camera )?preview$/.test(name)) return 'preview'
+  // Repair only local tool names while an active camera session is listening.
+  const air=liveCameraSpeech&&/^(?:open |start )?(?:air|a ir|they re|they are|their|there|hair|heir|ear|ayer|the air|an air) (canvas|keyboard|key board|calculator|mouse|synth|synthesis|sint|sinth|synthesizer|synced|sync|synths|since|sinned)$/.exec(name)
+  if(air)return air[1]==='mouse'?'gestureMouse':air[1]==='canvas'?'gestureInk':air[1].includes('board')?'gestureKeys':air[1]==='calculator'?'gestureCalc':'gestureSynth'
   const direct = (Object.keys(deskCommands) as DeskAction[]).find(key =>
     deskCommands[key].some(alias=>alias.toLowerCase()===name))
   if (direct) return direct

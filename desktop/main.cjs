@@ -13,6 +13,7 @@ if (smoke) {
   app.commandLine.appendSwitch('use-fake-device-for-media-stream')
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 }
+const pickerKey=require('node:crypto').randomBytes(32).toString('hex')
 let backend, win, service, quitting = false
 const standby = process.argv.includes('--standby')
 let tray, previousBounds, overlayState
@@ -114,7 +115,8 @@ function ensureTray() {
 function startService() {
   const python = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'phase01', 'venv', 'Scripts', 'python.exe')
   backend = spawn(python, ['-u', 'backend/server.py'], { cwd: root, windowsHide: true,
-    env: {...process.env, JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
+    env: {...process.env, JARVIS_PICKER_KEY:pickerKey,
+      JARVIS_PRIVACY_FILE:require('./privacy.cjs').configFile(app.getPath('userData')), JARVIS_PARENT: String(process.pid), JARVIS_ACTION_PREVIEW:smoke?'1':'0'}, stdio: ['ignore','pipe','pipe'] })
   backend.stderr.pipe(process.stderr)
   return new Promise((resolve, reject) => {
     let settled = false
@@ -193,6 +195,7 @@ async function start() {
     done({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [policy] } })
   })
   const study=require('./study.cjs')
+  const privacy=require('./privacy.cjs')
   const checkFrame=event=>{
     if(!trusted(event.sender)||event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid request')
   }
@@ -238,6 +241,55 @@ async function start() {
       return await study.snapshot(win,smoke,allowUnfocused?{maxSide:1280,windowOnly:true}:{})
     }
     finally{capturing=false}
+  })
+  ipcMain.handle('privacy-get',event=>{
+    checkFrame(event)
+    return {defaultKeywords:privacy.DEFAULT_BLOCKED_KEYWORDS,...privacy.loadBlacklist(app.getPath('userData'))}
+  })
+  ipcMain.handle('privacy-set',(event,state)=>{
+    checkFrame(event)
+    return {defaultKeywords:privacy.DEFAULT_BLOCKED_KEYWORDS,...privacy.saveBlacklist(app.getPath('userData'),state)}
+  })
+  ipcMain.handle('office-pick-preview',async event=>{
+    checkFrame(event)
+    if(smoke)return null
+    const result=await dialog.showOpenDialog(win,{
+      title:'Preview local file (read-only / safe copy)',
+      properties:['openFile','dontAddToRecent'],
+      filters:[{name:'Documents & Data',extensions:['csv','tsv','xlsx','json','txt','md']}],
+    })
+    if(result.canceled||!result.filePaths[0])return null
+    const file=result.filePaths[0]
+    if (!/^[a-z]:[\\/]/i.test(file)) throw Error('Choose a local drive.')
+    const sig=require('node:crypto').createHmac('sha256',pickerKey).update(file).digest('hex')
+    return sig+':'+file
+  })
+  let capsuleState=null
+  ipcMain.handle('capsule-overlay',(event,on,expanded=false)=>{
+    checkFrame(event)
+    if(typeof on!=='boolean')throw Error('Invalid request')
+    if(on){
+      if(!capsuleState){
+        capsuleState={bounds:win.getNormalBounds(),minimum:win.getMinimumSize(),top:win.isAlwaysOnTop(),
+          maximized:win.isMaximized(),fullscreen:win.isFullScreen()}
+        if(capsuleState.fullscreen)win.setFullScreen(false)
+        if(capsuleState.maximized)win.unmaximize()
+      }
+      const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+      const width=Math.min(580,area.width)
+      const height=expanded?Math.min(340,area.height):Math.min(96,area.height)
+      win.setMinimumSize(420,86)
+      win.setBounds({x:area.x+Math.round((area.width-width)/2),y:area.y+14,width,height})
+      win.setAlwaysOnTop(true)
+    }else if(capsuleState){
+      const saved=capsuleState
+      capsuleState=null
+      win.setAlwaysOnTop(saved.top)
+      win.setMinimumSize(...saved.minimum)
+      win.setBounds(saved.bounds)
+      if(saved.maximized)win.maximize()
+      if(saved.fullscreen)win.setFullScreen(true)
+    }
   })
   ipcMain.handle('save-photo',async (event,dataUrl)=>{
     checkFrame(event)
@@ -354,20 +406,41 @@ async function start() {
     }
     return error ? 'Windows could not open that document.' : 'Opening your study material.'
   })
-  ipcMain.handle('study-overlay', (event,on)=>{
+  ipcMain.handle('save-drawing',async(event,data)=>{
+    checkFrame(event)
+    if(typeof data!=='string'||data.length>24000000||!data.startsWith('data:image/png;base64,'))throw Error('Invalid drawing')
+    const bytes=Buffer.from(data.slice(22),'base64')
+    if(bytes.length<33||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error('Expected PNG')
+    if(smoke)return 'Simulated PNG export'
+    const folder=path.join(app.getPath('pictures'),'JARVIS')
+    await fs.mkdir(folder,{recursive:true})
+    const file='Halo-'+Date.now()+'.png'
+    await fs.writeFile(path.join(folder,file),bytes,{flag:'wx'})
+    return 'Saved to Pictures / JARVIS / '+file
+  })
+  const overlays=new Set()
+  function overlay(event,on,kind){
     checkFrame(event)
     if(typeof on!=='boolean')throw Error('Invalid request')
-    if(on && !overlayState){
-      overlayState={bounds:win.getNormalBounds(),minimum:win.getMinimumSize(),top:win.isAlwaysOnTop(),
-        maximized:win.isMaximized(),fullscreen:win.isFullScreen()}
-      if(overlayState.fullscreen)win.setFullScreen(false)
-      if(overlayState.maximized)win.unmaximize()
+    if(on)overlays.add(kind)
+    else overlays.delete(kind)
+    if(overlays.size){
+      if(!overlayState){
+        overlayState={bounds:win.getNormalBounds(),minimum:win.getMinimumSize(),top:win.isAlwaysOnTop(),
+          maximized:win.isMaximized(),fullscreen:win.isFullScreen()}
+        if(overlayState.fullscreen)win.setFullScreen(false)
+        if(overlayState.maximized)win.unmaximize()
+      }
+      const remote=!overlays.has('study')
       const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-      const width=Math.min(490,area.width),height=Math.min(446,area.height)
-      win.setMinimumSize(360,310)
+      const width=Math.min(remote?360:490,area.width), height=Math.min(remote?236:446,area.height)
+      const relinquish=remote && win.isVisible() && win.isFocused()
+      if(relinquish)win.hide()
+      win.setMinimumSize(320,200)
       win.setBounds({x:area.x+Math.max(0,area.width-width-14),y:area.y+12,width,height})
       win.setAlwaysOnTop(true)
-    }else if(!on && overlayState){
+      if(relinquish)win.showInactive()
+    }else if(overlayState){
       const saved=overlayState
       overlayState=null
       win.setAlwaysOnTop(saved.top)
@@ -375,8 +448,11 @@ async function start() {
       win.setBounds(saved.bounds)
       if(saved.maximized)win.maximize()
       if(saved.fullscreen)win.setFullScreen(true)
+      if(kind==='gesture' && win.isVisible())win.focus()
     }
-  })
+  }
+  ipcMain.handle('study-overlay',(event,on)=>overlay(event,on,'study'))
+  ipcMain.handle('gesture-overlay',(event,on)=>overlay(event,on,'gesture'))
   ipcMain.handle('compact', (event, compact) => {
     if (!trusted(event.sender) || typeof compact !== 'boolean') throw Error('Invalid request')
     if (compact) {
@@ -420,7 +496,7 @@ async function start() {
   if (!smoke) {
     const selected=globalShortcut.register('Ctrl+Shift+U',async()=>{
       if(!deskReady || !win || win.isDestroyed() || !trusted(win.webContents))return
-      const payload=await study.readSelection().catch(()=>({}))
+      const payload=await study.readSelection(privacy.configFile(app.getPath('userData'))).catch(()=>({}))
       if(!win || win.isDestroyed())return
       foreground()
       win.webContents.send('study-selection',payload)
@@ -435,7 +511,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
+    const test = process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     await require(test)(win, app, root)

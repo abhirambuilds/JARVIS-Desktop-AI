@@ -1,3 +1,4 @@
+import type {OrbitPort} from '../orbit-gesture'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import * as THREE from 'three'
 import {
@@ -26,6 +27,7 @@ import {
 import './model-desk.css'
 
 export type ModelDeskProps = {
+  orbit?:OrbitPort
   command: { text: string; id: number } | null
   angle: number
   scale: number
@@ -41,7 +43,7 @@ function sanitizeAngle(value: number): number {
   return Number.isFinite(value) ? value : 0
 }
 
-export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
+export function ModelDesk({ orbit, command, angle, scale, onClose }: ModelDeskProps) {
   const initialSamples = useMemo(() => createSampleParts(), [])
   const [parts, setParts] = useState<ParsedMesh[]>(initialSamples)
   const [selectedId, setSelectedId] = useState<string>(initialSamples[0].id)
@@ -102,7 +104,22 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
   const estimateRef = useRef(estimate)
   estimateRef.current = estimate
   const lastCommandIdRef = useRef<number | null>(null)
-  const orbitRef = useRef({ yaw: 0.62, pitch: 0.56, distance: 118, dragging: false, lastX: 0, lastY: 0 })
+  const orbitRef = useRef({ yaw: 0.62, pitch: 0.56, distance: 118, panX:0, panY:0, roll:0, dragging: false, lastX: 0, lastY: 0 })
+  useEffect(()=>{
+    if(!orbit)return
+    orbit.current=d=>{
+      const camera=orbitRef.current
+      if(camera.dragging)return
+      camera.yaw+=d.yaw
+      camera.pitch=Math.max(.12,Math.min(1.42,camera.pitch+d.pitch))
+      camera.distance=Math.max(40,Math.min(540,camera.distance*d.zoom))
+      camera.roll+=d.roll
+      camera.panX=Math.max(-160,Math.min(160,camera.panX+d.panX*camera.distance*.8))
+      camera.panY=Math.max(-160,Math.min(160,camera.panY+d.panY*camera.distance*.8))
+    }
+    return ()=>{orbit.current=null}
+  },[orbit])
+
   const turntableRef = useRef(false)
   turntableRef.current = turntable
   const transformRef = useRef({ rotY: 0, pitchX: 0, rollZ: 0, scale: 1, wireframe: false, floorY: 0, heightMm: 1 })
@@ -173,6 +190,7 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         setRotYOffset(0)
         setPitchX(0)
         setRollZ(0)
+        Object.assign(orbitRef.current,{roll:0,panX:0,panY:0})
         orbitRef.current.yaw = 0.62
         orbitRef.current.pitch = 0.56
         {
@@ -335,6 +353,9 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
         Math.cos(orb.yaw) * cosP * orb.distance,
       )
       camera.lookAt(0, 14, 0)
+      camera.rotateZ(orb.roll)
+      camera.translateX(orb.panX)
+      camera.translateY(orb.panY)
       renderer.render(scene, camera)
     }
     raf = requestAnimationFrame(render)
@@ -676,6 +697,7 @@ export function ModelDesk({ command, angle, scale, onClose }: ModelDeskProps) {
                 setPitchX(0)
                 setRollZ(0)
                 setTurntable(false)
+                Object.assign(orbitRef.current,{roll:0,panX:0,panY:0})
                 orbitRef.current.yaw = 0.62
                 orbitRef.current.pitch = 0.56
                 const maxDim = Math.max(activePart.metrics.widthMm, activePart.metrics.depthMm, activePart.metrics.heightMm, 24) * safeScale

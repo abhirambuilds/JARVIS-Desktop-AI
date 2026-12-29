@@ -34,16 +34,28 @@ def selection(control, pattern_id):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--foreground"]:
-        import win32gui
-        hwnd = win32gui.GetForegroundWindow()
-        if not hwnd:
-            sys.exit(1)
-        print(json.dumps({"hwnd": hwnd, "bounds": win32gui.GetWindowRect(hwnd)}))
+    from pathlib import Path
+    import win32gui
+    from privacy import PrivacyBlacklist
+    guard = PrivacyBlacklist(Path(sys.argv[2]) if len(sys.argv) > 2 else None)
+    mode = sys.argv[1] if len(sys.argv) > 1 else "--selection"
+    hwnd = win32gui.GetForegroundWindow()
+    if not hwnd:
+        sys.exit(1)
+    if mode == "--display":
+        print(json.dumps({"blocked": bool(guard.check_visible_windows())}))
+        sys.exit()
+    if guard.blocked(hwnd):
+        print('{"blocked":true}')
+        sys.exit()
+    if mode == "--foreground":
+        print(json.dumps({"blocked": False, "hwnd": hwnd, "bounds": win32gui.GetWindowRect(hwnd)}))
         sys.exit()
     import uiautomation as auto
     try:
         result = selection(auto.GetFocusedControl(), auto.PatternId.TextPattern)
     except Exception:
+        result = {}
+    if win32gui.GetForegroundWindow() != hwnd or guard.blocked(hwnd):
         result = {}
     sys.stdout.write(json.dumps(result, ensure_ascii=True))

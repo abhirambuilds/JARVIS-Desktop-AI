@@ -26,10 +26,15 @@ from routing import RouteRequest, Router
 from desktop_actions import DesktopActions, TARGETS, parse_command
 from intent import ConversationContext, execute_intent, recognize_intent, validate_intent, StructuredIntent
 from approval import ApprovalEngine
+from gesture_control import GestureControl
 from input_actions import available_actions, execute_input_action
-from study_vision import describe, stream_screen_answer, validate_crop
+from office_tools import export_safe_copy, preview_file
+from privacy import PrivacyBlacklist
+from study_vision import describe, locate_element, stream_screen_answer, validate_crop
 
 approvals = ApprovalEngine()
+gesture_control = GestureControl()
+
 
 token = secrets.token_urlsafe(32)
 inference = Inference()
@@ -289,6 +294,103 @@ async def desktop_command(request: Request):
     return await dispatch_command(intent, preview)
 
 
+@app.post("/voice/vitals")
+async def vitals(request: Request):
+    require_local_token(request)
+    battery = psutil.sensors_battery()
+    return {"cpu": round(psutil.cpu_percent()), "ram": round(psutil.virtual_memory().percent),
+            "battery": round(battery.percent) if battery else None,
+            "plugged": battery.power_plugged if battery else None}
+
+
+@app.post("/voice/gesture")
+async def gesture_action(request: Request):
+    require_local_token(request)
+    try:
+        data = json.loads(await read_local_body(request, 2400))
+        preview = os.environ.get("JARVIS_ACTION_PREVIEW") == "1" or approvals.current() is not None
+        message = await asyncio.to_thread(gesture_control.run, data, preview)
+        return {"message": message}
+    except (ValueError, TypeError, OverflowError):
+        raise HTTPException(422, "Invalid gesture action.") from None
+    except Exception:
+        gesture_control.release()
+        raise HTTPException(503, "Gesture control unavailable.") from None
+
+
+def picked_path(ticket):
+    import hmac
+    key = os.environ.get("JARVIS_PICKER_KEY", "")
+    signature, _, path = ticket.partition(":")
+    expected = hmac.digest(key.encode(), path.encode(), "sha256").hex()
+    if not key or not signature.isascii() or not hmac.compare_digest(signature, expected):
+        raise ValueError("Select a file with the desktop picker.")
+    return path
+
+
+@app.post("/office/preview")
+async def office_preview(request: Request):
+    require_local_token(request)
+    try:
+        body = json.loads(await read_local_body(request, 4096))
+        if not isinstance(body, dict) or not isinstance(body.get("path"), str):
+            raise ValueError("Select a local file.")
+        filter_text = str(body.get("filter", ""))[:120]
+        return await asyncio.to_thread(preview_file, picked_path(body["path"]), filter_text)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.post("/office/safe-copy")
+async def office_safe_copy(request: Request):
+    require_local_token(request)
+    if os.environ.get("JARVIS_ACTION_PREVIEW") == "1":
+        return {"saved": False, "preview": True, "message": "Preview only — no file copy written."}
+    try:
+        body = json.loads(await read_local_body(request, 4096))
+        if not isinstance(body, dict) or not isinstance(body.get("path"), str):
+            raise ValueError("Select a local file.")
+        filter_text = str(body.get("filter", ""))[:120]
+        return await asyncio.to_thread(export_safe_copy, picked_path(body["path"]), filter_text)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.post("/study/locate")
+async def study_locate(request: Request):
+    require_local_token(request)
+    hits = await asyncio.to_thread(PrivacyBlacklist().check_visible_windows)
+    if any(h.get("foreground") for h in hits):
+        raise HTTPException(403, f"Privacy Shield blocked screen annotation ({hits[0]['rule']}).")
+    if active.locked() or routing_busy.locked():
+        raise HTTPException(409, "Wait for the current model request to finish.")
+    try:
+        payload = json.loads(await read_local_body(request, 10_000_000))
+        if not isinstance(payload, dict):
+            raise ValueError
+        query = str(payload.get("target", "")).strip()
+        raw_image = str(payload.get("image", ""))
+        if not 1 <= len(query) <= 160:
+            raise ValueError("Specify what element to locate on screen.")
+        if raw_image.startswith("data:image/png;base64,"):
+            raw_image = raw_image[22:]
+        import base64
+        image = validate_crop(base64.b64decode(raw_image))
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Invalid screen locate request.") from None
+    if inference.client is None:
+        raise HTTPException(503, "Local vision is unavailable.")
+    async with routing_busy:
+        try:
+            return await locate_element(inference.client, image, query)
+        except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            raise HTTPException(503, "Could not locate that element locally.") from None
+
+
 @app.post("/voice/input-actions")
 async def list_input_actions(request: Request):
     require_local_token(request)
@@ -458,6 +560,8 @@ def quick_command(text):
                     r"show (?:apps|tasks)|(?:command|voice) list|commands?|"
                     r"skip opening|skip intro|skip startup|next track|previous track|play pause|toggle mute|"
                     r"study screen|show study panel|snap (?:left|right)|(?:un)?lock (?:the )?panel|center panel|reset (?:layout|workspace)|"
+                    r"gesture tools|radial menu|air canvas|air keyboard|air mouse|presentation mode|media gestures|model gestures|window gestures|physics sandbox|air calculator|air synth|air theremin|gesture macros|desk gestures|"
+                    r"capsule mode|floating capsule|exit capsule|guide mode|hint mode|act mode|show companion|hide companion|what happened|step history|clear highlights|"
                     r"train gestures|gesture practice|practice gestures|right hand|left hand|calibrate (?:reach|hands)|"
                     r"show (?:keyboard|mouse) commands|show wireframe|solid model|(?:start|pause) turntable|(?:tilt|roll) model|"
                     r"(?:fine|standard|draft) layers|(?:light|standard|strong|solid) infill|zoom (?:into|out of) model|"
@@ -747,6 +851,7 @@ async def main():
                 await asyncio.gather(preload, return_exceptions=True)
             if watcher:
                 watcher.cancel()
+            gesture_control.release()
             await inference.close()
 
 

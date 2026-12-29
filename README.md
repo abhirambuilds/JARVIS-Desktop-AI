@@ -37,9 +37,21 @@ Ask **“Explain the problem on my screen”** for a floating, spoken note. The 
 
 [Try the owner checklist](docs/OWNER-REVIEW.md) · [Record your trials offline](tests/owner-trials.html)
 
+### Mission Control
+
+Say **“Start a study session”** for a 25-minute focus timer and a checklist. Try “Add task check the circuit,” “Complete next task,” “Pause timer” and “Response times.” Ask **“Convert 72 km/h to m/s”** for an instant local conversion. The timer and checklist live in the current desktop session.
+
+![Mission Control with local system readings and the study checklist](docs/assets/mission-control.png)
+
+**“Capsule mode”** opens a small always-on-top control panel. Review recent actions, protect specific window titles, or preview a selected spreadsheet and save a separate filtered copy. **“Highlight Settings”** searches an active-window snapshot with Windows OCR and local vision. Review protected titles before using it on private screens.
+
+[Five open-source JARVIS references, licenses and design notes](docs/OPEN-SOURCE-REVIEW.md) · [Owner checks](docs/OWNER-REVIEW.md#new-controls-to-test-before-approval)
+
 ### Halo Desk
 
 Run **Start Hands-Free.cmd** to open the window and start listening. Say **“Activate Halo Desk.”** The animated Entity starts in voice-only mode. Say **“Activate cam”** to use the mirrored camera and hand tracking, or **“Camera off”** to return to voice-only mode. Say “Hide preview” to keep the camera active without showing the feed. Say **“Show commands”** for the full list and **“Normal mode”** to release the camera. You can interrupt either agent with **“Jarvis, stop”** or **“Friday, stop.”**
+
+While the camera is live, say **“Radial menu”** or hold three fingers and point to one of 11 tools. Say **“Model gestures”** to orbit with a pinch. Two pinches control pan, zoom and roll. Say **“Desk gestures”** to return to the workspace. Use Guide mode to practice before controlling the foreground app.
 
 ![Halo Desk with the animated Entity and a locked study panel](docs/assets/panels.jpg)
 
@@ -150,10 +162,10 @@ npm.cmd run smoke
 ```
 
 - `npm.cmd run build`: TypeScript checks (`tsc --noEmit`) and production bundle (`dist/`).
-- `npm.cmd test`: 114 Node unit & regression tests including the 234-case speech corpus, 42 Phase 06 conversation journeys, 55 Phase 07 synthetic gesture sequences, Phase 08 ML trainer audit, Phase 09 STL/OBJ/simulator checks, and Phase 10 `study-target` / `study-checks` tests.
-- Python suite (`PYTHONPATH=backend`): 95 unittest checks covering intent recognition, session memory, approval replay/invalidation, desktop actions, routing, accessible selection, review routes, and Kokoro end-to-end speech.
+- `npm.cmd test`: 129 Node unit & regression tests including the 234-case speech corpus, 42 Phase 06 conversation journeys, 55 Phase 07 synthetic gesture sequences, Phase 08 ML trainer audit, Phase 09 STL/OBJ/simulator checks, and Phase 10 `study-target` / `study-checks` tests.
+- Python suite (`PYTHONPATH=backend`): 104 unittest checks covering intent recognition, session memory, approval replay/invalidation, desktop actions, routing, accessible selection, review routes, and Kokoro end-to-end speech.
 - `./tests/ocr-scenes.ps1`: 20/20 exact Windows OCR matches on generated text crops.
-- Sequential Electron smoke checks (documented in [Testing guide](docs/TESTING.md)): `--standby`, `--hands-free`, `JARVIS_REVEAL_ONLY`, `JARVIS_VOICE_ONLY`, `JARVIS_HALO_ONLY`, `JARVIS_ROUTING_ONLY`, `JARVIS_REVIEW_ONLY`, `JARVIS_WORKSPACE_ONLY`, and `JARVIS_STUDY_ONLY` (with `JARVIS_TEST_VISION=1` using local `qwen3-vl:2b`).
+- Sequential Electron smoke checks (documented in [Testing guide](docs/TESTING.md)): `--standby`, `--hands-free`, `JARVIS_REVEAL_ONLY`, `JARVIS_VOICE_ONLY`, `JARVIS_HALO_ONLY`, `JARVIS_ROUTING_ONLY`, `JARVIS_REVIEW_ONLY`, `JARVIS_WORKSPACE_ONLY`, `JARVIS_MISSION_ONLY`, and `JARVIS_STUDY_ONLY` (with `JARVIS_TEST_VISION=1` using local `qwen3-vl:2b`).
 
 The smoke test uses simulated media devices and real local models. Close the desktop app before running it. Reports and screenshots generated during testing remain local under `tmp/`. For manual laptop testing across Phases 05–10, open the standalone offline trial sheet [tests/owner-trials.html](tests/owner-trials.html).
 

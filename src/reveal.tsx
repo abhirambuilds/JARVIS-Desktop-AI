@@ -1,8 +1,13 @@
+import {useMission} from './mission-control'
+import {locateLine} from './study-target'
 import {useEffect, useRef, useState} from 'react'
 import {CommandGuide} from './command-guide'
 import {ApprovalCard} from './approval-card'
 import {ScreenStudy,type Selection} from './screen-study'
 import {LiveStudyNote} from './live-study-note'
+import {FloatingCapsule,type StepEntry} from './capsule'
+import {ScreenAnnotator,type ScreenAnnotation} from './screen-annotator'
+import {EntityCompanion} from './entity-companion'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -56,11 +61,29 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [camOn,setCamOn]=useState(false)
   const [selection,setSelection]=useState<(Selection & {revision:number})|null>(null)
   const [liveNote,setLiveNote]=useState<{image:string;question:string;revision:number;share:boolean}|null>(null)
+  const [capsule,setCapsule]=useState(false)
+  const [companion,setCompanion]=useState(false)
+  const [annotation,setAnnotation]=useState<ScreenAnnotation|null>(null)
+  const [steps,setSteps]=useState<StepEntry[]>([])
+  const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
   const noteRevision=useRef(0)
   const [guide,setGuide]=useState(false)
   const [section,setSection]=useState('guide')
   const [action,setAction]=useState<{key:DeskAction;seq:number}|null>(null)
+  const mission=useMission(voiceStatus,voice,()=>{
+    finishOpening()
+    if(voice.current)voice.current.continuous=false
+    setHidden(false);setCapsule(false);setGuide(false);setAnnotation(null)
+    setHalo(false);setCamOn(false);setSelection(null)
+    if(hidden||!document.hasFocus())void window.jarvis.setVisible(true)
+  })
+  useEffect(()=>{
+    if(voice.current)voice.current.cameraToolsActive=halo&&camOn
+  },[halo,camOn])
+  const missionRef=useRef(mission)
+  missionRef.current=mission
+  const locateRevision=useRef(0)
   async function captureUserPhoto(){
     const v=voice.current
     let stream:MediaStream|undefined
@@ -97,6 +120,12 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   ui.current=key=>{
     const v=voice.current
     if(!v)return
+    if(['hide','normal','halo','camOn','capsule','sleep','guide','screen','mute','clearHighlights'].includes(key)){
+      mission.close()
+      locateRevision.current++
+      setAnnotation(null)
+      if(key!=='capsule')setCapsule(false)
+    }
     if(key==='hide'||key==='normal'||key==='halo'||key==='mute')setLiveNote(null)
     if(key==='fullscreen'||key==='exitFullscreen'){
       const on=key==='fullscreen'
@@ -110,6 +139,13 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
       void captureUserPhoto()
       return
     }
+    if(key==='capsule'){v.continuous=false;setLiveNote(null);setCapsule(true);setGuide(false);setHalo(false);setCamOn(false);return}
+    if(key==='exitCapsule'){setCapsule(false);return}
+    if(key==='guideMode'){v.setPreviewActions(true);v.speakPublic('Guide mode enabled. I will highlight and preview without clicking or typing.');return}
+    if(key==='actMode'){v.setPreviewActions(false);v.speakPublic('Act mode enabled. Approved actions will run.');return}
+    if(key==='showCompanion'){setCompanion(true);return}
+    if(key==='hideCompanion'){setCompanion(false);return}
+    if(key==='clearHighlights'){setAnnotation(null);return}
     if(key==='screen'){
       setLiveNote(null)
       if(v.status.pendingApproval)return
@@ -138,6 +174,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         if (hidden || !document.hasFocus()) void window.jarvis.setVisible(true)
       }
       setGuide(key!=='dismiss')
+      return
+    }
+    if((key.startsWith('gesture')||key.startsWith('ink')) && !camOn){
+      v.speakPublic('Say Activate cam first, then ask for gesture tools.')
       return
     }
     if(key!=='sleep' && workspaceActions.has(key)){
@@ -231,12 +271,55 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
       }
     })
     voice.current = controller
+    controller.onMission=action=>missionRef.current.run(action)
+    controller.onStep = (status, title) => {
+      const at = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})
+      setSteps(prev => [{id: ++stepSeq.current, at, status, title}, ...prev].slice(0, 20))
+    }
+    controller.onLocateElement = async target => {
+      const revision=++locateRevision.current
+      const current=()=>revision===locateRevision.current&&voice.current===controller&&controller.status.stage==='processing'
+      try {
+        const image = await window.jarvis.screenCapture({unfocused: true})
+        if(!current())return null
+        const frame=new Image()
+        frame.src=image
+        await frame.decode()
+        const ocr=await window.jarvis.readCrop(image).catch(()=>null)
+        if(!current())return null
+        const width=frame.naturalWidth,height=frame.naturalHeight
+        const line=locateLine(ocr?.lines??[],target.replace(/^the | (?:button|label)$/gi,''),width,height)
+        if(line.pick||line.reason?.startsWith('Several')){
+          const p=line.pick
+          const hint=p?'Found the matching text.':'Multiple matches. Give me a more specific label.'
+          missionRef.current.close()
+          setCapsule(false);setGuide(false)
+          setAnnotation({found:!!p,label:target,image,hint,x:(p?.x??0)/width,y:(p?.y??0)/height,w:(p?.w??0)/width,h:(p?.h??0)/height})
+          return hint
+        }
+        const res = await fetch('/study/locate', {
+          method: 'POST',
+          headers: {Authorization: 'Bearer ' + location.hash.slice(1), 'Content-Type': 'application/json'},
+          body: JSON.stringify({image, target}),
+        })
+        const data = await res.json()
+        if (!res.ok) throw Error(data.detail || 'Could not annotate screen.')
+        if(!current())return null
+        missionRef.current.close();setCapsule(false);setGuide(false)
+        setAnnotation({...data, image})
+        return data.hint || (data.found ? `Highlighted ${data.label}.` : `Could not find ${target} on screen.`)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Screen annotation failed.'
+        return current()?msg:null
+      }
+    }
     controller.onScreenAsk = async (question, _typed, share) => {
       try {
         const image = await window.jarvis.screenCapture({unfocused: true})
         setSelection(null)
         setGuide(false)
         setHidden(false)
+        missionRef.current.close();setCapsule(false);setAnnotation(null)
         setLiveNote({image, share, question:share?'Transcribe the main question or topic visible here for a tutor. Include only relevant facts.':question, revision: ++noteRevision.current})
         return true
       } catch {
@@ -506,6 +589,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const reference=guide&&voice.current&&<CommandGuide key={section} section={section} voice={voice.current} close={()=>setGuide(false)}/>
   const study=selection&&voice.current&&<ScreenStudy key={selection.revision} initial={selection} close={()=>setSelection(null)} voice={voice.current}/>
   const liveStudyNote=liveNote&&voice.current&&<LiveStudyNote key={liveNote.revision} image={liveNote.image} initialQuestion={liveNote.question} share={liveNote.share} voice={voice.current} close={()=>setLiveNote(null)}/>
+  const annotOverlay=annotation&&<ScreenAnnotator annotation={annotation} onClose={()=>setAnnotation(null)}/>
+  const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
       approval={voiceStatus.pendingApproval}
@@ -513,15 +598,23 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
       onCancel={() => voice.current?.cancelPending()}
     />
   )
+  if(capsule && voice.current)return <div ref={shell} className="capsule-mode">
+    <FloatingCapsule voice={voice.current} status={voiceStatus} steps={steps} companion={companion}
+      onToggleCompanion={()=>setCompanion(v=>!v)} onExit={()=>setCapsule(false)}/>
+    {annotOverlay}
+  </div>
   if(halo)return <div ref={shell} className={'reveal halo-mode '+voiceStatus.stage+(reduced?' reduced':'')}>
     <HaloDesk action={action} camActive={camOn} status={voiceStatus} entityInput={entityInput} reduced={reduced}
       dispatch={deskClick}
       launchApp={target=>{void voice.current?.runCommand('Open '+target)}}
       stopSpeech={()=>{if(voice.current?.status.pendingApproval)voice.current.cancelPending();else voice.current?.listen()}}
+      speak={text=>voice.current?.speakPublic(text)}
       enable={()=>{void voice.current?.enable().then(()=>voice.current?.listen())}}/>
     {reference}
     {study}
     {liveStudyNote}
+    {annotOverlay}
+    {orbCompanion}
     {approvalCard}
   </div>
   return <div ref={shell} data-chapter={opening?chapter.id:'ready'} className={['reveal',current.name.toLowerCase(),
@@ -529,7 +622,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {reference}
     {study}
     {liveStudyNote}
+    {annotOverlay}
+    {orbCompanion}
     {approvalCard}
+    {mission.board}
     <audio ref={openingSound} src={openingEffects} preload="auto" hidden/>
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/><i/></div>
@@ -537,6 +633,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
       <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Normal mode</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
         <button className="desk-toggle" title="Halo Mode · The Entity hands-free interface" onClick={()=>deskClick('halo')}><Video/>Halo Mode</button>
+        <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||'Mission'}</span></button>
+        <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>Capsule</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>

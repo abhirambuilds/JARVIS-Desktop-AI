@@ -27,6 +27,12 @@ declare global {
       setVisible:(visible:boolean)=>Promise<void>
       onDeskState:(callback:(value:string)=>void)=>()=>void
       onMinimize:(cb:()=>void)=>void
+      setGestureOverlay:(on:boolean)=>Promise<void>
+      setCapsuleOverlay:(on:boolean,expanded?:boolean)=>Promise<void>
+      getPrivacy:()=>Promise<{enabled:boolean;defaultKeywords:string[];customKeywords:string[]}>
+      setPrivacy:(state:{enabled:boolean;customKeywords:string[]})=>Promise<{enabled:boolean;defaultKeywords:string[];customKeywords:string[]}>
+      pickOfficeFile:()=>Promise<string|null>
+      saveDrawing:(data:string)=>Promise<string>
       setStudyOverlay:(on:boolean)=>Promise<void>
       setCompact:(value:boolean)=>Promise<void>
       setFullscreen:(value:boolean)=>Promise<void>

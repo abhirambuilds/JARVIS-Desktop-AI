@@ -1,0 +1,372 @@
+/* Stark / Entity Spatial Hand-Gesture HUD for Halo Mode (Cam On) */
+
+.air-interface{
+  position:fixed;
+  inset:0;
+  z-index:26;
+  pointer-events:none;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  padding:16px 16px 88px;
+  gap:10px;
+}
+.air-interface[hidden]{display:none}
+.air-interface button,
+.air-interface .air-launch,
+.air-interface .air-palette,
+.air-interface .air-radial-wrap,
+.air-interface .air-keyboard,
+.air-interface .air-media,
+.air-interface .air-calc,
+.air-interface .air-macros,
+.air-interface .air-row,
+.air-interface .air-remote{
+  pointer-events:auto;
+}
+
+/* Corner Gesture Tools launcher pill */
+.air-launch{
+  position:fixed;
+  top:64px;
+  left:18px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:6px 10px;
+  border-radius:999px;
+  background:rgba(4,16,32,.78);
+  border:1px solid rgba(76,220,255,.42);
+  backdrop-filter:blur(12px);
+  color:#e4faff;
+  box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 18px rgba(48,200,255,.14);
+}
+.air-launch span{display:flex;flex-direction:column;line-height:1.15;font-size:12px}
+.air-launch span small{font-size:10px;opacity:.72;color:#93e5f8}
+
+/* Live sign indicator pill */
+.air-sign-badge{
+  position:fixed;
+  top:64px;
+  right:18px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 12px;
+  border-radius:999px;
+  background:rgba(5,22,40,.84);
+  border:1px solid rgba(90,242,255,.65);
+  color:#9cf9ff;
+  font:600 11px var(--mono,monospace);
+  letter-spacing:.1em;
+  box-shadow:0 0 18px rgba(60,220,255,.28);
+  pointer-events:none;
+}
+
+/* Live two-hand frame screenshot crop overlay */
+.air-frame-box{
+  position:fixed;
+  border:2px solid #63f3ff;
+  border-radius:10px;
+  box-shadow:0 0 0 2000px rgba(2,12,26,.32),inset 0 0 24px rgba(80,235,255,.24);
+  pointer-events:none;
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+  padding:6px 10px;
+}
+.air-frame-box span{
+  background:rgba(4,18,34,.88);
+  color:#8ff6ff;
+  font:600 10px var(--mono,monospace);
+  letter-spacing:.12em;
+  padding:2px 6px;
+  border-radius:4px;
+}
+
+/* Shared translucent glass buttons with live dwell progress fill (--hold) */
+.air-interface button{
+  position:relative;
+  overflow:hidden;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:34px;
+  min-height:34px;
+  padding:6px 11px;
+  border-radius:10px;
+  border:1px solid rgba(92,220,255,.32);
+  background:rgba(6,24,44,.76);
+  color:#e2f9ff;
+  font-size:12.5px;
+  cursor:pointer;
+  transition:border-color .14s,background .14s,transform .12s;
+}
+.air-interface button::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,rgba(82,238,255,.34),rgba(130,255,220,.26));
+  transform-origin:left center;
+  transform:scaleX(var(--hold,0));
+  pointer-events:none;
+  opacity:0;
+}
+.air-interface button[data-aim="1"]{
+  border-color:#9cf9ff;
+  background:rgba(16,66,98,.9);
+  transform:scale(1.04);
+}
+.air-interface button[data-aim="1"]::after{opacity:1}
+.air-interface button[aria-pressed="true"]{
+  border-color:#72f2ff;
+  background:rgba(20,88,128,.85);
+  box-shadow:0 0 12px rgba(72,228,255,.28);
+}
+.air-interface button:hover:enabled{
+  border-color:#96f6ff;
+  background:rgba(16,62,92,.85);
+}
+.air-interface button i{
+  width:14px;height:14px;border-radius:999px;display:block;border:1px solid rgba(255,255,255,.45);
+}
+
+.air-row{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+
+/* Radial tool picker */
+.air-radial-wrap{
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  pointer-events:none;
+}
+.air-radial{
+  width:min(520px,82vw);
+  height:min(520px,70vh);
+  pointer-events:auto;
+  filter:drop-shadow(0 0 32px rgba(40,200,255,.25));
+}
+.rad-sector{cursor:pointer}
+.rad-sector path{
+  fill:rgba(5,22,42,.74);
+  stroke:rgba(82,228,255,.45);
+  stroke-width:1.4;
+  transition:fill .14s,stroke .14s;
+}
+.rad-sector:hover path,
+.rad-sector.is-active path{
+  fill:rgba(28,118,162,.86);
+  stroke:#9efaff;
+  stroke-width:2.2;
+}
+.rad-sector text{
+  fill:#dff9ff;
+  font:600 12.5px system-ui,sans-serif;
+  pointer-events:none;
+}
+.rad-center-title{
+  fill:#8cf4ff;
+  font:700 16px var(--mono,monospace);
+  letter-spacing:.22em;
+}
+.rad-center-sub{
+  fill:#cfefff;
+  font:500 11px var(--mono,monospace);
+  letter-spacing:.08em;
+}
+.air-radial-foot{
+  background:rgba(4,16,32,.78);
+  padding:7px 12px;
+  border-radius:14px;
+  border:1px solid rgba(72,216,255,.32);
+}
+
+/* Air Canvas Pro */
+.air-board{
+  position:fixed;
+  inset:54px 20px 146px 20px;
+  width:calc(100vw - 40px);
+  height:calc(100vh - 200px);
+  border-radius:16px;
+  border:1px solid rgba(80,224,255,.42);
+  background:rgba(4,16,30,.12);
+  pointer-events:auto;
+}
+.air-board.gridded{
+  background-image:
+    linear-gradient(rgba(72,208,255,.08) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(72,208,255,.08) 1px,transparent 1px);
+  background-size:48px 48px;
+}
+.air-board.paper{
+  background-color:rgba(7,19,36,.94);
+}
+.air-pens,.air-actions{
+  background:rgba(4,16,32,.84);
+  border:1px solid rgba(76,220,255,.32);
+  backdrop-filter:blur(12px);
+  padding:6px 10px;
+  border-radius:14px;
+}
+
+/* Air Keyboard Pro */
+.air-keyboard{
+  width:min(880px,95vw);
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  padding:14px 16px;
+  border-radius:18px;
+  background:rgba(4,16,32,.88);
+  border:1px solid rgba(80,225,255,.45);
+  backdrop-filter:blur(14px);
+  box-shadow:0 20px 55px rgba(0,0,0,.55);
+}
+.air-keyboard output{
+  min-height:42px;
+  padding:8px 12px;
+  border-radius:10px;
+  background:rgba(2,10,20,.8);
+  border:1px solid rgba(80,220,255,.3);
+  color:#ecfbff;
+  font:15px/1.4 var(--mono,monospace);
+  overflow-wrap:anywhere;
+}
+.air-keyboard .air-row button{min-width:44px;min-height:40px;font-weight:600}
+.air-suggest button{
+  background:rgba(16,60,88,.72);
+  border-color:rgba(104,236,255,.44);
+  font-size:12px;
+  min-height:30px;
+  padding:4px 10px;
+}
+
+/* Media, Windows, Synth cards */
+.air-media,.air-macros,.air-calc{
+  width:min(540px,92vw);
+  padding:18px 20px;
+  border-radius:18px;
+  background:rgba(4,16,32,.86);
+  border:1px solid rgba(82,226,255,.45);
+  backdrop-filter:blur(14px);
+  color:#e8f9ff;
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  box-shadow:0 18px 50px rgba(0,0,0,.55);
+}
+.air-media small,.air-macros small{font:10.5px var(--mono,monospace);letter-spacing:.14em;color:#78e6ff}
+.air-media h2,.air-macros h2{margin:0;font-size:20px}
+.air-media p{margin:0;font-size:12.5px;color:#b8d7e8;line-height:1.45}
+
+/* Holographic Orbital Physics Canvas */
+.air-physics-canvas{
+  position:fixed;
+  inset:54px 20px 130px 20px;
+  width:calc(100vw - 40px);
+  height:calc(100vh - 184px);
+  border-radius:16px;
+  border:1px solid rgba(76,220,255,.35);
+  background:radial-gradient(circle at 50% 50%,rgba(8,36,64,.42),rgba(2,10,20,.65));
+  pointer-events:none;
+}
+
+/* Touchless Air Calculator */
+.air-calc{width:min(350px,92vw)}
+.air-calc-screen{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  padding:10px 14px;
+  border-radius:12px;
+  background:rgba(2,10,20,.86);
+  border:1px solid rgba(80,220,255,.32);
+}
+.air-calc-screen small{font:12px var(--mono,monospace);color:#8acae0;min-height:16px}
+.air-calc-screen strong{font:700 28px var(--mono,monospace);color:#effcff}
+.air-calc-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:6px;
+}
+.air-calc-grid button{min-height:46px;font:600 16px system-ui}
+
+/* Air Synth cutoff meter */
+.air-synth-bar{
+  width:100%;height:8px;border-radius:999px;
+  background:rgba(255,255,255,.08);overflow:hidden;
+}
+.air-synth-bar i{
+  display:block;height:100%;
+  background:linear-gradient(90deg,#39d8ff,#ffbc60);
+  transition:width .06s linear;
+}
+
+/* Macro Deck Grid */
+.air-macro-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+  gap:7px;
+}
+.air-macro-grid button{font-size:11.5px;min-height:40px;text-align:center}
+
+/* Compact corner overlay for Air Mouse / Presentation remote mode (360×236) */
+.air-remote{
+  position:fixed;
+  inset:10px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:6px;
+  padding:12px 14px;
+  border-radius:14px;
+  background:rgba(4,16,32,.92);
+  border:1px solid rgba(86,232,255,.55);
+  color:#e8faff;
+}
+.air-remote>div:first-child{
+  display:flex;align-items:center;gap:6px;
+}
+.air-remote strong{margin-right:auto;font-size:14px;color:#7ff0ff}
+.air-remote small{font-size:11.5px;color:#b7d6e8;line-height:1.35}
+.air-remote-row{display:flex;flex-wrap:wrap;gap:5px}
+.air-remote-row button{min-height:28px;padding:3px 8px;font-size:11px}
+
+/* Bottom status toast */
+.air-tip{
+  padding:6px 14px;
+  border-radius:999px;
+  background:rgba(4,16,32,.86);
+  border:1px solid rgba(90,235,255,.45);
+  color:#b6f6ff;
+  font-size:12px;
+  pointer-events:none;
+}
+
+@media (max-width:720px){
+  .air-keyboard .air-row button{min-width:28px;min-height:34px;padding:4px 6px;font-size:11px}
+  .air-pens,.air-actions{padding:4px 6px}
+}
+
+.air-interface>section{animation:none}
+.air-interface .air-radial-wrap{background:radial-gradient(circle,#00182ee8,rgba(1,12,24,.60) 50%,transparent);border:0;pointer-events:none;overflow:visible}
+.air-radial .rad-sector path{fill:#062439ed}
+.air-radial .rad-sector.is-active path,.air-radial .rad-sector:hover path{fill:#0c6988}
+.air-radial .rad-sector text{font-size:12px}
+.air-rail{transform-origin:center;animation:halo-rail 65s linear infinite}
+@keyframes halo-rail{to{transform:rotate(360deg)}}
+.reveal.reduced .air-rail{animation:none}
+@media(prefers-reduced-motion:reduce){.air-rail{animation:none}}

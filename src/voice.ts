@@ -1,3 +1,5 @@
+import {convertUnits} from './conversions'
+import {missionCommand,type Mission} from './mission'
 import {speechPrefix} from './speech-chunks'
 import {address, agents, assistantName, isClapAfterName, isClapBeforeName, isSelfEcho, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
@@ -101,7 +103,7 @@ function localReply(words: string, rawText: string, status: VoiceStatus) {
   const now = new Date()
   const clock = clockReply(words,now)
   if(clock)return clock
-  const math = safeMathReply(rawText)
+  const math = convertUnits(rawText) ?? safeMathReply(rawText)
   if(math)return math
   const unsupported = unsupportedRealtimeReply(words)
   if(unsupported)return unsupported
@@ -180,6 +182,16 @@ export class VoiceController {
   cancelStudy: (()=>void)|null=null
   studyNoteInput:((words:string,raw:string)=>boolean)|null=null
   onScreenAsk:((question:string,typed:boolean,share:boolean)=>Promise<boolean>)|null=null
+  cameraToolsActive=false
+  onMission:((action:Mission)=>Promise<string>)|null=null
+  onLocateElement:((target:string)=>Promise<string|null>)|null=null
+  onStep:((status:'running'|'done'|'guide'|'blocked'|'cancelled',title:string)=>void)|null=null
+  private recentSteps:{status:string;title:string;at:string}[]=[]
+  private logStep(status:'running'|'done'|'guide'|'blocked'|'cancelled',title:string){
+    const entry={status,title:title.slice(0,90),at:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+    this.recentSteps=[entry,...this.recentSteps].slice(0,20)
+    this.onStep?.(status,entry.title)
+  }
   private listenUntil = 0
   private dictateUntil = 0
   private activeSpoken = ''
@@ -767,6 +779,7 @@ export class VoiceController {
     const words = normalizeSpeech(text) || rawWords
     if (stopCommand(rawWords,this.status.speaker) || stopCommand(words,this.status.speaker)) {
       this.pending = []
+      this.logStep('cancelled','Interrupted / stopped current response')
       this.resetPending()
       this.listen()
       this.markInterrupted()
@@ -851,6 +864,43 @@ export class VoiceController {
       }
       this.invalidateReview()
     }
+    if (/^(?:what happened|last step|what did you do|step history|recent steps)$/.test(words)) {
+      const recap = this.recentSteps.length
+        ? this.recentSteps.slice(0, 3).map(s => `${s.status}: ${s.title}`).join('. ')
+        : 'No recent actions yet.'
+      this.patch({heard: text})
+      if (typed) {
+        this.patch({reply: recap, stage: this.status.mic ? 'listening' : 'off'})
+        if (this.status.mic) this.followUp()
+      } else await this.speak(recap)
+      return
+    }
+    const locateMatch = /^(?:(?:highlight|circle|point to|annotate)\s+(.+?)|(?:show me )?where is\s+(.+?)\s+on (?:my |the )?screen)$/i.exec(text.replace(/[.!?]+$/, ''))
+    if (locateMatch && this.onLocateElement && !this.status.pendingApproval) {
+      const target = (locateMatch[1]||locateMatch[2]).trim()
+      if (target && target.length <= 120) {
+        this.logStep('guide', `Locate on screen: ${target}`)
+        this.patch({heard: text, stage: 'processing'})
+        const hint=await this.onLocateElement(target)
+        if(hint){
+          this.patch({reply:hint,stage:this.status.mic?'listening':'off'})
+          this.timing()
+          if(!typed)await this.speak(hint)
+          else if(this.status.mic)this.followUp()
+        }
+        return
+      }
+    }
+    const local=missionCommand(text)
+    if(local&&this.onMission&&!this.status.pendingApproval){
+      const msg=await this.onMission(local)
+      this.logStep('done',msg)
+      this.patch({heard:text,reply:msg,stage:this.status.mic?'listening':'off'})
+      this.timing()
+      if(!typed)await this.speak(msg)
+      else if(this.status.mic)this.followUp()
+      return
+    }
     // Live rewrite for "Make it shorter" / "Explain more simply" / "Simplify that".
     if (/^(?:make it shorter|shorter|keep it shorter|be briefer|summarize that|tldr)$/.test(words)) {
       this.tasks.reset()
@@ -930,8 +980,9 @@ export class VoiceController {
       }
       return
     }
-    const action = deskAction(words)
+    const action = deskAction(words,!typed&&this.cameraToolsActive)
     if (action) {
+      this.logStep(this.status.previewActions ? 'guide' : 'done', `Desk: ${action}`)
       this.resetPending()
       if(action==='hide' && !this.status.mic){
         this.patch({reply:'Enable the microphone or run Start Hands-Free.cmd before using background mode.'})
@@ -953,7 +1004,7 @@ export class VoiceController {
       else if(action==='hide')this.cue('listen')
       if (action==='mute') this.mute()
       else if (action==='hide') this.sleep()
-      else this.listen(true)
+      else if(!['guideMode','actMode'].includes(action))this.listen(true)
       this.timing()
       return
     }
@@ -980,6 +1031,7 @@ export class VoiceController {
     }
     const turn=this.tasks.turn(text,this.status.previewActions)
     if(turn){
+      this.logStep(turn.review ? 'guide' : 'done', turn.message)
       let message=turn.message
       if(turn.review){
         const version=++this.reviewVersion
