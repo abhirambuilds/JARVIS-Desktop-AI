@@ -47,3 +47,8 @@ All checks run on Windows PowerShell 5.1 with `ELECTRON_RUN_AS_NODE` and `JARVIS
 2. Click **Open PDF / PPTX** and pick two lecture files (try two same-named copies from different folders to verify the short source ID in the breadcrumb).
 3. Test **Find**, **Page 2**, **Bookmark**, **OCR** on a scanned page, and verify symbol warnings pause on uncertain tokens (`Ω`, `μ`, `−`).
 4. Open **Capsule** → expand → **Notes** to confirm the alternate entry point, then press **Esc** or say **“Close notes”**.
+
+
+## Independent follow-up
+
+Fixed forbidden reader requests by using authenticated POST. Reopening identical content preserves source identity while replacing the grant. Changes to the underlying PDF invalidate access. Converted presentations now serve the rendered PDF. The reader smoke opens generated PDF and PPTX fixtures and checks that changing slides clears stale evidence. Complex slide fidelity, real scans and gesture pointing still need owner validation.

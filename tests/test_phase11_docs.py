@@ -140,6 +140,12 @@ class Phase11DocsTests(unittest.TestCase):
             self.assertEqual(g1["pageCount"], 1)
             self.assertEqual(g2["pageCount"], 2)
 
+            reopened = store.register_path(str(f1))
+            self.assertEqual(g1["sourceId"], reopened["sourceId"])
+            self.assertNotEqual(g1["grantId"], reopened["grantId"])
+            f1.write_bytes(_make_pdf(2))
+            with self.assertRaises(KeyError):
+                store.get_bytes(reopened["grantId"])
             f1.unlink()
             with self.assertRaises(FileNotFoundError):
                 store.get_bytes(g1["grantId"])

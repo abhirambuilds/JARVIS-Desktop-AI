@@ -280,8 +280,9 @@ async function start() {
   })
   ipcMain.handle('doc-pick',async event=>{
     checkFrame(event)
-    if(smoke)return null
-    const result=await dialog.showOpenDialog(win,{
+    const fixture=smoke&&process.env.JARVIS_READER_ONLY&&win.readerFixture
+    if(smoke&&!fixture)return null
+    const result=fixture?{filePaths:[fixture]}:await dialog.showOpenDialog(win,{
       title:'Open PDF or PowerPoint (read-only)',
       properties:['openFile','dontAddToRecent'],
       filters:[{name:'PDF and PowerPoint',extensions:['pdf','pptx','pptm','ppt']}],

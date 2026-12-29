@@ -41,6 +41,7 @@ class GrantedDoc:
     size: int
     sha256: str
     revision: int
+    converted: bytes | None = None
     opened_at: float = field(default_factory=time.time)
 
 
@@ -138,8 +139,8 @@ class DocumentStore:
                 parsed["conversionMessage"] = err
 
         grant_id = uuid.uuid4().hex
-        # Combine short content hash + unique grant so two same-named files never collide!
-        source_id = f"doc-{sha[:12]}-{grant_id[:6]}"
+        # Stable across reopen, independent of the short-lived file capability.
+        source_id = f"doc-{sha}"
         doc = GrantedDoc(
             grant_id=grant_id,
             source_id=source_id,
@@ -149,6 +150,7 @@ class DocumentStore:
             size=size,
             sha256=sha,
             revision=1,
+            converted=pdf_bytes if converted_pdf else None,
         )
         with self._lock:
             self._docs[grant_id] = doc
@@ -176,12 +178,12 @@ class DocumentStore:
             raise KeyError("Document grant expired or invalid.")
         if not doc.path.is_file():
             raise FileNotFoundError("Document was moved or deleted.")
-        data = doc.path.read_bytes()
+        with doc.path.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES + 1)
         if hashlib.sha256(data).hexdigest() != doc.sha256:
-            with self._lock:
-                doc.revision += 1
-                doc.sha256 = hashlib.sha256(data).hexdigest()
-        return doc, data
+            self.release(grant_id)
+            raise KeyError("Document changed. Reopen it to refresh the selection.")
+        return doc, doc.converted or data
 
     def get_parsed(self, grant_id: str) -> dict:
         with self._lock:

@@ -76,6 +76,7 @@ export class DocumentSessionManager {
       if (this.activeId && this.activeId !== existing.sourceId) {
         this.pushBack()
       }
+      existing.grantId=input.grantId
       this.activeId = existing.sourceId
       if (input.revision && input.revision !== existing.revision) {
         existing.revision = input.revision
@@ -128,6 +129,8 @@ export class DocumentSessionManager {
     const clamped = Math.max(1, Math.min(Math.max(1, cur.pageCount), Math.round(page)))
     if (clamped !== cur.page) {
       if (recordBack) this.pushBack()
+      cur.selection=null
+      cur.selectionUndo=[]
       cur.page = clamped
       cur.scrollTop = 0
     }
@@ -187,6 +190,7 @@ export class DocumentSessionManager {
       const doc = this.docs.get(prev.sourceId)
       if (doc) {
         this.activeId = doc.sourceId
+        if(doc.page!==prev.page){doc.selection=null;doc.selectionUndo=[]}
         doc.page = Math.max(1, Math.min(Math.max(1, doc.pageCount), prev.page))
         return doc
       }

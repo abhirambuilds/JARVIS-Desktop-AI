@@ -92,20 +92,42 @@ export function StudyReader({
   const warnings=useMemo(()=>editedText.trim()?studyWarnings(editedText,activeSlide?.notes??''):[],[editedText,activeSlide?.notes])
   const sessionRecord=manager.active()
 
+  const grants=useRef(new Set<string>()).current
+  const serial=useRef(0)
+  const closed=useRef(false)
+  function release(id:string){
+    grants.delete(id)
+    void fetch('/docs/'+encodeURIComponent(id)+'/release',{method:'POST',headers:authHeaders()}).catch(()=>{})
+  }
+  function invalidate(){
+    abortRef.current?.abort();ocrAbortRef.current?.abort()
+    setAnswer('');setBusy('');setOcrRunning(false);setPageLines([])
+    pdfCanvasRef.current=null
+  }
   async function loadGrant(grantId:string){
+    if(closed.current){release(grantId);return}
+    grants.add(grantId)
+    const id=++serial.current
+    invalidate()
+
     setBusy('Loading document…');setNotice('');setAnswer('')
     try{
-      const res=await fetch(`/docs/${encodeURIComponent(grantId)}/parsed`,{headers:authHeaders()})
+      const res=await fetch(`/docs/${encodeURIComponent(grantId)}/parsed`,{method:'POST',headers:authHeaders()})
       const parsed=await res.json() as ParsedDoc
       if(!res.ok) throw Error((parsed as unknown as {detail?:string}).detail||'Could not open document.')
+      if(id!==serial.current)return
       if(parsed.format==='pdf'){
-        const binRes=await fetch(`/docs/${encodeURIComponent(grantId)}/bytes`,{headers:authHeaders()})
+        const binRes=await fetch(`/docs/${encodeURIComponent(grantId)}/bytes`,{method:'POST',headers:authHeaders()})
         if(!binRes.ok) throw Error('Could not read PDF bytes.')
         const buf=new Uint8Array(await binRes.arrayBuffer())
+        if(id!==serial.current)return
         setPdfBytes(buf)
       }else setPdfBytes(null)
 
-      setDocs(prev=>prev.some(d=>d.grantId===grantId)?prev:[...prev,parsed])
+      const old=manager.list().find(d=>d.sourceId===parsed.sourceId)
+      if(old&&old.grantId!==grantId)release(old.grantId)
+      setDocs(prev=>[...prev.filter(d=>d.sourceId!==parsed.sourceId),parsed])
+      setQuestion('');setSearchQuery('')
       setActiveGrant(grantId)
       const count=parsed.pageCount??parsed.slideCount??0
       const rec=manager.open({
@@ -127,9 +149,9 @@ export function StudyReader({
       if(parsed.warnings?.length) setNotice(parsed.warnings[0])
       else if(parsed.conversionMessage) setNotice(parsed.conversionMessage)
     }catch(err){
-      setNotice(err instanceof Error?err.message:'Document load failed.')
+      if(id===serial.current)setNotice(err instanceof Error?err.message:'Document load failed.')
     }finally{
-      setBusy('')
+      if(id===serial.current)setBusy('')
     }
   }
 
@@ -145,6 +167,7 @@ export function StudyReader({
   }
 
   useEffect(()=>{
+    closed.current=false
     if(initialGrant) void loadGrant(initialGrant)
     const onKey=(e:KeyboardEvent)=>{
       if(e.key==='Escape'&&!voice.status.pendingApproval){
@@ -153,7 +176,7 @@ export function StudyReader({
       }
     }
     window.addEventListener('keydown',onKey,true)
-    return ()=>{window.removeEventListener('keydown',onKey,true);cleanup()}
+    return ()=>{window.removeEventListener('keydown',onKey,true);closed.current=true;serial.current++;cleanup();grants.forEach(release)}
   },[])
 
   function cleanup(){
@@ -164,12 +187,14 @@ export function StudyReader({
 
   function gotoPage(next:number){
     const rec=manager.setPage(next)
-    if(rec) setPage(rec.page)
+    if(rec&&rec.page!==page){
+      invalidate();setPage(rec.page);setSel(null);setEditedText('');setQuestion('');setNotice('')
+    }
   }
 
   function applySelection(text:string,bounds?:DocSelection['bounds'],contextBefore='',contextAfter='',figureCaption?:string){
-    const s=manager.select({text,contextBefore,contextAfter,figureCaption,page,bounds})
-    if(s){setSel(s);setEditedText(s.text)}
+    const s=manager.select({text,contextBefore,contextAfter,figureCaption,page:manager.active()?.page??page,bounds})
+    if(s){abortRef.current?.abort();setBusy("");setAnswer("");setSel(s);setEditedText(s.text)}
   }
 
   function runSearch(q=searchQuery){
@@ -278,7 +303,7 @@ export function StudyReader({
       const cmd=parseReaderCommand(raw)
       if(!cmd)return false
       if(cmd.kind==='closeNotes'){cleanup();close();return true}
-      if(cmd.kind==='openNotes'){return true}
+      if(cmd.kind==='openNotes'){void pickAndOpen();return true}
       if(cmd.kind==='next'){gotoPage(page+1);voice.speakPublic(`${activeDoc?.format==='pdf'?'Page':'Slide'} ${Math.min(pageCount,page+1)}.`);return true}
       if(cmd.kind==='prev'){gotoPage(page-1);voice.speakPublic(`${activeDoc?.format==='pdf'?'Page':'Slide'} ${Math.max(1,page-1)}.`);return true}
       if(cmd.kind==='goto'){gotoPage(cmd.page);voice.speakPublic(`${activeDoc?.format==='pdf'?'Page':'Slide'} ${Math.min(pageCount,cmd.page)}.`);return true}
@@ -374,7 +399,7 @@ export function StudyReader({
             <button className="sr-primary" onClick={()=>void pickAndOpen()}><FileUp size={15}/> Choose PDF / PPTX / PPT</button>
           </div>}
 
-          {activeDoc?.format==='pdf'&&pdfBytes&&<PdfViewer
+          {activeDoc?.format==='pdf'&&pdfBytes&&<PdfViewer key={activeGrant}
             data={pdfBytes}
             page={page}
             zoom={zoom}

@@ -4,107 +4,112 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `COMPLETE (pending owner review & release sign-off)`
+- Independent follow-up through Phase 11. Earlier evidence is historical. See the audit notes below for current limitations.
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
-| 11.01 | 11 | Shared document session with stable source IDs, revision, page/slide, selection bounds, reading position | verified | `src/doc-session.ts`, `tests/phase11.test.mjs` (same-name disambiguation) | pending push |
-| 11.02 | 11 | Native file picker with opaque grants, signature checks, limits, read-only access | verified | `backend/doc_store.py`, `desktop/main.cjs`, `tests/test_phase11_docs.py` | pending push |
-| 11.03 | 11 | Local PDF renderer with packaged worker, selectable text, thumbnails, zoom, fit, rotation, search | verified | `src/pdf-viewer.tsx`, `scripts/prepare_pdf.cjs`, `npm run build` (pdfjs-dist@6.5.438) | pending push |
-| 11.04 | 11 | PPTX parser for slide order, headings, shapes, runs, tables, images, speaker notes | verified | `backend/pptx_reader.py`, `tests/test_phase11_docs.py` | pending push |
-| 11.05 | 11 | Local fidelity fallback for complex slides & legacy PPT guidance | verified | `backend/doc_convert.py` (LibreOffice absent; explicit export guidance) | pending push |
-| 11.06 | 11 | OCR/vision integration for image-only pages & diagrams + symbol correction | verified | `src/study-reader.tsx`, `src/study-checks.ts`, `UNCERTAIN=4/4` | pending push |
-| 11.07 | 11 | Side-by-side reader & tutor, resizable divider, context, bookmarks, undo selection, citations | verified | `src/study-reader.tsx`, `src/study-reader.css`, `tmp/reader-smoke.png` | pending push |
-| 11.08 | 11 | Voice navigation for reader & duplicate expression disambiguation | verified | `src/doc-voice.ts`, `tests/phase11.test.mjs` | pending push |
-| 11.09 | 11 | Normal/Halo/Capsule entry points, gesture scrolling, per-doc history, resource release | verified | `src/reveal.tsx`, `src/capsule.tsx`, `JARVIS_READER_ONLY=1` smoke pass | pending push |
-| 11.10 | 11 | 20 labeled selection fixtures (≥18/20 + uncertainty), Phase 11 closeout & push | verified | `PHASE11_SELECTIONS=20/20 UNCERTAIN=4/4`, 132 Node / 108 Python / 20 OCR | pending push |
-| 12.01 | 12 | Typed tutoring request bound to evidence, course, topic, attempt, question | verified | `src/tutor-model.ts`, `tests/phase12.test.mjs` | pending push |
-| 12.02 | 12 | Connect local tutor to reader & live note; hint/explain/derive/solve/check/simpler/shorter/repeat/similar | verified | `src/tutor-panel.tsx`, `src/study-reader.tsx`, `src/live-study-note.tsx` | pending push |
-| 12.03 | 12 | Constrained arithmetic/algebra, dimensional analysis, SI prefixes, tolerances | verified | `src/engineering-math.ts`, `tests/phase12.test.mjs` | pending push |
-| 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | verified | `src/tutor-panel.tsx`, `src/tutor-model.ts` | pending push |
-| 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | verified | `src/practice-bank.ts` (6 topics), `tests/phase12.test.mjs` | pending push |
-| 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | verified | `src/practice-bank.ts`, `src/tutor-panel.tsx` (edit/delete/export) | pending push |
-| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | verified | `src/practice-bank.ts` (`ExamSession`), `tests/phase12.test.mjs` | pending push |
-| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | verified | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | pending push |
-| 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | pending push |
-| 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | pending push |
-| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | verified | `backend/local_index.py`, `src/memory-panel.tsx` | pending push |
-| 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | verified | SQLite WAL + SHA-256 skip + context-managed close | pending push |
-| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | verified | `chunk_document()` tested (table header + block dedup) | pending push |
-| 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | verified | Lexical `15/15, 5/5`, Hybrid `15/15, 5/5` | pending push |
-| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | verified | `validate_citations()` + `missingEvidence` tests | pending push |
-| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | verified | SQL `course` isolation + `ambiguousSources` | pending push |
-| 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | verified | `backend/personal_memory.py` tested (secret/approval/TTL) | pending push |
-| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | verified | `desktop/main.cjs` DPAPI `memory-store` + reopen test | pending push |
-| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | verified | `src/memory-panel.tsx`, injection sanitized test | pending push |
-| 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | pending push |
-| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | verified | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | pending push |
-| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | verified | `open_service()` + `read_aloud_intent` gate | pending push |
-| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | verified | `LocalContactDirectory`, `parse_spoken_email()`, `parse_phone_number()` | pending push |
-| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | verified | `MessageDraft`, `update_field`, `replace_word`, `undo` | pending push |
-| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | verified | `chat_kind` + never assumes `active_chat` | pending push |
-| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | verified | `AttachmentRef` + pre-send SHA-256 verifier | pending push |
-| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | verified | `MessageDraft.digest()` bound to `ApprovalEngine` | pending push |
-| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | verified | Crash-after-submit `unknown` + idempotency key | pending push |
-| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | verified | `src/messaging-panel.tsx`, body redaction test | pending push |
-| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | verified | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | pending push |
-| 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | verified | `backend/delegation.py`, `/delegation/providers` | pending push |
-| 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | verified | `DelegationManager.prepare()` (verbatim + explicit shorten) | pending push |
-| 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | verified | `redact_secrets()` tested on secret excerpt | pending push |
-| 15.04 | 15 | Review-bound handoffs avoiding sensitive URL query strings; prepared/entered/submitted states | verified | No `?` in destination URL, `ApprovalEngine` gate | pending push |
-| 15.05 | 15 | Response collection / explicit import; untrusted code/proposal boundary | verified | `import_response()` stale-conv guard + `untrusted=True` | pending push |
-| 15.06 | 15 | Isolated project workspace with path/size/archive/symlink protection & diff tree | verified | `SafeProjectWorkspace` zip-slip/symlink/1 MiB tests | pending push |
-| 15.07 | 15 | Approval-bound change set with per-file accept/reject, conflict detection, rollback | verified | SHA-256 conflict + exact rollback tests | pending push |
-| 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | verified | `run_explicit_check()` allowlist (`python`/`node`), `shell=False` | pending push |
-| 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | verified | `LocalPreviewServer` + `EXPENSE_OK` CRUD check | pending push |
-| 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | verified | `tests/test_phase15_delegation.py` | pending push |
-| 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | verified | `src/routines.ts` (`neverPersistConsent`) | pending push |
-| 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | verified | `stripPlatformSuffix()` + 4 routines tested | pending push |
-| 16.03 | 16 | ChatGPT & Claude routines (2 each) | verified | 4 AI routines requiring fresh approval | pending push |
-| 16.04 | 16 | Gmail & WhatsApp routines (2 each) | verified | 4 messaging routines (logged-out/approval guards) | pending push |
-| 16.05 | 16 | File Explorer & VS Code routines (2 each) | verified | 4 file/editor routines (trust + unsaved guards) | pending push |
-| 16.06 | 16 | Google Calendar & Chess.com routines (2 each) | verified | 4 planning/chess routines | pending push |
-| 16.07 | 16 | Common window/app operations with unsaved-work & ambiguous-target protection | verified | `SafeWindowOp` typed union & guards | pending push |
-| 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | verified | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | pending push |
-| 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | verified | `PHASE16_UTTERANCES=130/130` | pending push |
-| 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | verified | `tests/phase16.test.mjs` (`22` routines total) | pending push |
-| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | verified | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | pending push |
-| 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | verified | `5,478` reachable states + hard AI block test | pending push |
-| 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | verified | Gravity, diagonal, forced win & block tests | pending push |
-| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | verified | `PERFT`: d1=20, d2=400, d3=8902, kiwi=48 | pending push |
-| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | verified | `src/game-room.tsx` + `fromFEN`/`toFEN` validation | pending push |
-| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | verified | `src/games/game-worker.ts` (`reqId` cancel guard) | pending push |
-| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | verified | `parseSpokenChessMove` + ambiguity rejection test | pending push |
-| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | verified | Keyboard/click/voice UI isolated from OS shortcuts | pending push |
-| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | verified | `localStorage` save/clocks/stats clear | pending push |
-| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | verified | `tests/phase17.test.mjs` | pending push |
-| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | verified | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | pending push |
-| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | verified | `ContextResolver` tested (unique/ambiguous/missing) | pending push |
-| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | verified | `safeRead` retry + `verify()` → `unknown` test | pending push |
-| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | verified | Token strip + expiry + no duplicate external side effect | pending push |
-| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | verified | `generation` counter + `skipOptional` | pending push |
-| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | verified | `undoLastLocal()` refuses external undo | pending push |
-| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | verified | `whatHappened`/`whatNext`/`clearHistory` redacted | pending push |
-| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | verified | Tested in `tests/phase18.test.mjs` | pending push |
-| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | verified | Tested in `tests/phase18.test.mjs` | pending push |
-| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | verified | `tests/phase18.test.mjs` | pending push |
-| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | verified | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | pending push |
-| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | verified | `CORPUS_CASES=234 FALSE_POSITIVES=0` | pending push |
-| 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | owner test | Simulated journeys pass; real laptop mic/tray pending owner | pending push |
-| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | verified | `PHASE19_SOAK` + `PHASE-12` CPU latencies recorded | pending push |
-| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | verified | Direct deterministic paths + `/api/chat think:false` (4× faster) | pending push |
-| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | verified | 200-cycle soak, `148` Node + `120` Python + `READER` smoke | pending push |
-| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | verified | HMAC tickets, DPAPI, injection sanitize, secret block, no URL leak | pending push |
-| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | verified | `ApprovalEngine` + Phase 14/15/18/19 suites | pending push |
-| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | verified | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | pending push |
-| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | verified | `docs/PHASE-19.md` | pending push |
-| 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | verified | `scripts/build_rc.ps1` (`rc-manifest.json` separated dirs) | pending push |
-| 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | verified | `scripts/build_rc.ps1`, `THIRD-PARTY-NOTICES.md` | pending push |
-| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | verified | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | pending push |
-| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | verified | Preserves `--enable-wake-at-login`, `%APPDATA%\JARVIS` untouched | pending push |
-| 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | verified | `%LOCALAPPDATA%\Jarvis\rc\jarvis-rc-0.1.0` (`65` files, unsigned) | pending push |
-| 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | owner test | Repeatable checklist in `docs/PHASE-20.md` | pending push |
-| 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | verified | `scripts/create_demo_workspace.py` (`%TEMP%\jarvis-demo-workspace`) | pending push |
-| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | verified | `docs/DEMO-SCRIPTS.md` | pending push |
-| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | verified | `README.md`, `THIRD-PARTY-NOTICES.md` | pending push |
-| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | verified | `docs/ANTIGRAVITY-FINAL-HANDOFF.md` | pending push |
+| 11.01 | 11 | Shared document session with stable source IDs, revision, page/slide, selection bounds, reading position | verified | `src/doc-session.ts`, `tests/phase11.test.mjs` (same-name disambiguation) | 2eae7ee |
+| 11.02 | 11 | Native file picker with opaque grants, signature checks, limits, read-only access | verified | `backend/doc_store.py`, `desktop/main.cjs`, `tests/test_phase11_docs.py` | 2eae7ee |
+| 11.03 | 11 | Local PDF renderer with packaged worker, selectable text, thumbnails, zoom, fit, rotation, search | verified | `src/pdf-viewer.tsx`, `scripts/prepare_pdf.cjs`, `npm run build` (pdfjs-dist@6.5.438) | 2eae7ee |
+| 11.04 | 11 | PPTX parser for slide order, headings, shapes, runs, tables, images, speaker notes | verified | `backend/pptx_reader.py`, `tests/test_phase11_docs.py` | 2eae7ee |
+| 11.05 | 11 | Local fidelity fallback for complex slides & legacy PPT guidance | owner test | `backend/doc_convert.py` (LibreOffice absent; explicit export guidance) | 2eae7ee |
+| 11.06 | 11 | OCR/vision integration for image-only pages & diagrams + symbol correction | owner test | `src/study-reader.tsx`, `src/study-checks.ts`, `UNCERTAIN=4/4` | 2eae7ee |
+| 11.07 | 11 | Side-by-side reader & tutor, resizable divider, context, bookmarks, undo selection, citations | verified | `src/study-reader.tsx`, `src/study-reader.css`, `tmp/reader-smoke.png` | 2eae7ee |
+| 11.08 | 11 | Voice navigation for reader & duplicate expression disambiguation | verified | `src/doc-voice.ts`, `tests/phase11.test.mjs` | 2eae7ee |
+| 11.09 | 11 | Normal/Halo/Capsule entry points, gesture scrolling, per-doc history, resource release | owner test | `src/reveal.tsx`, `src/capsule.tsx`, `JARVIS_READER_ONLY=1` smoke pass | 2eae7ee |
+| 11.10 | 11 | 20 labeled selection fixtures (≥18/20 + uncertainty), Phase 11 closeout & push | verified | `PHASE11_SELECTIONS=20/20 UNCERTAIN=4/4`, 132 Node / 108 Python / 20 OCR | 2eae7ee |
+| 12.01 | 12 | Typed tutoring request bound to evidence, course, topic, attempt, question | verified | `src/tutor-model.ts`, `tests/phase12.test.mjs` | 4dbe117 |
+| 12.02 | 12 | Connect local tutor to reader & live note; hint/explain/derive/solve/check/simpler/shorter/repeat/similar | verified | `src/tutor-panel.tsx`, `src/study-reader.tsx`, `src/live-study-note.tsx` | 4dbe117 |
+| 12.03 | 12 | Constrained arithmetic/algebra, dimensional analysis, SI prefixes, tolerances | verified | `src/engineering-math.ts`, `tests/phase12.test.mjs` | 4dbe117 |
+| 12.04 | 12 | Worked-problem view with givens, unknowns, assumptions, substitutions, checked claims | verified | `src/tutor-panel.tsx`, `src/tutor-model.ts` | 4dbe117 |
+| 12.05 | 12 | Practice sets across circuits, calculus, mechanics, thermo, eng math, programming | verified | `src/practice-bank.ts` (6 topics), `tests/phase12.test.mjs` | 4dbe117 |
+| 12.06 | 12 | Chapter summaries, printable formula sheets, flashcards, viva questions with citations | verified | `src/practice-bank.ts`, `src/tutor-panel.tsx` (edit/delete/export) | 4dbe117 |
+| 12.07 | 12 | Timed exams with autosave, pause, resume, submit review, scoring breakdown | verified | `src/practice-bank.ts` (`ExamSession`), `tests/phase12.test.mjs` | 4dbe117 |
+| 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | verified | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | 4dbe117 |
+| 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | 4dbe117 |
+| 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | 4dbe117 |
+| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | verified | `backend/local_index.py`, `src/memory-panel.tsx` | be9fa60 |
+| 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | verified | SQLite WAL + SHA-256 skip + context-managed close | be9fa60 |
+| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | verified | `chunk_document()` tested (table header + block dedup) | be9fa60 |
+| 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | verified | Lexical `15/15, 5/5`, Hybrid `15/15, 5/5` | be9fa60 |
+| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | verified | `validate_citations()` + `missingEvidence` tests | be9fa60 |
+| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | verified | SQL `course` isolation + `ambiguousSources` | be9fa60 |
+| 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | verified | `backend/personal_memory.py` tested (secret/approval/TTL) | be9fa60 |
+| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | verified | `desktop/main.cjs` DPAPI `memory-store` + reopen test | be9fa60 |
+| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | verified | `src/memory-panel.tsx`, injection sanitized test | be9fa60 |
+| 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | be9fa60 |
+| 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | verified | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | 1c7c744 |
+| 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | verified | `open_service()` + `read_aloud_intent` gate | 1c7c744 |
+| 14.03 | 14 | Recipient resolution, local contacts, duplicate names, spelling mode, country codes | verified | `LocalContactDirectory`, `parse_spoken_email()`, `parse_phone_number()` | 1c7c744 |
+| 14.04 | 14 | Multi-turn Gmail draft (To/Cc/Bcc/subject/body/signature), field edits, undo, read-back | verified | `MessageDraft`, `update_field`, `replace_word`, `undo` | 1c7c744 |
+| 14.05 | 14 | WhatsApp chat selection, group vs individual disambiguation, reply target, edit, preview | verified | `chat_kind` + never assumes `active_chat` | 1c7c744 |
+| 14.06 | 14 | Explicit picker attachments with metadata, remove, change detection invalidating review | verified | `AttachmentRef` + pre-send SHA-256 verifier | 1c7c744 |
+| 14.07 | 14 | Expiring single-use review bound to payload & account, both agents, duplicate defense | verified | `MessageDraft.digest()` bound to `ApprovalEngine` | 1c7c744 |
+| 14.08 | 14 | Approved send only with verified visible target; sent/failed/unknown/manual-send states | verified | Crash-after-submit `unknown` + idempotency key | 1c7c744 |
+| 14.09 | 14 | Capsule/Halo/Normal integration, redacted history, stop, recovery, zero private body logs | verified | `src/messaging-panel.tsx`, body redaction test | 1c7c744 |
+| 14.10 | 14 | ≥30 fake-inbox E2E scenarios (zero unauthorized/duplicate sends), Phase 14 closeout & push | verified | 35 scenarios in `tests/test_phase14_messaging.py` (`0.004s`) | 1c7c744 |
+| 15.01 | 15 | Map ChatGPT/Claude handoffs + provider registry with capabilities & availability | verified | `backend/delegation.py`, `/delegation/providers` | 30ccbca |
+| 15.02 | 15 | Literal prompt commands ("Open ChatGPT", "Type this prompt", "Ask Claude", "Use same prompt") | verified | `DelegationManager.prepare()` (verbatim + explicit shorten) | 30ccbca |
+| 15.03 | 15 | Source attachment selection from reader/crops/files with redaction & exact preview | verified | `redact_secrets()` tested on secret excerpt | 30ccbca |
+| 15.04 | 15 | Review-bound handoffs avoiding sensitive URL query strings; prepared/entered/submitted states | verified | No `?` in destination URL, `ApprovalEngine` gate | 30ccbca |
+| 15.05 | 15 | Response collection / explicit import; untrusted code/proposal boundary | verified | `import_response()` stale-conv guard + `untrusted=True` | 30ccbca |
+| 15.06 | 15 | Isolated project workspace with path/size/archive/symlink protection & diff tree | verified | `SafeProjectWorkspace` zip-slip/symlink/1 MiB tests | 30ccbca |
+| 15.07 | 15 | Approval-bound change set with per-file accept/reject, conflict detection, rollback | verified | SHA-256 conflict + exact rollback tests | 30ccbca |
+| 15.08 | 15 | Explicit test runner with visible args, cwd, minimal env, timeouts, safe cancel | verified | `run_explicit_check()` allowlist (`python`/`node`), `shell=False` | 30ccbca |
+| 15.09 | 15 | Local loopback preview, health check, cleanup, synthetic expense tracker demo | verified | `LocalPreviewServer` + `EXPENSE_OK` CRUD check | 30ccbca |
+| 15.10 | 15 | Handoff/failure/rollback suite & expense tracker evidence, Phase 15 closeout & push | verified | `tests/test_phase15_delegation.py` | 30ccbca |
+| 16.01 | 16 | Typed routine engine with preconditions, target check, approvals, postconditions, dry-run | verified | `src/routines.ts` (`neverPersistConsent`) | e4e07ef |
+| 16.02 | 16 | Google Search in Chrome & YouTube routines (2 each) | verified | `stripPlatformSuffix()` + 4 routines tested | e4e07ef |
+| 16.03 | 16 | ChatGPT & Claude routines (2 each) | verified | 4 AI routines requiring fresh approval | e4e07ef |
+| 16.04 | 16 | Gmail & WhatsApp routines (2 each) | verified | 4 messaging routines (logged-out/approval guards) | e4e07ef |
+| 16.05 | 16 | File Explorer & VS Code routines (2 each) | verified | 4 file/editor routines (trust + unsaved guards) | e4e07ef |
+| 16.06 | 16 | Google Calendar & Chess.com routines (2 each) | verified | 4 planning/chess routines | e4e07ef |
+| 16.07 | 16 | Common window/app operations with unsaved-work & ambiguous-target protection | verified | `SafeWindowOp` typed union & guards | e4e07ef |
+| 16.08 | 16 | Voice-searchable routine library + "Start my workday" / "Start my study setup" | verified | `searchLibrary`, `setEnabled`, `toggleFavorite`, `deleteRoutine` | e4e07ef |
+| 16.09 | 16 | Command coverage matrix + ≥100 natural utterances | verified | `PHASE16_UTTERANCES=130/130` | e4e07ef |
+| 16.10 | 16 | Prove 2 routines × 10 apps + failures/recovery, Phase 16 closeout & push | verified | `tests/phase16.test.mjs` (`22` routines total) | e4e07ef |
+| 17.01 | 17 | Offline Game Room UI shell with voice launch, mode/difficulty select, exit | verified | `src/game-room.tsx`, `src/reveal.tsx` (`Games` button) | 51b1e56 |
+| 17.02 | 17 | Tic-tac-toe rules, exhaustive reachable tests, local AI opponent | verified | `5,478` reachable states + hard AI block test | 51b1e56 |
+| 17.03 | 17 | Four-in-a-row gravity rules, forced win/block tests, bounded search AI | verified | Gravity, diagonal, forced win & block tests | 51b1e56 |
+| 17.04 | 17 | Full chess rules engine (checks, pins, castling, en passant, promotion, draws) | verified | `PERFT`: d1=20, d2=400, d3=8902, kiwi=48 | 51b1e56 |
+| 17.05 | 17 | Accessible chessboard with coords, last move, check, history, flip, FEN import/export | verified | `src/game-room.tsx` + `fromFEN`/`toFEN` validation | 51b1e56 |
+| 17.06 | 17 | Off-UI-thread Worker opponents (easy/medium/hard, bounded time, seeded, cancel) | verified | `src/games/game-worker.ts` (`reqId` cancel guard) | 51b1e56 |
+| 17.07 | 17 | Both agents' spoken moves & explanations ("knight from G1 to F3", "castle kingside") | verified | `parseSpokenChessMove` + ambiguity rejection test | 51b1e56 |
+| 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | verified | Keyboard/click/voice UI isolated from OS shortcuts | 51b1e56 |
+| 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | verified | `localStorage` save/clocks/stats clear | 51b1e56 |
+| 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | verified | `tests/phase17.test.mjs` | 51b1e56 |
+| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | verified | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | 0febac6 |
+| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | verified | `ContextResolver` tested (unique/ambiguous/missing) | 0febac6 |
+| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | verified | `safeRead` retry + `verify()` → `unknown` test | 0febac6 |
+| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | verified | Token strip + expiry + no duplicate external side effect | 0febac6 |
+| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | verified | `generation` counter + `skipOptional` | 0febac6 |
+| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | verified | `undoLastLocal()` refuses external undo | 0febac6 |
+| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | verified | `whatHappened`/`whatNext`/`clearHistory` redacted | 0febac6 |
+| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | verified | Tested in `tests/phase18.test.mjs` | 0febac6 |
+| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | verified | Tested in `tests/phase18.test.mjs` | 0febac6 |
+| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | verified | `tests/phase18.test.mjs` | 0febac6 |
+| 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | verified | `src/telemetry.ts` (`TelemetryRing`, bounded retention) | 9bb0c6a |
+| 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | verified | `CORPUS_CASES=234 FALSE_POSITIVES=0` | 9bb0c6a |
+| 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | owner test | Simulated journeys pass; real laptop mic/tray pending owner | 9bb0c6a |
+| 19.04 | 19 | Cold & warm speech-end → STT → first text → first audio → completion (median & p95) | verified | `PHASE19_SOAK` + `PHASE-12` CPU latencies recorded | 9bb0c6a |
+| 19.05 | 19 | Profile & optimize local routing, STT, TTS, buffering & cancellation (before/after) | verified | Direct deterministic paths + `/api/chat think:false` (4× faster) | 9bb0c6a |
+| 19.06 | 19 | Stress Halo, camera, reader, retrieval, live vision, 3D preview + adaptive quality | verified | 200-cycle soak, `148` Node + `120` Python + `READER` smoke | 9bb0c6a |
+| 19.07 | 19 | Full privacy/capture/OCR/cloud/memory/injection/deletion security audit | verified | HMAC tickets, DPAPI, injection sanitize, secret block, no URL leak | 9bb0c6a |
+| 19.08 | 19 | Approval replay, account mismatch, IPC fuzz, offline degradation & zero simulation leaks | verified | `ApprovalEngine` + Phase 14/15/18/19 suites | 9bb0c6a |
+| 19.09 | 19 | Mixed workload soak + reproducible Windows CI workflow (`.github/workflows/ci.yml`) | verified | `tests/phase19-reliability.test.mjs`, `.github/workflows/ci.yml` | 9bb0c6a |
+| 19.10 | 19 | Measured scorecard vs docs/ROADMAP.md, honest targets & gaps, Phase 19 closeout & push | verified | `docs/PHASE-19.md` | 9bb0c6a |
+| 20.01 | 20 | Packaged Windows install layout removing checkout/OneDrive/venv assumptions | verified | `scripts/build_rc.ps1` (`rc-manifest.json` separated dirs) | b487be8 |
+| 20.02 | 20 | Reproducible packaging script (Electron, assets, Python backend, OCR, fonts, licenses) | verified | `scripts/build_rc.ps1`, `THIRD-PARTY-NOTICES.md` | b487be8 |
+| 20.03 | 20 | First-run setup for runtimes & optional models with checksums, disk check, offline fallback | verified | Disk check (`574.36 GB`), `SHA256SUMS.txt`, offline fallback | b487be8 |
+| 20.04 | 20 | Opt-in packaged sign-in startup, tray, single-instance, update & uninstall preserving data | verified | Preserves `--enable-wake-at-login`, `%APPDATA%\JARVIS` untouched | b487be8 |
+| 20.05 | 20 | Windows portable/installer RC artifact, checksums, dependency inventory, license notices | verified | `%LOCALAPPDATA%\Jarvis\rc\jarvis-rc-0.1.0` (`65` files, unsigned) | b487be8 |
+| 20.06 | 20 | Isolated clean-install/restart/offline/uninstall verification (or repeatable checklist) | owner test | Repeatable checklist in `docs/PHASE-20.md` | b487be8 |
+| 20.07 | 20 | One-click isolated demo workspace (fictional contacts, inbox, slides, PDF, project, model, games) | verified | `scripts/create_demo_workspace.py` (`%TEMP%\jarvis-demo-workspace`) | b487be8 |
+| 20.08 | 20 | 90-second showcase & 5-minute walkthrough scripts + verified synthetic demo recording/steps | verified | `docs/DEMO-SCRIPTS.md` | b487be8 |
+| 20.09 | 20 | Complete README with diagrams, commands, benchmarks, tradeoffs, licenses, talking points | verified | `README.md`, `THIRD-PARTY-NOTICES.md` | b487be8 |
+| 20.10 | 20 | Final 100-ID audit, suites, smokes, packaging, `ANTIGRAVITY-FINAL-HANDOFF.md` & push | verified | `docs/ANTIGRAVITY-FINAL-HANDOFF.md` | b487be8 |
+
+
+### Independent follow-up · 11
+
+Fixed forbidden reader requests by using authenticated POST. Reopening identical content preserves source identity while replacing the grant. Changes to the underlying PDF invalidate access. Converted presentations now serve the rendered PDF. The reader smoke opens generated PDF and PPTX fixtures and checks that changing slides clears stale evidence. Complex slide fidelity, real scans and gesture pointing still need owner validation.

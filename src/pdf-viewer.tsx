@@ -71,7 +71,8 @@ export function PdfViewer({
       const availW=Math.max(260,(wrapRef.current?.clientWidth??640)-36)
       const scale=fitWidth?(availW/base.width)*zoom:zoom*1.25
       const dpr=Math.min(window.devicePixelRatio||1,2)
-      const vp=pdfPage.getViewport({scale,rotation})
+      const limit=3400/(Math.max(base.width,base.height)*dpr)
+      const vp=pdfPage.getViewport({scale:Math.min(limit,scale),rotation})
       const canvas=canvasRef.current!
       canvas.width=Math.max(1,Math.floor(vp.width*dpr))
       canvas.height=Math.max(1,Math.floor(vp.height*dpr))

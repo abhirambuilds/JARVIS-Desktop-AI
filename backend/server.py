@@ -360,7 +360,7 @@ async def docs_converter(request: Request):
     return converter_status()
 
 
-@app.get("/docs/{grant_id}/parsed")
+@app.post("/docs/{grant_id}/parsed")
 async def docs_parsed(grant_id: str, request: Request):
     require_local_token(request)
     try:
@@ -369,12 +369,12 @@ async def docs_parsed(grant_id: str, request: Request):
         raise HTTPException(404, str(exc)) from None
 
 
-@app.get("/docs/{grant_id}/bytes")
+@app.post("/docs/{grant_id}/bytes")
 async def docs_bytes(grant_id: str, request: Request):
     require_local_token(request)
     try:
         doc, data = await asyncio.to_thread(doc_store.get_bytes, grant_id)
-        mime = "application/pdf" if doc.ext == ".pdf" else "application/octet-stream"
+        mime = "application/pdf" if doc.ext == ".pdf" or doc.converted else "application/octet-stream"
         return Response(data, media_type=mime, headers={"Cache-Control": "no-store"})
     except (KeyError, FileNotFoundError) as exc:
         raise HTTPException(404, str(exc)) from None

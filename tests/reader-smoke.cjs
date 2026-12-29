@@ -12,7 +12,7 @@ module.exports = async function readerSmoke(win, app, root) {
       if (await ui('Boolean(' + expression + ')')) return
       await wait(100)
     }
-    throw Error(expression + ' timed out')
+    throw Error(expression + ' timed out. '+await ui("document.querySelector('.sr-foot')?.innerText+' '+document.querySelector('.pdfv-err')?.innerText"))
   }
   try {
     await until("document.querySelector('.reader-toggle')")
@@ -32,6 +32,22 @@ module.exports = async function readerSmoke(win, app, root) {
     assert.equal(layout.hasOpen, true)
     assert.equal(layout.hasClose, true)
     assert.equal(layout.hasTutorTabs, true)
+    const python=path.join(process.env.LOCALAPPDATA,'Jarvis/phase01/venv/Scripts/python.exe')
+    await require('node:util').promisify(require('node:child_process').execFile)(python,['tests/reader_fixture.py'],{cwd:root,windowsHide:true})
+    const pick=async name=>{
+      win.readerFixture=path.join(root,'tmp','reader-audit.'+name)
+      await ui("[...document.querySelectorAll('.sr-top-actions button')].find(b=>/open pdf/i.test(b.innerText)).click()")
+    }
+    await pick('pdf')
+    await until("document.querySelector('.pdfv-stage canvas')?.width!==300 && document.querySelector('.pdfv-stage canvas') && document.querySelector('.sr-page b')")
+    await ui("document.querySelector('[aria-label=Next]').click()")
+    await until("document.querySelector('.sr-page b').innerText==='2'")
+    await pick('pptx')
+    await until("document.querySelectorAll('.sr-slide-thumbs button').length===2")
+    await ui("document.querySelector('.sr-slide-view button').click()")
+    await until("document.querySelector('textarea[aria-label]').value.length>0")
+    await ui("document.querySelector('[aria-label=Next]').click()")
+    await until("!document.querySelector('textarea[aria-label]').value")
     await shot('reader-smoke')
 
     // Escape closes Reading Desk
