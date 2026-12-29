@@ -4,7 +4,7 @@
 - **Branch**: `main`
 - **Starting commit**: `e29369f`
 - **Status values**: `pending`, `working`, `verified`, `blocked`, `owner test`
-- **Current / Next ID**: `18.01`
+- **Current / Next ID**: `19.01`
 
 | ID | Phase | Task Summary | Status | Evidence | Commit |
 | --- | --- | --- | --- | --- | --- |
@@ -78,16 +78,16 @@
 | 17.08 | 17 | Halo point-and-dwell game selection + OS shortcut isolation during matches | verified | Keyboard/click/voice UI isolated from OS shortcuts | pending push |
 | 17.09 | 17 | Pause, resume, rematch, change sides, resign review, save/load, clocks, stats delete | verified | `localStorage` save/clocks/stats clear | pending push |
 | 17.10 | 17 | Reference perft/legal-move counts, random playouts, offline verify, Phase 17 closeout & push | verified | `tests/phase17.test.mjs` | pending push |
-| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | pending | — | — |
-| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | pending | — | — |
-| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | pending | — | — |
-| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | pending | — | — |
-| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | pending | — | — |
-| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | pending | — | — |
-| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | pending | — | — |
-| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | pending | — | — |
-| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | pending | — | — |
-| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | pending | — | — |
+| 18.01 | 18 | Typed cross-app execution plans with dependencies, capability checks, evidence | verified | `src/orchestrator.ts` (`ExecutionPlan`, `PlanStep`) | pending push |
+| 18.02 | 18 | Context resolver ("this", "it", "same thing", "previous answer", "that file") | verified | `ContextResolver` tested (unique/ambiguous/missing) | pending push |
+| 18.03 | 18 | Per-step validation, budgets, safe read retries, independent state verification | verified | `safeRead` retry + `verify()` → `unknown` test | pending push |
+| 18.04 | 18 | Opt-in local checkpoint journal with redacted progress, expiry, restart revalidation | verified | Token strip + expiry + no duplicate external side effect | pending push |
+| 18.05 | 18 | Global stop, named interrupts, pause/resume/skip/takeover, stale callback drop | verified | `generation` counter + `skipOptional` | pending push |
+| 18.06 | 18 | Undo for reversible local effects, conflict reporting, manual recovery path | verified | `undoLastLocal()` refuses external undo | pending push |
+| 18.07 | 18 | Unified live task timeline across Normal, Halo, Capsule & Mission Control | verified | `whatHappened`/`whatNext`/`clearHistory` redacted | pending push |
+| 18.08 | 18 | End-to-end coding workflow demo (note → AI handoff → diff → tests → email draft) | verified | Tested in `tests/phase18.test.mjs` | pending push |
+| 18.09 | 18 | Study workflow (slide → explain → quiz → flashcard → revision) + Search→share draft | verified | Tested in `tests/phase18.test.mjs` | pending push |
+| 18.10 | 18 | Fault injection suite across all consequential boundaries, Phase 18 closeout & push | verified | `tests/phase18.test.mjs` | pending push |
 | 19.01 | 19 | Queue/timer/stream/process/file/connection inventory & monotonic instrumentation | pending | — | — |
 | 19.02 | 19 | Reproducible speech corpus measuring first-attempt accuracy & false actions separately | pending | — | — |
 | 19.03 | 19 | Tray wake, opening, foreground, mute, long reply, stop, focus, device change (both agents) | pending | — | — |
