@@ -1,5 +1,5 @@
 // Phase 13 — Local Retrieval Index Manager & Explicit Personal Memory panel.
-import { useEffect, useState } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { Database, Lock, RefreshCw, Search, Shield, Trash2, X } from 'lucide-react'
 import './memory-panel.css'
 
@@ -34,6 +34,7 @@ type MemoryItem = {
 }
 
 type Hit = {
+  docId: string
   chunkId: string
   title: string
   course: string
@@ -52,9 +53,10 @@ function headers(json = false) {
 
 export function MemoryPanel({
   activeDoc,
-  onClose,
+  onClose, onJump,
 }: {
   activeDoc?: { sourceId: string; name: string; pages: Array<{ index: number; text: string }> } | null
+  onJump: (source: string, page: number, text: string) => Promise<boolean>
   onClose: () => void
 }) {
   const [status, setStatus] = useState<IndexStatus | null>(null)
@@ -67,9 +69,11 @@ export function MemoryPanel({
   const [memItems, setMemItems] = useState<MemoryItem[]>([])
   const [note, setNote] = useState('')
 
+  const revision = useRef(0)
+  function clearHits() { revision.current++; setHits([]); setMissingMsg('') }
   async function refresh() {
     const [sr, mr] = await Promise.all([
-      fetch('/index/status', { headers: headers() }),
+      fetch('/index/status', { method: 'POST', headers: headers() }),
       fetch('/memory/recall', { method: 'POST', headers: headers(true), body: '{}' }),
     ])
     if (sr.ok) setStatus(await sr.json())
@@ -79,6 +83,7 @@ export function MemoryPanel({
   useEffect(() => { void refresh() }, [])
 
   async function togglePrivate() {
+    clearHits(); setMemApproved(false)
     const next = !(status?.privateMode ?? false)
     const r = await fetch('/index/private', { method: 'POST', headers: headers(true), body: JSON.stringify({ enabled: next }) })
     if (r.ok) setStatus(await r.json())
@@ -97,13 +102,16 @@ export function MemoryPanel({
   }
 
   async function runSearch() {
+    clearHits()
+    const id = revision.current
     const r = await fetch('/index/search', {
       method: 'POST',
       headers: headers(true),
-      body: JSON.stringify({ query: searchQ, course: course || null, mode: 'hybrid', topK: 5 }),
+      body: JSON.stringify({ query: searchQ, course: course.trim() || "general", mode: 'hybrid', topK: 5 }),
     })
     if (!r.ok) return
     const data = await r.json()
+    if (id !== revision.current) return
     setHits(data.results ?? [])
     setMissingMsg(data.missingEvidence ? 'No strong supporting passage found in the local index.' : (data.ambiguousSources?.length ? `Ambiguous across: ${data.ambiguousSources.join(', ')}` : ''))
   }
@@ -126,6 +134,7 @@ export function MemoryPanel({
   }
 
   async function removeDoc(docId: string) {
+    clearHits()
     await fetch('/index/delete', { method: 'POST', headers: headers(true), body: JSON.stringify({ docId }) })
     await refresh()
   }
@@ -147,10 +156,10 @@ export function MemoryPanel({
         <section className="mem-card">
           <h4>Indexed Sources ({status?.documentCount ?? 0} docs · {status?.chunkCount ?? 0} chunks · {usedMb}/{quotaMb} MB)</h4>
           <div className="mem-row">
-            <input value={course} onChange={e => setCourse(e.target.value)} placeholder="Course tag (e.g. circuits)" />
+            <input value={course} onChange={e => {clearHits(); setCourse(e.target.value)}} placeholder="Course tag (e.g. circuits)" />
             <button disabled={!activeDoc || status?.privateMode} onClick={() => void indexActiveDoc()}>Opt-in index current doc</button>
             <button onClick={() => void fetch('/index/rebuild', { method: 'POST', headers: headers() }).then(refresh)}><RefreshCw size={12} /> Rebuild</button>
-            <button onClick={() => void fetch('/index/clear', { method: 'POST', headers: headers() }).then(refresh)}><Trash2 size={12} /> Clear all</button>
+            <button onClick={() => { if (!window.confirm("Remove all indexed sources across all courses?")) return; clearHits(); void fetch('/index/clear', { method: 'POST', headers: headers() }).then(refresh) }}><Trash2 size={12} /> Clear all</button>
           </div>
           <div className="mem-list">
             {(status?.documents ?? []).map(d => <div key={d.doc_id} className="mem-item">
@@ -165,7 +174,10 @@ export function MemoryPanel({
           </form>
           {missingMsg && <div className="mem-warn">{missingMsg}</div>}
           {hits.map(h => <div key={h.chunkId} className="mem-hit">
-            <b>{h.title} p.{h.page} ({h.score})</b>
+            <button onClick={async () => {
+              if (await onJump(h.docId,h.page,h.text)) onClose()
+              else setNote("Reopen the original file in the reader to view this citation.")
+            }}>{h.title} p.{h.page} ({h.score})</button>
             <p>{h.text.slice(0, 180)}</p>
           </div>)}
         </section>
@@ -173,11 +185,11 @@ export function MemoryPanel({
         <section className="mem-card">
           <h4><Shield size={13} /> Personal Memory (Opt-in · No secrets/transcripts)</h4>
           <div className="mem-row">
-            <input value={memText} onChange={e => setMemText(e.target.value)} placeholder="Remember a preference (e.g. Prefer SI mA units)…" />
+            <input value={memText} onChange={e => {setMemApproved(false); setMemText(e.target.value)}} placeholder="Remember a preference (e.g. Prefer SI mA units)…" />
             <button onClick={() => void remember()}>Remember</button>
           </div>
           <label className="mem-check">
-            <input type="checkbox" checked={memApproved} onChange={e => setMemApproved(e.target.checked)} />
+            <input type="checkbox" disabled={status?.privateMode} checked={memApproved} onChange={e => setMemApproved(e.target.checked)} />
             Approve saving beyond this session (unchecked = session only)
           </label>
           <div className="mem-list">

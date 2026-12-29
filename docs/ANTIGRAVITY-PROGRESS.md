@@ -28,15 +28,15 @@
 | 12.08 | 12 | Revision planner with spaced repetition, mistake review, rescheduling, focus sessions | owner test | `src/practice-bank.ts` (`RevisionPlanner`), Mission Control focus link | 4dbe117 |
 | 12.09 | 12 | Capacitor demo from STUDY-PLAN.md (DC, 10 μF 5→7 V/2 ms = 10 mA, missing Δt, OCR fix) | verified | `CAPACITOR_DEMO_SCENARIOS`, `tests/phase12.test.mjs` | 4dbe117 |
 | 12.10 | 12 | 20 held-out numericals (≥18/20) + 5 incomplete cases, Phase 12 closeout & push | owner test | `eval_phase12_tutor.py`: Run 2 `19/20, 0/5`; Run 3 `16/20, 5/5`; Run 5 `14/20, 5/5` (4B tradeoff documented) | 4dbe117 |
-| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | verified | `backend/local_index.py`, `src/memory-panel.tsx` | be9fa60 |
+| 13.01 | 13 | Opt-in scopes (selection/doc/course/collection/prefs), private mode, quota, inventory | owner test | `backend/local_index.py`, `src/memory-panel.tsx` | be9fa60 |
 | 13.02 | 13 | Local index store with schema versions, migrations, crash-safe updates, fingerprints | verified | SQLite WAL + SHA-256 skip + context-managed close | be9fa60 |
-| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | verified | `chunk_document()` tested (table header + block dedup) | be9fa60 |
+| 13.03 | 13 | Structure-aware chunking keeping equations, tables, figure captions together | owner test | `chunk_document()` tested (table header + block dedup) | be9fa60 |
 | 13.04 | 13 | Local BM25/FTS + optional vector hybrid retrieval, dedupe, diversify, benchmark | verified | Lexical `15/15, 5/5`, Hybrid `15/15, 5/5` | be9fa60 |
-| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | verified | `validate_citations()` + `missingEvidence` tests | be9fa60 |
-| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | verified | SQL `course` isolation + `ambiguousSources` | be9fa60 |
+| 13.05 | 13 | Evidence-grounded answers with clickable citations & missing/conflict admission | owner test | `validate_citations()` + `missingEvidence` tests | be9fa60 |
+| 13.06 | 13 | Follow-ups, references, doc switches, cross-doc compare, course isolation | owner test | SQL `course` isolation + `ambiguousSources` | be9fa60 |
 | 13.07 | 13 | "Remember this", explicit review, preference editor, recall, expiry, "forget this" | verified | `backend/personal_memory.py` tested (secret/approval/TTL) | be9fa60 |
-| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | verified | `desktop/main.cjs` DPAPI `memory-store` + reopen test | be9fa60 |
-| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | verified | `src/memory-panel.tsx`, injection sanitized test | be9fa60 |
+| 13.08 | 13 | User-scoped DPAPI/safeStorage protection, delete & rebuild verified across restart | owner test | `desktop/main.cjs` DPAPI `memory-store` + reopen test | be9fa60 |
+| 13.09 | 13 | Index manager UI, moved-file recovery, prompt-injection defense | owner test | `src/memory-panel.tsx`, injection sanitized test | be9fa60 |
 | 13.10 | 13 | 15 answerable (≥12/15 top-5) + 5 unanswerable (≥4/5), Phase 13 closeout & push | verified | `15/15` & `5/5` lexical+hybrid; 114/114 Python tests | be9fa60 |
 | 14.01 | 14 | Audit approval engine + visible-window adapters for Gmail & WhatsApp (no Gmail API key) | verified | `backend/messaging.py`, reuses `ApprovalEngine` (`usesApiKey=False`) | 1c7c744 |
 | 14.02 | 14 | "Open Gmail"/"Open WhatsApp" read/search/compose/reply/cancel + explicit read-aloud | verified | `open_service()` + `read_aloud_intent` gate | 1c7c744 |
@@ -118,3 +118,7 @@ Fixed forbidden reader requests by using authenticated POST. Reopening identical
 ### Independent follow-up · 12
 
 Solve, Hint and Check use a constrained formula checker for supported single problems. The targeted regression bank is development data, not a blind evaluation of Qwen. Evaluate the model separately using scripts/eval_phase12_tutor.py. The input checks now require symbol review before computing. Try different values, a wrong unit and a missing duration.
+
+### Independent follow-up · 13
+
+Windows now protects saved preferences with user-scoped DPAPI. An unreadable file is preserved. Blank and substring forget requests cannot delete entries. Private mode prevents persistent preference writes. Course changes invalidate results and citations reopen the matching loaded source. The SQLite index remains readable by the Windows account. Verify complex document layout, cross-document answers and moved files manually.

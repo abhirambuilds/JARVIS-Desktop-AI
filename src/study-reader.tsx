@@ -523,6 +523,16 @@ export function StudyReader({
           ?(activeDoc.pages??[]).map(p=>({index:p.index,text:p.text}))
           :(activeDoc.slides??[]).map(s=>({index:s.index,text:`${s.heading}\n${s.text}\n${s.notes}`})),
       }:null}
+      onJump={async (source,target,text)=>{
+        const doc=docs.find(d=>d.sourceId===source)
+        if(!doc)return false
+        if(activeGrant!==doc.grantId)await loadGrant(doc.grantId)
+        if(manager.active()?.sourceId!==source)return false
+        const rec=manager.setPage(target)
+        if(!rec||rec.page!==target)return false
+        invalidate();setPage(target);setQuestion('');applySelection(text)
+        return true
+      }}
       onClose={()=>setMemoryOpen(false)}
     />}
   </div>

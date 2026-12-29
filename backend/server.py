@@ -855,7 +855,7 @@ async def study_ask(request: Request):
     return StreamingResponse(stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
 
-@app.get("/index/status")
+@app.post("/index/status")
 async def index_status(request: Request):
     require_local_token(request)
     return local_index.status()
@@ -923,11 +923,13 @@ async def index_clear(request: Request):
 async def memory_remember(request: Request):
     require_local_token(request)
     body = json.loads(await read_local_body(request, 4096))
+    if local_index.private_mode and body.get("scope") != "session":
+        return {"ok": False, "error": "Private mode allows session preferences only."}
     return personal_memory.remember(
         str(body.get("text", "")),
         category=str(body.get("category", "preference"))[:40],
         scope="session" if body.get("scope") == "session" else "saved",
-        explicit_approval=bool(body.get("explicitApproval", False)),
+        explicit_approval=body.get("explicitApproval") is True,
         ttl_days=int(body["ttlDays"]) if body.get("ttlDays") else None,
     )
 

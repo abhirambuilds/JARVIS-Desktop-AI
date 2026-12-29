@@ -86,6 +86,25 @@ class Phase13RetrievalTests(unittest.TestCase):
         self.assertEqual(res["results"], [])
         self.assertTrue(res["missingEvidence"])
 
+    def test_safe_preferences(self):
+        import sys
+        p = self.db_path.with_suffix(".json")
+        m = PersonalMemoryStore(p)
+        self.assertFalse(m.remember("private", scope="other")["ok"])
+        self.assertFalse(m.remember("private", explicit_approval="false")["ok"])
+        m.remember("Prefer metres", explicit_approval=True)
+        if sys.platform == "win32":
+            self.assertNotIn(b"metres", p.read_bytes())
+        m = PersonalMemoryStore(p)
+        for term in ("", "   ", "Prefer"):
+            self.assertFalse(m.forget(term)["ok"])
+        self.assertEqual(m.recall()[0]["text"], "Prefer metres")
+        self.assertTrue(m.forget("Prefer metres")["ok"])
+        self.assertFalse(PersonalMemoryStore(p).recall())
+        p.write_bytes(b"broken")
+        self.assertFalse(PersonalMemoryStore(p).remember("new", explicit_approval=True)["ok"])
+        self.assertEqual(p.read_bytes(), b"broken")
+
     def test_personal_memory_approval_secrets_expiry_and_forget(self):
         mem_file = Path(self.tmp.name) / "mem.json"
         mem = PersonalMemoryStore(mem_file)

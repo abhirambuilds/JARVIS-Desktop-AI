@@ -41,3 +41,7 @@ No new npm or Python dependencies added (uses Python stdlib `sqlite3` with FTS5)
 1. Open **Notes** → **Memory**. Toggle **Private mode ON/OFF** and verify indexing is blocked while ON.
 2. Open a PDF/PPTX, tag a course (e.g. `circuits`), click **Opt-in index current doc**, search a formula term, then click the trash icon to confirm deletion.
 3. Add a preference with the approval checkbox unchecked (session-only) and checked (saved), test **Forget**, and try entering a dummy secret string like `api_key=sk-test...` to verify it is refused.
+
+### Independent follow-up · 13
+
+Windows now protects saved preferences with user-scoped DPAPI. An unreadable file is preserved. Blank and substring forget requests cannot delete entries. Private mode prevents persistent preference writes. Course changes invalidate results and citations reopen the matching loaded source. The SQLite index remains readable by the Windows account. Verify complex document layout, cross-document answers and moved files manually.

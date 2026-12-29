@@ -7,6 +7,7 @@ Distinguishes transient session notes from explicitly approved saved preferences
 from __future__ import annotations
 
 import json
+import sys
 import re
 import threading
 import time
@@ -23,6 +24,7 @@ class PersonalMemoryStore:
     def __init__(self, path: Path | None = None):
         self._path = Path(path) if path else None
         self._lock = threading.RLock()
+        self._unreadable = False
         self._items: dict[str, dict[str, Any]] = {}
         self._session_only: dict[str, dict[str, Any]] = {}
         if self._path and self._path.is_file():
@@ -32,18 +34,34 @@ class PersonalMemoryStore:
         if not self._path:
             return
         try:
-            raw = json.loads(self._path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                self._items = {k: v for k, v in raw.items() if isinstance(v, dict)}
-        except (OSError, ValueError):
+            data = self._path.read_bytes()
+            protected = data.startswith(b"DPAPI1:")
+            if protected:
+                import win32crypt
+                data = win32crypt.CryptUnprotectData(data[7:], None, None, None, 1)[1]
+            raw = json.loads(data)
+            if not isinstance(raw, dict) or not all(isinstance(v, dict) and "text" in v and "createdAt" in v for v in raw.values()):
+                raise ValueError("Invalid preferences")
+            self._items = raw
+            if sys.platform == "win32" and not protected:
+                self._save()
+        except Exception:
+            # Preserve the original if damaged or protected by a different account.
             self._items = {}
+            self._unreadable = True
 
     def _save(self) -> None:
         if not self._path:
             return
+        if self._unreadable:
+            return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self._items, indent=2), encoding="utf-8")
+        data = json.dumps(self._items).encode()
+        if sys.platform == "win32":
+            import win32crypt
+            data = b"DPAPI1:" + win32crypt.CryptProtectData(data, "JARVIS", None, None, None, 1)
+        tmp.write_bytes(data)
         tmp.replace(self._path)
 
     def remember(
@@ -60,7 +78,9 @@ class PersonalMemoryStore:
             return {"ok": False, "error": "Nothing to remember."}
         if _SECRET_PATTERNS.search(clean):
             return {"ok": False, "error": "Refused to store potential secret, password, or card number."}
-        if scope == "saved" and not explicit_approval:
+        if scope not in ("saved", "session") or (scope == "saved" and self._unreadable):
+            return {"ok": False, "error": "Saved preferences unavailable. Use this session only."}
+        if scope == "saved" and explicit_approval is not True:
             return {"ok": False, "error": "Explicit user review is required before saving personal memory."}
         now = time.time()
         item = {
@@ -103,10 +123,12 @@ class PersonalMemoryStore:
 
     def forget(self, item_id_or_text: str) -> dict[str, Any]:
         needle = item_id_or_text.strip().lower()
+        if not needle:
+            return {"ok": False, "removed": 0}
         removed = 0
         with self._lock:
             for store in (self._items, self._session_only):
-                hits = [k for k, v in store.items() if k == needle or needle in v["text"].lower()]
+                hits = [k for k, v in store.items() if k == needle or needle == v["text"].lower()]
                 for k in hits:
                     del store[k]
                     removed += 1
