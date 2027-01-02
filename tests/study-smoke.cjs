@@ -96,7 +96,7 @@ module.exports = async function studySmoke(win, app, root) {
       const type=async text=>ui("(()=>{const input=document.querySelector('#desktop-command');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(text)+");input.dispatchEvent(new Event('input',{bubbles:true}));input.form.requestSubmit()})()")
       const before=win.getBounds()
       await type('What are the labels in the two boxes on my screen?')
-      const ready="document.querySelector('.lsn-form input')?.disabled===false"
+      const ready="document.querySelector('.lsn-body')?.innerText.trim().length>0 && document.querySelector('.lsn-form input')?.disabled===false"
       await until(ready,95000)
       const answer=await ui("document.querySelector('.lsn-body').innerText")
       console.log('Live note',answer)

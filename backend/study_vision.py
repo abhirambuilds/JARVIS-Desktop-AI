@@ -20,6 +20,7 @@ async def describe(client, image: str) -> str:
         "model": VISION_MODEL,
         "stream": False,
         "keep_alive": "5m",
+        "think": False,
         "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 240},
         "messages": [
             {"role": "system", "content":
