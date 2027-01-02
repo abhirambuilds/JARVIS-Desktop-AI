@@ -171,6 +171,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='openEngLab'){setStudioTab('englab');setStudiosOpen(true);setGuide(false);return}
     if(key==='openLogic'){setStudioTab('logic');setStudiosOpen(true);setGuide(false);return}
     if(key==='openTools'){setStudioTab('tools');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openSpatial'){setStudioTab('spatial');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openDevices'){setStudioTab('devices');setStudiosOpen(true);setGuide(false);return}
     if(key==='closeStudios'){setStudiosOpen(false);return}
     if(key==='screen'){
       setLiveNote(null)

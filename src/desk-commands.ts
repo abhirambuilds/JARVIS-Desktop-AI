@@ -94,6 +94,8 @@ export const deskCommands = {
   openEngLab:['Open engineering lab','open circuit lab','open oscilloscope','engineering laboratory'],
   openLogic:['Open logic studio','open boolean lab','open cpu pipeline','open k map'],
   openTools:['Open windows tools','open daily tools','open clipboard shelf','open contrast sampler'],
+  openSpatial:['Open spatial studio','open architecture diagram','open vector field','spatial creation studio'],
+  openDevices:['Open device hub','open smart room','open room dashboard','device studio'],
   closeStudios:['Close studios','hide studios','close studio hub'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],

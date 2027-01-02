@@ -19,6 +19,8 @@ const ResearchStudio = lazy(() => import('./research/ResearchStudio').then(m => 
 const EngLabStudio = lazy(() => import('./englab/EngLabStudio').then(m => ({default: m.EngLabStudio})))
 const LogicStudio = lazy(() => import('./logic/LogicStudio').then(m => ({default: m.LogicStudio})))
 const DailyToolsStudio = lazy(() => import('./tools/DailyToolsStudio').then(m => ({default: m.DailyToolsStudio})))
+const SpatialStudio = lazy(() => import('./spatial/SpatialStudio').then(m => ({default: m.SpatialStudio})))
+const DevicesStudio = lazy(() => import('./devices/DevicesStudio').then(m => ({default: m.DevicesStudio})))
 
 // Only implemented studios are listed here — zero placeholder/dummy tabs.
 export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
@@ -27,6 +29,8 @@ export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
   {id: 'englab', label: 'Eng Lab'},
   {id: 'logic', label: 'Logic'},
   {id: 'tools', label: 'Tools'},
+  {id: 'spatial', label: 'Spatial'},
+  {id: 'devices', label: 'Devices'},
 ]
 
 export function StudiosHub({
@@ -68,6 +72,8 @@ export function StudiosHub({
           {tab === 'englab' && <EngLabStudio voiceText={voiceText} onNotice={onNotice}/>}
           {tab === 'logic' && <LogicStudio/>}
           {tab === 'tools' && <DailyToolsStudio/>}
+          {tab === 'spatial' && <SpatialStudio/>}
+          {tab === 'devices' && <DevicesStudio/>}
         </Suspense>
       </div>
     </section>
