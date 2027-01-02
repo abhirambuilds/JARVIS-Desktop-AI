@@ -94,14 +94,24 @@ function showFromTray(){
   foreground()
 }
 
-function ensureTray() {
-  if (tray || (smoke && !process.argv.includes('--standby'))) return
+function jarvisIcon(small=false) {
+  // Vite copies public/identity into dist, which also ships in the Windows build.
+  for (const dir of ['dist','public']) {
+    const icon=nativeImage.createFromPath(path.join(root,dir,'identity',small?'jarvis-tray.png':'jarvis.ico'))
+    if (!icon.isEmpty()) return icon
+  }
+  // Keep the tray usable when recovering from an incomplete installation.
   const pixels = Buffer.alloc(32*32*4)
   for(let i=0;i<1024;i++){
     const d=Math.hypot(i%32-15.5,Math.floor(i/32)-15.5)
     if(d<15) pixels.writeUInt32LE(d<5 || d>12 ? 0xff63efff : 0xff071b34,i*4)
   }
-  tray=new Tray(nativeImage.createFromBitmap(pixels,{width:32,height:32}))
+  return nativeImage.createFromBitmap(pixels,{width:32,height:32})
+}
+
+function ensureTray() {
+  if (tray || (smoke && !process.argv.includes('--standby'))) return
+  tray=new Tray(jarvisIcon(true))
   tray.setToolTip('JARVIS · Local wake listener')
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Show JARVIS',click:showFromTray},
@@ -171,6 +181,7 @@ async function start() {
   const avgBootMs = smoke || standby ? DEFAULT_AVG_BOOT_MS : await readAvgBootMs()
   // Open the animated holographic loading screen instantly on normal launch so users never wait on a blank desktop.
   win = new BrowserWindow({
+    icon: jarvisIcon(),
     width: 1370, height: 960, minWidth: 980, minHeight: 680,
     show: !standby && !(smoke && (process.env.JARVIS_VOICE_ONLY || process.env.JARVIS_HALO_ONLY)),
     backgroundColor: '#020814', autoHideMenuBar: true, title: 'JARVIS',

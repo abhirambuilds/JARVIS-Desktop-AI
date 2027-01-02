@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="JARVIS">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2=".68" y2="1">
+      <stop stop-color="#84fcff"/><stop offset=".38" stop-color="#1b637e"/><stop offset=".72" stop-color="#112545"/><stop offset="1" stop-color="#3473cf"/>
+    </linearGradient>
+    <radialGradient id="base" cx=".46" cy=".36" r=".73">
+      <stop stop-color="#113653"/><stop offset=".66" stop-color="#05142e"/><stop offset="1" stop-color="#04081b"/>
+    </radialGradient>
+    <linearGradient id="arc" x1="0" y1=".2" x2="1" y2=".82">
+      <stop stop-color="#2bcce1"/><stop offset=".21" stop-color="#b3fffa"/><stop offset=".57" stop-color="#48f6ff"/><stop offset="1" stop-color="#2661fc"/>
+    </linearGradient>
+    <linearGradient id="arm" x1=".63" y1="0" x2=".3" y2="1">
+      <stop stop-color="#cbffff"/><stop offset=".23" stop-color="#51faff"/><stop offset=".62" stop-color="#00ccea"/><stop offset="1" stop-color="#3973ff"/>
+    </linearGradient>
+    <linearGradient id="crown" x1="0" y1=".5" x2="1" y2=".52">
+      <stop stop-color="#58eaff"/><stop offset=".45" stop-color="#f2ffff"/><stop offset="1" stop-color="#9afffa"/>
+    </linearGradient>
+    <linearGradient id="hook" x1=".1" y1="0" x2=".85" y2="1">
+      <stop stop-color="#cdfeff"/><stop offset=".36" stop-color="#52eaff"/><stop offset="1" stop-color="#2076f5"/>
+    </linearGradient>
+    <radialGradient id="flare">
+      <stop stop-color="#adfffc"/><stop offset=".18" stop-color="#32eefe" stop-opacity=".67"/><stop offset="1" stop-color="#00a4ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="9" y="9" width="494" height="494" rx="116" fill="url(#base)" stroke="url(#rim)" stroke-width="6"/>
+  <circle cx="256" cy="256" r="193" fill="none" stroke="#538bd8" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M79 263C67 130 214 34 337 96C209 54 102 141 94 250Z" fill="url(#arc)"/>
+  <path d="M432 236C449 373 307 479 175 415C303 457 411 370 417 249Z" fill="url(#arc)"/>
+  <circle cx="387" cy="138" r="65" fill="url(#flare)" opacity=".56"/>
+  <circle cx="387" cy="138" r="14" fill="#c9ffff"/>
+  <path d="M379 165L312 310Q279 381 211 381C156 381 119 353 113 303L176 281Q170 319 214 319Q239 319 255 286L291 209Z" fill="url(#arm)"/>
+  <path d="M113 303L176 281Q170 319 214 319Q255 319 294 263L274 303Q244 363 186 366Q125 359 113 303Z" fill="url(#hook)"/>
+  <path d="M113 303L176 281L174 293Z" fill="#e0ffff"/>
+  <path d="M194 165H379L291 226H148Z" fill="url(#crown)"/>
+  <path d="M284 226L379 165L267 263Z" fill="#0072d1" opacity=".74"/>
+  <path d="M194 165H379L202 171L148 226Z" fill="#fff"/>
+</svg>
