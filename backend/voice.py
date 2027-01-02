@@ -72,6 +72,25 @@ CUES = ("Opening WhatsApp.", "Opening ChatGPT.", "Opening Gmail.", "Opening Goog
         "Systems check complete. Microphone active. Local recognition online. Clap detection is enabled.",
         "Systems check complete. Microphone active. Local recognition online. Clap detection is disabled.")
 
+# Append only. Existing disk keys are positional. Never cache dictation, search
+# terms, model responses, contact names or text taken from the screen.
+CUES += ("Closing Notepad.", "Searching YouTube.", "Closing YouTube.",
+         "Opening File Explorer.", "Opening VS Code.", "Opening Settings.",
+         "Opening Google Calendar.", "Opening Chess.com.", "Closing Chrome.",
+         "Closing Claude.", "Closing File Explorer.", "Closing Settings.",
+         "Opening Microsoft Edge.", "Opening Spotify.", "Closing Spotify.",
+         "Minimizing Calculator.", "Restoring Calculator.", "Maximizing Calculator.",
+         "Minimizing Notepad.", "Restoring Notepad.", "Maximizing Notepad.",
+         "Closing that window.", "Closing it now.", "Adjusted.", "Very well.",
+         "Timer paused.", "Timer resumed.", "Timer cancelled.", "Time is up.",
+         "Reminder set.", "Reminder cancelled.", "Stopwatch started.", "Stopwatch paused.",
+         "Stopwatch reset.", "Stopwatch resumed.", "Review the request on screen. Do you approve?")
+CUES += ("Preview only.",) + tuple(
+    f"{greeting} {agent} online and listening."
+    for greeting in ("Good morning.", "Good afternoon.", "Good evening.", "Working late.")
+    for agent in ("Jarvis", "Friday")
+)
+
 
 class VoiceOutput:
     def __init__(self):

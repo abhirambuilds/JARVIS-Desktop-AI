@@ -1,3 +1,4 @@
+import {personalCommand,type PersonalAction} from './personal-tools.ts'
 export const skills = [
   ['show','Open Mission Control',/^(?:open |show |launch )?mission control$/],
   ['close','Close Mission Control',/^(?:close|hide|dismiss) mission control$/],
@@ -11,11 +12,13 @@ export const skills = [
   ['next','Complete next task',/^(?:complete (?:the )?next task|mark (?:the )?(?:next )?task (?:done|complete))$/],
   ['stats','Response times',/^(?:show |check )?(?:response times|voice latency)$/],
 ] as const
-export type Mission = {kind:typeof skills[number][0]} | {kind:'timer';ms:number} | {kind:'add';title:string}
+export type Mission = {kind:typeof skills[number][0]} | {kind:'timer';ms:number} | {kind:'add';title:string} | {kind:'personal';action:PersonalAction}
 
 export function missionCommand(raw:string):Mission|null {
   const text=raw.trim().replace(/[.!?]+$/,'').replace(/^please\s+/i,'').replace(/\s+/g,' ')
   for(const [kind,,pattern] of skills)if(pattern.test(text.toLowerCase()))return {kind}
+  const action=personalCommand(text)
+  if(action)return {kind:'personal',action}
   const task=/^add (?:a )?(?:focus )?task (.+)$/i.exec(text)
   if(task&&task[1].length<=120)return {kind:'add',title:task[1]}
   const timer=/^(?:set|start) (?:a |the )?(?:focus )?(?:timer (?:for )?)?(\d+|one|two|three|four|five|ten|fifteen|twenty five|thirty|forty five|sixty)[ -](seconds?|minutes?|hours?)(?: (?:focus )?timer)?$/i.exec(text)

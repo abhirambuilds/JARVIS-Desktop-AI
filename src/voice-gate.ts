@@ -1,3 +1,5 @@
+import {missionCommand} from './mission.ts'
+
 const frameMs = 20
 const silenceFrames = 13
 const maxFrames = 760
@@ -9,6 +11,15 @@ const noiseWindowFrames = 35
 export interface Utterance {
   pcm: ArrayBuffer
   endedAt: number
+  candidate?: {interrupt:boolean; text:Promise<string | null>}
+}
+
+function encode(frames:Float32Array[], padding=0){
+  const pcm=new Int16Array((frames.length+padding)*frames[0].length)
+  let i=0
+  for(const frame of frames)for(const sample of frame)
+    pcm[i++]=Math.round(Math.min(1,Math.max(-1,sample))*32767)
+  return pcm.buffer
 }
 
 export function normalizeSpeech(text: string) {
@@ -50,7 +61,7 @@ export function address(text: string, listening = false) {
   const signature = speaker === 'jarvis' ? /^systems? check$/.test(normalizeSpeech(command))
     : normalizeSpeech(command) === 'daily briefing'
   const desktop = /^(?:please )?(?:(?:just )?activate|deactivate|show|hide|list|display|what|what[’\x27]s|whats|who|how|when|why|where|tell me|time|date|cam(?:era)?|skip|normal mode|desktop mode|halo (?:desk|mode)|holo (?:desk|mode)|hallow (?:desk|mode)|hello desk|entity mode|commands?|open|launch|close|exit|quit|remove|switch off|shut down|power off|full ?screen|minimize|maximize|restore|switch (?:back )?to|search|go to|sleep|stand ?by|help|status|ask|type|dictate|draft|new|fresh|compose|write|take|capture|click|photo|picture|selfie|scroll|page|copy|paste|cut|undo|redo|save|refresh|reload|zoom|press|hit|find|bookmark|tab|arrow|make|explain|simplify|say|volume|play|pause|next|previous|background mode|mute|toggle mute|retry camera|study screen|study panel|read my screen|what is on my screen|train gestures|gesture practice|practice gestures|calibrate|right hand|left hand|print preview|snap|lock panel|unlock panel|start|stop|be quiet|repeat|cancel|confirm|yes|yeah|yep|ok|okay|sure|no)(?:\s|[.!?]*$)/i.test(command)
-  if (!match[1] && !signature && !desktop && !(listening && command)) return null
+  if (!match[1] && !signature && !desktop && !(listening && command) && !missionCommand(command)) return null
   return {speaker, command}
 }
 
@@ -104,8 +115,16 @@ export class VoiceGate {
   private lastVoiceAt = 0
   private clapCandidate: {at: number; frames: number} | null = null
   private transientUntil = -Infinity
+  private candidate?: Utterance['candidate']
+  private preview?: AbortController
+  private discardPreview(){
+    this.preview?.abort()
+    this.preview=undefined
+    this.candidate=undefined
+  }
 
   reset() {
+    this.discardPreview()
     this.history = []
     this.speech = []
     this.voices = 0
@@ -148,7 +167,9 @@ export class VoiceGate {
   private onSpeech: (clip: Utterance) => void
   private onClap: (at: number) => void
 
-  constructor(onSpeech: (clip: Utterance) => void, onClap: (at: number) => void) {
+  private speculate?: (pcm:ArrayBuffer, interrupt:boolean, signal:AbortSignal)=>Promise<string|null>
+  constructor(onSpeech: (clip: Utterance) => void, onClap: (at: number) => void, speculate?: VoiceGate['speculate']) {
+    this.speculate=speculate
     this.onSpeech = onSpeech
     this.onClap = onClap
   }
@@ -226,6 +247,7 @@ export class VoiceGate {
     } else {
       this.speech.push(frame)
       if (voiced) {
+        this.discardPreview()
         this.lastVoiceAt = now
         this.voices++
         this.silence = 0
@@ -233,6 +255,13 @@ export class VoiceGate {
         this.silence++
       }
       const silenceLimit = interrupt ? 9 : (this.speech.length > 130 ? 21 : this.speech.length > 55 ? 16 : silenceFrames)
+      // Decode during the existing endpoint wait. A resumed word invalidates
+      // the result. No candidate reaches command handling before the endpoint.
+      if(this.speculate && this.silence===6 && this.voices>=8 && this.speech.length<=175){
+        this.preview=new AbortController()
+        const text=this.speculate(encode(this.speech,silenceLimit-6),interrupt,this.preview.signal).catch(()=>null)
+        this.candidate={interrupt,text}
+      }
       if (this.silence >= silenceLimit || this.speech.length >= maxFrames) {
         const frames = this.speech
         const endedAt = this.lastVoiceAt
@@ -240,14 +269,10 @@ export class VoiceGate {
         this.speech = []
         this.voices = 0
         this.silence = 0
-        if (longEnough) {
-          const pcm = new Int16Array(frames.length * frame.length)
-          let index = 0
-          for (const samples of frames) {
-            for (const sample of samples) pcm[index++] = Math.round(Math.min(1, Math.max(-1, sample)) * 32767)
-          }
-          this.onSpeech({pcm: pcm.buffer, endedAt})
-        }
+        const candidate=this.candidate
+        this.candidate=undefined
+        this.preview=undefined
+        if(longEnough)this.onSpeech({pcm:encode(frames),endedAt,candidate})
       }
     }
     this.history.push(frame)

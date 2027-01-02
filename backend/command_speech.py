@@ -102,6 +102,14 @@ def _vad_has_speech(audio):
     from faster_whisper.vad import get_vad_model
     if float(np.max(np.abs(audio))) < 0.003:
         return False
+    # A pitched notification with a changing volume can pass neural VAD.
+    # Reject only sustained, almost single-frequency clips. Keep mixed speech.
+    if len(audio) >= 6400:
+        power = np.abs(np.fft.rfft(audio * np.hanning(len(audio)))) ** 2
+        peak = int(np.argmax(power))
+        width = max(3, round(12 * len(audio) / 16000))
+        if power[max(0, peak-width):peak+width+1].sum() > .992 * power.sum():
+            return False
     padded = np.pad(audio, (0, -len(audio) % 512))
     probabilities = get_vad_model()(padded)
     # Ignore impulses, notification tones, steady fans and room noise.

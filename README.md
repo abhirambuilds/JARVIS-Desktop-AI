@@ -51,6 +51,8 @@ Ask **“Explain the problem on my screen”** for a floating, spoken note. The 
 
 ### Mission Control
 
+**“Jarvis, remind me in ten minutes to check the circuit.”** Manage up to twelve session reminders, record stopwatch laps, reopen numbered tasks and ask for local times around the world. Try **“Friday, response times”** to compare text and speech on your laptop. [Voice upgrades, commands, measurements and project references](docs/VOICE-UPGRADE.md)
+
 Say **“Start a study session”** for a 25-minute focus timer and a checklist. Try “Add task check the circuit,” “Complete next task,” “Pause timer” and “Response times.” Ask **“Convert 72 km/h to m/s”** for an instant local conversion. The timer and checklist live in the current desktop session.
 
 ![Mission Control with local system readings and the study checklist](docs/assets/mission-control.png)

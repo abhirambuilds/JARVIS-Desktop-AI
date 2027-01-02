@@ -565,12 +565,16 @@ async def voice_ready(request: Request, background: BackgroundTasks):
     if not command_input.available:
         await asyncio.to_thread(voice_input.warm)
     if voice_output.installed:
+        # An uncached neutral phrase initializes the model. A cached cue
+        # would leave the first personalized reply paying the startup cost.
         background.add_task(voice_output.render, "Ready.", "jarvis")
         for cue in ("Opening WhatsApp.", "Opening Calculator.", "Closing Calculator.", "Searching Google.", "Cancelled.", "Done."):
             for speaker in ("jarvis", "friday"):
                 if voice_output.cached(cue, speaker):
                     background.add_task(voice_output.render, cue, speaker)
     background.add_task(warm_local)
+    if quick_input and quick_input.model is None:
+        background.add_task(quick_input.warm)
     return {"output": voice_output.installed, "recognizer": voice_input.model_path.name}
 
 
@@ -665,6 +669,41 @@ def quick_command(text):
     return bool(action and action.target and not action.query)
 
 
+def early_command(text, interrupt=False):
+    """Only accept bounded intents from the provisional local decoder."""
+    if not text or is_phantom(text):
+        return False
+    if interrupt:
+        return _is_stop_phrase(text)
+    if re.fullmatch(_WAKE_PREFIX, _normalize_words(text)):
+        return True
+    command = _strip_wake(text)
+    return bool(re.fullmatch(
+        r"(?:show|open|display|list)(?: me)?(?: the)? (?:commands?|menu|guide|routines|notes|game room|mission control)|"
+        r"(?:open|launch) (?:calculator|notepad|whats ?app|google|chrome|youtube|chat ?gpt|gmail|claude)|"
+        r"(?:activate |open )?(?:halo|holo) desk|normal mode|(?:open )?reading desk|"
+        r"(?:what is|what s|whats) (?:today s|the) (?:date|day|time)|what time is it|"
+        r"system check|systems check|daily briefing|time|date|stop(?: speaking| talking)?|be quiet", command))
+
+
+def consensus_query(text):
+    # Longer natural questions and web queries can exceed the short-command
+    # window just by including the wake phrase. Never guess a query or number.
+    command = _strip_wake(text)
+    return bool(re.match(r"^(?:search (?:google|youtube) for|what|why|how|when|where|who) [a-z]", command)
+                and not re.search(r"\d|(?:^| )(?:confirm|send|type|delete|close|open|approve)(?: |$)", command))
+
+
+def query_key(text):
+    # Compare the wake phrase separately. Preserve punctuation inside the
+    # query itself, e.g. C++ and C are different searches.
+    text = text.casefold().strip(" .?!")
+    start = re.search(r"\b(?:search (?:google|youtube) for|what|why|how|when|where|who) ", text)
+    if not start:
+        return "", text
+    return _normalize_words(text[:start.start()]), text[start.start():]
+
+
 @app.post("/voice/recognize")
 async def voice_recognize(request: Request):
     require_local_token(request)
@@ -679,14 +718,25 @@ async def voice_recognize(request: Request):
     if prepared is None:
         return ignored
     hint = request.query_params.get("hint")
+    vocabulary = {"halo": True} if hint == "halo" and len(pcm) <= 32000 * 3 else {}
+    if hint in ("early", "early-stop"):
+        if len(pcm) > 4 * 32000:
+            return ignored
+        candidate = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
+        return {"text": candidate} if early_command(candidate, hint == "early-stop") else ignored
     name_hint = hint == "name"
     first = ""
-    if hint == "stop" or len(pcm) <= 32000 * 4:
+    extended = quick_input is not None and hint in (None, "name") and 32000 * 3.6 < len(pcm) <= 32000 * 6
+    if hint == "stop" or len(pcm) <= 32000 * 4 or extended:
         first = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
-        if not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
+        if (hint == "stop" or len(pcm) <= 32000 * 4) and not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
             return {"text": first}
+    if extended and consensus_query(first) and not is_phantom(first):
+        other = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
+        if not is_phantom(other) and consensus_query(other) and query_key(first) == query_key(other):
+            return {"text": other, "decoder": "consensus"}
     if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
-        fast = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
+        fast = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
         if is_phantom(fast):
             fast = ""
         # If two independent local recognizers agree, skip the large decoder.
@@ -715,7 +765,7 @@ async def voice_recognize(request: Request):
         elif fast and (agree or similar or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
             return {"text": fast}
     async with speech_input_busy:
-        text = repair_transcript(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint))
+        text = repair_transcript(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint, **vocabulary))
     if is_phantom(text):
         return ignored
     if greeting(text) and command_input.available and not greeting(first):

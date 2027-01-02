@@ -51,6 +51,19 @@ module.exports = async function voiceSmoke(win, app, root) {
     await click('Stop reply')
     await click('Enable mic')
     await stage('Standby')
+    if(process.env.JARVIS_QUERY_ONLY){
+      for(const phrase of ['Wake up Friday, search Google for solar energy.', 'Wake up Jarvis, search Google for solar energy.']){
+        await say(phrase)
+        await stage('Speaking')
+        assert.match(await reply(), /Preview only.*solar energy/is)
+        console.log(phrase,await ui("window.fixtureDecoder+' / '+document.querySelector('.voice-timing')?.innerText"))
+        await click('Stop reply')
+        await click('Sleep')
+        await stage('Standby')
+      }
+      app.quit()
+      return
+    }
     if(process.env.JARVIS_DATE_ONLY){
       await click('Talk')
       for(const speaker of ['jarvis','friday']){
@@ -87,6 +100,7 @@ module.exports = async function voiceSmoke(win, app, root) {
     assert.equal(await reply(),undefined)
     await say('What time is it?')
     await stage('Speaking')
+    console.log('Local clock',await ui("document.querySelector('.voice-timing')?.innerText"))
     assert.match(await ui("document.querySelector('.voice-panel').innerText"),/It is \d/)
     await click('Stop reply')
     await stage('Listening for a command')
@@ -107,11 +121,13 @@ module.exports = async function voiceSmoke(win, app, root) {
     await click('Sleep')
     await say('Jarvis, open calculator.')
     await stage('Speaking')
+    console.log('Calculator preview',await ui("document.querySelector('.voice-timing')?.innerText"))
     assert.match(await reply(), /JARVIS.*Preview only.*Calculator/s)
     await click('Stop reply')
     await click('Sleep')
     await say('Wake up Friday, search Google for solar energy.')
     await stage('Speaking')
+    console.log('Search preview',await ui("document.querySelector('.voice-status small')?.innerText+' / '+document.querySelector('.voice-timing')?.innerText"))
     assert.match(await reply(), /FRIDAY.*Preview only.*solar energy/is)
     await click('Stop reply')
     await click('Sleep')

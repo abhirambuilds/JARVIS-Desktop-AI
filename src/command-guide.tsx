@@ -89,6 +89,11 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
 
       {tab==='tasks' && <div className="guide-columns"><div>
         <div className="guide-group">
+          <h3>Local tools · Mission Control</h3>
+          {phrases(['Remind me to stretch in 20 minutes','List reminders','Cancel reminder two','Dismiss reminder','Start stopwatch','Lap','Pause stopwatch','Resume stopwatch','Read stopwatch','Reset stopwatch','List my tasks','Complete task two','Reopen task two','What time is it in London?'])}
+          <p className="guide-note">Reminders last until the app closes. Keep it open to see alerts. Ask to list reminders to hear the labels.</p>
+        </div>
+        <div className="guide-group">
           <h3>Reading, routines and games</h3>
           {phrases(['Open notes','Open messaging','Show routines','Pause routine','Resume routine','Clear history','Start an offline chess game against me','Knight from G1 to F3','Show legal moves','Play four in a row','Column four','Play tic tac toe','Top left','Pause game','Resume game','Close game room'])}
           <p className="guide-note">Select a routine in the library. Stop cancels queued steps. Games run offline.</p>

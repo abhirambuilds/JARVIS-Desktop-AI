@@ -38,7 +38,7 @@ foreach ($item in 'verify_rc.ps1','prepare_speech.py','prepare_voice.py','read_c
 }
 New-Item -ItemType Directory -Path (Join-Path $OutputDir 'docs\assets') | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'docs\assets\hero.svg') -Destination (Join-Path $OutputDir 'docs\assets')
-foreach ($doc in 'PHASE-20.md','ANTIGRAVITY-FINAL-HANDOFF.md') {
+foreach ($doc in 'PHASE-20.md','ANTIGRAVITY-FINAL-HANDOFF.md','VOICE-UPGRADE.md') {
   Copy-Item -LiteralPath (Join-Path $repoRoot ('docs\' + $doc)) -Destination (Join-Path $OutputDir 'docs')
 }
 foreach ($item in 'Start JARVIS.cmd','Setup runtime.cmd','Show demo.cmd') {

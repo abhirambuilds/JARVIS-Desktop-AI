@@ -185,7 +185,7 @@ class Speech:
             segments, _ = self.model.transcribe(np.zeros(1600, np.float32), language="en", beam_size=1)
             list(segments)
 
-    def recognize_audio(self, audio, name_hint=False):
+    def recognize_audio(self, audio, name_hint=False, *, halo=False):
         with self.lock:
             self._load()
             # Whisper can echo its entire vocabulary hint on a short name plus clap.
@@ -198,6 +198,10 @@ class Speech:
                     "Gmail, ChatGPT, Claude, Gemini, Spotify, Close, Minimize, Maximize, Restore, Search Google, "
                     "Search YouTube, Volume up, Volume down."
                 )
+            if halo and not name_hint:
+                hint = ("Air mouse, Air canvas, Air keyboard, Air calculator, Air synth, Radial menu, "
+                        "Presentation mode, Physics sandbox, Gesture macros, Media gestures, "
+                        "Window gestures, Model gestures, Desk gestures, Camera off, Jarvis, Friday, Stop.")
             for vocabulary in (hint, None):
                 segments, _ = self.model.transcribe(audio, language="en", beam_size=3 if name_hint else 1,
                                                     temperature=0, condition_on_previous_text=False,

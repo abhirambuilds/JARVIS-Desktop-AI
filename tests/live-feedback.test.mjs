@@ -96,7 +96,9 @@ test('ModelDesk rotation no longer resets simulation state and voice.ts uses rol
   assert.match(modelDesk, /Turntable/)
 
   const voice = fs.readFileSync(path.resolve('src/voice.ts'), 'utf8')
-  assert.match(voice, /queued:Array<\{blob:Blob;env:WavEnvelope\|null;spokenText:string\}>=\[\]/)
+  assert.match(voice, /await this\.playout\.enqueue\(blob,request\.signal/)
+  assert.match(voice, /rendering \|\| this\.playout\.size>=3/)
+  assert.match(voice, /this\.playout\.stop\(\)/)
   assert.match(voice, /rewriteLastReply\('shorter'/)
   assert.match(voice, /rewriteLastReply\('simpler'/)
   assert.match(voice, /I did not catch that confirmation/)

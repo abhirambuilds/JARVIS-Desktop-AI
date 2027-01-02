@@ -74,6 +74,10 @@ export class TaskFlow {
     this.reviewValid=false
   }
 
+  collectingDraft(){
+    return !!this.draft && Date.now()<=this.expires
+  }
+
   editorActive(){
     return !this.draft && this.previous.toLowerCase()==='notepad' && Date.now()<=this.expires
   }

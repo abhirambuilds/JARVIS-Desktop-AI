@@ -3,6 +3,7 @@ import {Activity,Check,ChevronRight,Clock3,Pause,Play,Plus,Radio,Square,X} from 
 import {duration,FocusClock,percentile,type Mission} from './mission'
 import type {VoiceController,VoiceStatus} from './voice'
 import './mission.css'
+import {PersonalTools,elapsed,type PersonalAction} from './personal-tools'
 
 type Vitals={cpu:number;ram:number;battery:number|null;plugged:boolean|null}
 type Task={title:string;done:boolean}
@@ -31,6 +32,30 @@ export function useMission(status:VoiceStatus,voice:{current:VoiceController|nul
   const [times,setTimes]=useState<number[]>([]),[audio,setAudio]=useState<number[]>([])
   const [now,setNow]=useState(Date.now)
   const clock=useRef(new FocusClock()).current
+  const personal=useRef(new PersonalTools()).current
+  const [revision,refresh]=useState(0)
+  function runTool(action:PersonalAction){
+    const result=personal.run(action,Date.now())
+    setNote(result);setNow(Date.now());refresh(v=>v+1)
+    return result
+  }
+  useEffect(()=>{
+    if(!personal.reminders.length&&!(open&&personal.running))return
+    const tick=window.setInterval(()=>{
+      const at=Date.now()
+      const due=personal.due(at).filter(r=>!r.announced)
+      if(open||due.length)setNow(at)
+      const v=voice.current
+      if(!due.length||!v||v.status.pendingApproval)return
+      if(v.status.stage==='listening'&&v.status.output&&document.hasFocus()){
+        // Never dictate a private label automatically.
+        v.speakPublic('A reminder is due. Check Mission Control.')
+      }else if(v.status.mic&&['processing','speaking'].includes(v.status.stage))return
+      for(const item of due)item.announced=true
+      setNote('Reminder due. Check your list.')
+    },500)
+    return ()=>clearInterval(tick)
+  },[revision,open,personal,voice])
   const left=clock.left(now)
   const [active,setActive]=useState(false)
   useEffect(()=>{const ms=status.latency;if(ms!=null)setTimes(prev=>[...prev.slice(-19),ms])},[status.latency])
@@ -63,6 +88,18 @@ export function useMission(status:VoiceStatus,voice:{current:VoiceController|nul
   function toggle(i:number){setTasks(all=>all.map((t,j)=>i===j?{...t,done:!t.done}:t))}
   async function run(action:Mission){
     const kind=action.kind
+    if(action.kind==='personal'){
+      const a=action.action
+      if(a.kind==='tasksList')return tasks.map((t,i)=>t.done?'':(i+1)+'. '+t.title).filter(Boolean).join('. ')||'No open tasks.'
+      if(a.kind==='taskCount')return tasks.filter(t=>!t.done).length+' tasks remaining.'
+      if(a.kind==='completeTask'||a.kind==='reopenTask'){
+        if(!tasks[a.index-1])return 'No task with that number.'
+        const done=a.kind==='completeTask'
+        setTasks(all=>all.map((t,i)=>i===a.index-1?{...t,done}:t))
+        return 'Task '+a.index+(done?' completed.':' reopened.')
+      }
+      return runTool(a)
+    }
     if(kind==='close'){setOpen(false);return 'Mission Control closed.'}
     if(kind==='show'){reveal();return 'Mission Control ready.'}
     if(kind==='stats'){
@@ -124,9 +161,23 @@ export function useMission(status:VoiceStatus,voice:{current:VoiceController|nul
         {!tasks.length&&<p>Start a session for a guided checklist, or add your own tasks. Say “Complete next task” as you go.</p>}</div>
         <div className="mc-plan">{plan.map(p=><small key={p}><Check/>{p}</small>)}</div>
       </section></div>
+      <section className="mc-personal" aria-label="Session reminders and stopwatch">
+        <div><strong>Stopwatch · {elapsed(personal.time(now))}</strong>
+          <button onClick={()=>runTool({kind:'stopwatch',verb:personal.running?'pause':'start'})}>{personal.running?'Pause watch':personal.time(now)?'Resume watch':'Start watch'}</button>
+          <button disabled={!personal.running} onClick={()=>runTool({kind:'stopwatch',verb:'lap'})}>Lap</button>
+          <button onClick={()=>runTool({kind:'stopwatch',verb:'reset'})}>Reset watch</button>
+        </div>
+        {!!personal.laps.length&&<small>{personal.laps.map((v,i)=>'L'+(i+1)+' '+(v/1000).toFixed(1)+'s').join(' · ')}</small>}
+        <small>Session reminders · Say “Remind me to stretch in 20 minutes”</small>
+        {personal.reminders.map(r=><div key={r.id}>
+          <span>{r.id}. {r.title} · {r.due<=now?'Due':duration(r.due-now)}</span>
+          <button onClick={()=>runTool({kind:'cancelReminder',index:r.id})}>{r.due<=now?'Dismiss':'Cancel'}</button>
+        </div>)}
+      </section>
       <div className="mc-traces"><Activity/><Trace title="First response" values={times}/><Trace title="Speech onset" values={audio}/></div>
       <footer role="status"><button onClick={()=>{voice.current?.telemetry.clear();setTimes([]);setAudio([])}}>Clear timings</button><ChevronRight/>{note}</footer>
     </div>
   </div>
-  return {board,run,reveal,close:()=>setOpen(false),open,clockText:clock.total?duration(left):''}
+  const notice=!open&&!status.pendingApproval&&personal.due(now).length>0
+  return {board:<>{board}{notice&&<button className="mc-due" onClick={reveal}>Reminder due · View</button>}</>,run,reveal,close:()=>setOpen(false),open,clockText:clock.total?duration(left):''}
 }

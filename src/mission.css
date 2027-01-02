@@ -47,5 +47,11 @@
 .mc-trace i{background:#6aceff;flex:1;border-radius:2px}
 .mc-trace:last-child i{background:#bbafff}
 .mc-trace small{grid-column:1/-1}
+.mc-personal{border-block:1px solid var(--line);padding:12px 22px;display:grid;gap:8px}
+.mc-personal>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mc-personal strong,.mc-personal span{margin-right:auto;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mc-personal small{color:#9cbfd3}
+.mc-personal button,.mc-due{border:1px solid #65c9da55;background:#08293e;color:#afffea;border-radius:8px;font-size:12px;cursor:pointer;padding:6px 10px}
+.mc-due{position:fixed;bottom:16px;right:24px;z-index:98;box-shadow:0 0 18px #3be6d63b}
 .mc footer{color:var(--teal);background:#08324380}
 @media(max-width:670px){.mc-grid{display:block}.mc-metrics,.mc-traces{flex-wrap:wrap}.mc-traces>svg,.mc header small{display:none}.mc-metrics div,.mc-trace{min-width:130px}.mc-tasks{border-top:1px solid var(--line)}}

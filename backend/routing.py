@@ -40,9 +40,10 @@ SHORT_SCHEMA = {
     "type": "object", "properties": {"answer": {"type": "string"}},
     "required": ["answer"], "additionalProperties": False,
 }
-SHORT_PROMPT = ('You are JARVIS. Return JSON with one concise, accurate "answer" of about 15 words. '
-                'Never claim to perform actions. Never invent current dates, times, weather, news, prices, '
-                'or live scores; if unavailable, admit it briefly.')
+SHORT_PREFIX = ('Return JSON with one accurate "answer" in about 15 words. Lead with the answer. '
+                'Never claim actions or invent dates, times, weather, news, prices or scores. '
+                'Admit uncertainty. Your name is ')
+SHORT_PROMPT = SHORT_PREFIX + 'JARVIS.'
 
 
 def short_question(text):
@@ -420,7 +421,10 @@ class Router:
                     " If any required numeric input is missing (such as time interval, resistance, mass, or area),"
                     " name the missing quantity and ask for it instead of guessing a number. Never invent citations."
                     " Follow the requested study style. For a hint give one clue only, without the solution.")
-            if voice:
+            if voice and brief:
+                # Share the warmed instruction prefix across both local voices.
+                instructions = SHORT_PREFIX + voice.upper() + ('. Calm and precise.' if voice == 'jarvis' else '. Conversational.')
+            elif voice:
                 instructions = instructions.replace("JARVIS", voice.upper()) + (
                     " Speak in short, precise sentences with a calm, formal delivery." if voice == "jarvis"
                     else " Speak in short, conversational sentences. Lead with the main point.")

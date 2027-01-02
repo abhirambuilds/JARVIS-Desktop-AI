@@ -4,7 +4,9 @@ module.exports = async function simulateInput(ui) {
       window.fetch = async (url, init) => {
         const response = await fetchLocal(url, init)
         if (String(url).startsWith('/voice/recognize')) {
-          window.lastFixture = (await response.clone().json()).text
+          const result = await response.clone().json()
+          window.lastFixture = result.text
+          window.fixtureDecoder = result.decoder || 'standard'
         }
         return response
       }

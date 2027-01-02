@@ -21,6 +21,7 @@ import {TaskFlow} from './tasks'
 import {deskAction, type DeskAction} from './desk-commands'
 import {localRequest, routingApi, type RouteResult} from './routing'
 import {sfx} from './sfx'
+import {VoicePlayout} from './voice-playout'
 
 export type VoiceStage = 'off' | 'starting' | 'standby' | 'listening' | 'processing' | 'speaking'
 export interface VoiceStatus {
@@ -49,54 +50,6 @@ export const initialVoice: VoiceStatus = {
   stage: 'off', mic: false, clap: false, sfxEnabled: true, speaker: 'jarvis', heard: '', reply: '', error: '', output: true,
   inputDetected: false, deviceName: '', selectedInput: '', inputs: [], wakeStatus: '',
   previewActions: false, pendingApproval: null, interrupted: false,
-}
-
-type WavEnvelope = {values: Float32Array; stepSec: number}
-
-async function computeWavEnvelope(blob: Blob): Promise<WavEnvelope | null> {
-  try {
-    const buf = await blob.arrayBuffer()
-    if (buf.byteLength < 44) return null
-    const view = new DataView(buf)
-    // Walk RIFF chunks safely to locate fmt and data.
-    let rate = 16000
-    let offset = 12
-    let dataStart = -1
-    let dataLen = 0
-    while (offset + 8 <= buf.byteLength) {
-      const id = String.fromCharCode(
-        view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3),
-      )
-      const size = view.getUint32(offset + 4, true)
-      if (id === 'fmt ' && size >= 16 && offset + 24 <= buf.byteLength) {
-        rate = view.getUint32(offset + 12, true) || 16000
-      } else if (id === 'data') {
-        dataStart = offset + 8
-        dataLen = Math.min(size, buf.byteLength - dataStart)
-        break
-      }
-      offset += 8 + size + (size & 1)
-    }
-    if (dataStart < 0 || dataLen < 4) return null
-    const stepSamples = Math.max(160, Math.round(rate * 0.02))
-    const totalSamples = Math.floor(dataLen / 2)
-    const buckets = Math.max(1, Math.ceil(totalSamples / stepSamples))
-    const values = new Float32Array(buckets)
-    for (let b = 0; b < buckets; b++) {
-      const start = b * stepSamples
-      const end = Math.min(totalSamples, start + stepSamples)
-      let sum = 0
-      for (let i = start; i < end; i++) {
-        const s = view.getInt16(dataStart + i * 2, true) / 32768
-        sum += s * s
-      }
-      const rms = Math.sqrt(sum / Math.max(1, end - start))
-      values[b] = Math.min(1, Math.pow(rms * 4.2, 0.8))
-    }
-    return {values, stepSec: stepSamples / rate}
-  } catch {
-    return null
-  }
 }
 
 function localReply(words: string, rawText: string, status: VoiceStatus) {
@@ -161,9 +114,7 @@ export class VoiceController {
   private speechEnd = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
-  private player: HTMLAudioElement | null = null
-  private audioUrl: string | null = null
-  private levelRaf = 0
+  private playout=new VoicePlayout()
   private timer = 0
   private nameEndedAt = -Infinity
   private lastClapAt = -Infinity
@@ -171,7 +122,33 @@ export class VoiceController {
   private pending: Utterance[] = []
   private clapSpeaker: Speaker | null = null
   private clapTimer = 0
-  private gate = new VoiceGate(clip => { void this.onSpeech(clip) }, at => this.onClap(at))
+  private gate = new VoiceGate(clip => { void this.onSpeech(clip) }, at => this.onClap(at),
+    async (pcm,interrupt,signal)=>{
+      if(!this.status.mic||this.setup||this.status.pendingApproval||this.tasks.collectingDraft()||this.recognition||this.interrupt)return null
+      const res=await requestVoice(interrupt?'recognize?hint=early-stop':'recognize?hint=early',
+        pcm,'application/octet-stream',signal)
+      return (await res.json()).text||null
+    })
+
+  private async decode(clip:Utterance,path:string,signal:AbortSignal){
+    const start=performance.now()
+    const candidate=clip.candidate
+    if(candidate && candidate.interrupt===(path==='recognize?hint=stop') && !this.status.pendingApproval && !this.tasks.collectingDraft()){
+      // Bound the extra wait if the quick recognizer is cold or busy.
+      let timer:ReturnType<typeof setTimeout>|undefined
+      const early=await Promise.race([candidate.text,new Promise<null>(resolve=>{
+        timer=setTimeout(()=>resolve(null),55)
+      })]).finally(()=>clearTimeout(timer))
+      if(early&&!signal.aborted&&!this.status.pendingApproval&&!this.tasks.collectingDraft()){
+        this.telemetry.record('early-recognition',performance.now()-start)
+        return {text:early,ignored:false}
+      }
+    }
+    const res=await requestVoice(path,clip.pcm,'application/octet-stream',signal)
+    const result=await res.json() as {text:string;ignored?:boolean}
+    this.telemetry.record('full-recognition',performance.now()-start)
+    return result
+  }
 
   constructor(private changed: (status: VoiceStatus) => void,
               private signal: (level: number, voiced: boolean) => void = () => {},
@@ -271,8 +248,7 @@ export class VoiceController {
     const request = new AbortController()
     this.interrupt=request
     try {
-      const res=await requestVoice('recognize?hint=stop',clip.pcm,'application/octet-stream',request.signal)
-      const {text,ignored}=await res.json() as {text:string;ignored?:boolean}
+      const {text,ignored}=await this.decode(clip,'recognize?hint=stop',request.signal)
       if(request.signal.aborted) return
       if(ignored || !text){
         if(ignored)this.gate.observeNoise(clip.pcm)
@@ -567,9 +543,10 @@ export class VoiceController {
       this.patch({stage:'processing'})
     }
     try {
-      const path = stage === 'listening' ? 'recognize' : 'recognize?hint=name'
-      const response = await requestVoice(path, clip.pcm, 'application/octet-stream', request.signal)
-      const {text,ignored} = await response.json() as {text:string;ignored?:boolean}
+      const protectedTurn=this.status.pendingApproval||this.tasks.collectingDraft()
+      const path = stage === 'standby' ? 'recognize?hint=name' : protectedTurn ? 'recognize?hint=draft'
+        : this.cameraToolsActive ? 'recognize?hint=halo' : 'recognize'
+      const {text,ignored} = await this.decode(clip,path,request.signal)
       if (request.signal.aborted || this.recognition !== request) return
       this.recognition = null
       if (ignored) {
@@ -922,7 +899,7 @@ export class VoiceController {
         return
       }
     }
-    const local=missionCommand(text)
+    const local=this.tasks.collectingDraft()?null:missionCommand(text)
     if(local&&this.onMission&&!this.status.pendingApproval){
       const msg=await this.onMission(local)
       this.logStep('done','Mission control updated')
@@ -1149,7 +1126,7 @@ export class VoiceController {
         } else {
           const success = action.kind==='launch' && /^(Opening |Closing |Minimizing |Maximizing |Restoring |Searching )| is in front\.$/.test(message)
           this.cue(success ? (action.verb === 'open' || action.verb === 'search' ? 'launch' : 'command') : action.kind === 'clarify' ? 'command' : 'error')
-          const cached = /^(Opening|Closing) (WhatsApp|ChatGPT|Gmail|Google|Calculator)\.$|^Opening (Notepad|Chrome|YouTube|Claude)\.$|^Searching Google\.$/.test(message)
+          const cached = /^(Opening|Closing|Minimizing|Restoring|Maximizing|Searching) (WhatsApp|ChatGPT|Gmail|Google|Calculator|Notepad|Chrome|YouTube|Claude|Google Calendar|VS Code|File Explorer|Settings|Spotify|Chess\.com)\.$/.test(message)
           let spokenAck = action.kind==='input' || (action.kind==='batch' && !action.review) ? 'Done.' : message
           if (success && !cached && action.target && action.verb) {
             spokenAck = this.acks.pick(this.status.speaker, action.verb, action.target)
@@ -1235,8 +1212,7 @@ export class VoiceController {
     stream(spoken,true)
   }
 
-  // Rolling clause/sentence streaming with up to 2 pre-rendered audio blobs queued ahead.
-  // Prevents the 5-6 word pause and eliminates gaps between sentences while cancelling cleanly on stop.
+  // With enough synthesis throughput, schedule up to two phrases ahead of playback.
   private speechStream(readBack=false) {
     clearTimeout(this.timer)
     this.stopPlayback()
@@ -1247,10 +1223,22 @@ export class VoiceController {
     let emitted = ''
     let finished = false
     let rendering = false
-    const queued:Array<{blob:Blob;env:WavEnvelope|null;spokenText:string}>=[]
+    let firstAudio=true
     const phrases:string[]=[]
     const pushLong=(segment:string)=>{
       let rem=formatForSpeech(segment.trim())
+      // Announce that no action was taken before speaking any dynamic preview details.
+      if(firstAudio&&!rendering&&!phrases.length&&rem.startsWith('Preview only. ')){
+        phrases.push('Preview only.')
+        rem=rem.slice('Preview only. '.length).trimStart()
+      }
+      if(firstAudio&&!rendering&&!phrases.length&&rem.length>64){
+        const first=speechPrefix(rem,true)
+        if(first&&first.trim().length>=15&&first.length<=64&&rem.length-first.length>=12){
+          phrases.push(first.trim())
+          rem=rem.slice(first.length).trimStart()
+        }
+      }
       while(rem.length>118){
         const punct=Math.max(rem.lastIndexOf('. ',112),rem.lastIndexOf('! ',112),rem.lastIndexOf('? ',112),rem.lastIndexOf('; ',112))
         const space=rem.lastIndexOf(' ',112)
@@ -1277,54 +1265,10 @@ export class VoiceController {
     const pump=async()=>{
       if(request.signal.aborted || this.synthesis!==request)return
       if(!this.status.output){finish('Offline voices are missing. Run Setup.cmd.');return}
-      if(!this.player && queued.length){
-        const currentClip=queued.shift()!
-        this.activeSpoken=(this.activeSpoken+' '+currentClip.spokenText).trim().slice(-500)
-        this.audioUrl=URL.createObjectURL(currentClip.blob)
-        const player=new Audio(this.audioUrl)
-        this.player=player
-        const tickLevel=()=>{
-          if(this.player!==player || player.paused || player.ended){
-            this.onVoiceLevel(0)
-            return
-          }
-          let lvl=0
-          if(currentClip.env){
-            const idx=Math.floor(player.currentTime/currentClip.env.stepSec)
-            lvl=currentClip.env.values[idx] ?? 0
-          } else {
-            // Smooth fallback pulse if WAV header couldn't be read.
-            lvl=0.38+0.28*Math.sin(performance.now()*0.019)
-          }
-          this.onVoiceLevel(lvl)
-          this.levelRaf=requestAnimationFrame(tickLevel)
-        }
-        player.onplaying=()=>{
-          if(this.player!==player)return
-          const audioLatency=this.speechEnd ? Math.round(performance.now()-this.speechEnd) : undefined
-          if(audioLatency!=null)this.telemetry.record('voice-audio',audioLatency)
-          this.speechEnd=0
-          cancelAnimationFrame(this.levelRaf)
-          this.levelRaf=requestAnimationFrame(tickLevel)
-          this.patch({stage:'speaking',...(audioLatency ? {audioLatency} : {})})
-        }
-        player.onended=()=>{
-          if(this.player!==player)return
-          cancelAnimationFrame(this.levelRaf)
-          this.onVoiceLevel(0)
-          if(this.audioUrl)URL.revokeObjectURL(this.audioUrl)
-          this.audioUrl=null
-          this.player=null
-          void pump()
-        }
-        player.onerror=()=>finish('Voice playback failed.')
-        void player.play().catch(()=>finish('Voice playback failed.'))
-      }
-      // Keep up to 2 rendered clips ready ahead of playback so sentences flow seamlessly without gaps.
-      if(rendering || queued.length>=2)return
+      if(rendering || this.playout.size>=3)return
       const text=phrases.shift()
       if(!text){
-        if(finished && !this.player && !queued.length)finish()
+        if(finished && !this.playout.size)finish()
         return
       }
       rendering=true
@@ -1334,9 +1278,16 @@ export class VoiceController {
         if(request.signal.aborted)return
         const blob=await response.blob()
         if(request.signal.aborted)return
-        const env=await computeWavEnvelope(blob)
+        await this.playout.enqueue(blob,request.signal,()=>{
+          this.activeSpoken=(this.activeSpoken+' '+spokenText).trim().slice(-500)
+          if(!firstAudio)return
+          firstAudio=false
+          const audioLatency=this.speechEnd ? Math.round(performance.now()-this.speechEnd) : undefined
+          if(audioLatency!=null)this.telemetry.record('voice-audio',audioLatency)
+          this.speechEnd=0
+          this.patch({stage:'speaking',...(audioLatency!=null ? {audioLatency} : {})})
+        },level=>this.onVoiceLevel(level),()=>void pump())
         if(request.signal.aborted)return
-        queued.push({blob,env,spokenText})
         rendering=false
         void pump()
       } catch(error){
@@ -1363,8 +1314,7 @@ export class VoiceController {
         if(remaining.trim())pushLong(remaining.trim())
         finished=true
       } else {
-        // Rolling emission: flush chunk 1 fast (sentence/clause or 6-8 words), then emit each
-        // completed sentence/clause continuously while Qwen is still generating!
+        // Only emit stable prefixes while the local model is still generating.
         let guard=0
         while(guard++<6 && remaining.length>0){
           const part=speechPrefix(remaining, !emitted)
@@ -1392,8 +1342,7 @@ export class VoiceController {
   }
 
   private stopPlayback() {
-    cancelAnimationFrame(this.levelRaf)
-    this.levelRaf = 0
+    this.playout.stop()
     this.onVoiceLevel(0)
     this.synthesis?.abort()
     this.synthesis = null
@@ -1402,18 +1351,11 @@ export class VoiceController {
       this.lastSpokenAt=performance.now()
       this.activeSpoken=''
     }
-    if (this.player) {
-      this.player.onended = this.player.onerror = null
-      this.player.pause()
-      this.player.removeAttribute('src')
-      this.player = null
-    }
-    if (this.audioUrl) URL.revokeObjectURL(this.audioUrl)
-    this.audioUrl = null
   }
 
   dispose() {
     this.stopped = true
     this.mute()
+    this.playout.dispose()
   }
 }
