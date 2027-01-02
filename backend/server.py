@@ -259,6 +259,13 @@ async def voice_intent(request: Request):
     return result
 
 
+@app.get("/voice/languages")
+async def voice_languages(request: Request):
+    require_local_token(request)
+    from language_packs import probe_language_capabilities
+    return await asyncio.to_thread(probe_language_capabilities)
+
+
 @app.post("/voice/command")
 async def desktop_command(request: Request):
     require_local_token(request)

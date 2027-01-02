@@ -13,7 +13,11 @@ const GameRoom = lazy(() => import('./game-room').then(m => ({default: m.GameRoo
 const MessagingPanel = lazy(() => import('./messaging-panel').then(m => ({default: m.MessagingPanel})))
 const RoutinePanel = lazy(() => import('./routine-panel').then(m => ({default: m.RoutinePanel})))
 const StudiosHub = lazy(() => import('./studios/StudiosHub').then(m => ({default: m.StudiosHub})))
+const LanguageModal = lazy(() => import('./i18n/LanguageBar').then(m => ({default: m.LanguageModal})))
 import type {StudioId} from './studios/StudiosHub'
+import {loadLanguagePrefs, resetLanguagePrefs, saveLanguagePrefs, type LanguagePreferences} from './i18n/contract'
+import {t} from './i18n/catalogs'
+import {parseLanguageSwitchCommand} from './i18n/ime'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -76,6 +80,17 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [messagingService,setMessagingService]=useState<'Gmail'|'WhatsApp'>('Gmail')
   const [routinesOpen,setRoutinesOpen]=useState(false)
   const [studiosOpen,setStudiosOpen]=useState(false)
+  const [langOpen,setLangOpen]=useState(false)
+  const [langPrefs,setLangPrefs]=useState<LanguagePreferences>(()=>loadLanguagePrefs(typeof localStorage==='undefined'?undefined:localStorage))
+  const langPrefsRef=useRef(langPrefs)
+  langPrefsRef.current=langPrefs
+  const updateLangPrefs=(next:LanguagePreferences)=>{
+    langPrefsRef.current=next
+    setLangPrefs(next)
+    saveLanguagePrefs(next,typeof localStorage==='undefined'?undefined:localStorage)
+    document.documentElement.lang=next.uiLocale
+  }
+  useEffect(()=>{document.documentElement.lang=langPrefs.uiLocale},[langPrefs.uiLocale])
   const [studioTab,setStudioTab]=useState<StudioId>('lectures')
   const [studioVoice,setStudioVoice]=useState<{text:string;id:number}|null>(null)
   const studioSeq=useRef(0)
@@ -308,6 +323,15 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     voice.current = controller
     controller.onMission=action=>missionRef.current.run(action)
     controller.onStudioInput=raw=>{
+      const sw=parseLanguageSwitchCommand(raw)
+      if(sw){
+        if(controller.status.pendingApproval)controller.cancelPending()
+        const cur=langPrefsRef.current
+        const next:LanguagePreferences=sw.surface==='ui'?{...cur,uiLocale:sw.locale}:sw.surface==='output'?{...cur,outputLocale:sw.locale}:{...cur,uiLocale:sw.locale,inputLocale:sw.locale,outputLocale:sw.locale}
+        updateLangPrefs(next)
+        controller.speakPublic(t(next.uiLocale,'lang.switched',{surface:sw.surface,language:sw.locale}))
+        return true
+      }
       if(!studiosOpenRef.current)return false
       const low=raw.toLowerCase()
       const tab=studioTabRef.current
@@ -649,6 +673,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     onPrompt={async (service,text)=>await voice.current?.requestDraftReview(service,text)??false} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const studiosOverlay=studiosOpen&&<Suspense fallback={null}><StudiosHub initialTab={studioTab} voiceText={studioVoice}
     onTabChange={setStudioTab} onNotice={msg=>voice.current?.speakPublic(msg)} onClose={()=>setStudiosOpen(false)}/></Suspense>
+  const langOverlay=langOpen&&<Suspense fallback={null}><LanguageModal prefs={langPrefs}
+    onChange={updateLangPrefs}
+    onReset={()=>updateLangPrefs(resetLanguagePrefs(typeof localStorage==='undefined'?undefined:localStorage))}
+    onClose={()=>setLangOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
@@ -678,6 +706,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {messagingOverlay}
     {routinesOverlay}
     {studiosOverlay}
+    {langOverlay}
     {orbCompanion}
     {approvalCard}
   </div>
@@ -692,6 +721,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {messagingOverlay}
     {routinesOverlay}
     {studiosOverlay}
+    {langOverlay}
     {orbCompanion}
     {approvalCard}
     {mission.board}
@@ -699,19 +729,20 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     <div className="starfield" aria-hidden="true"/>
     <div className="flight-deck" aria-hidden="true"><div/><i/></div>
     <header className="reveal-top">
-      <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>JARVIS</strong><span>Normal mode</span></div>
+      <div className="reveal-brand"><Eclipse aria-hidden="true"/><strong>{t(langPrefs.uiLocale,'app.title')}</strong><span>{t(langPrefs.uiLocale,'app.mode.normal')}</span></div>
       <div className="reveal-controls" aria-label="Window and display controls">
-        <button className="desk-toggle" title="Halo Mode · The Entity hands-free interface" onClick={()=>deskClick('halo')}><Video/>Halo Mode</button>
-        <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||'Mission'}</span></button>
-        <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>Capsule</button>
-        <button className="reader-toggle" title="Phase 11 Reading Desk · local PDF & PowerPoint reader" onClick={()=>setReaderOpen(true)}><ScanLine/>Notes</button>
-        <button className="routines-toggle" title="Phase 16 Routine Library · 22 routines across 10 apps" onClick={()=>setRoutinesOpen(true)}>Routines</button>
-        <button className="messaging-toggle" title="Phase 14 Visible-window Gmail & WhatsApp draft composer" onClick={()=>setMessagingOpen(true)}>Draft</button>
-        <button className="games-toggle" title="Phase 17 Offline Game Room · Tic-Tac-Toe, Four-in-a-Row & Chess" onClick={()=>setGamesOpen(true)}>Games</button>
-        <button className="studios-toggle" title="JARVIS Studios · Lectures & new workspaces" onClick={()=>setStudiosOpen(true)}>Studios</button>
-        <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
-        <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
-        <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>
+        <button className="desk-toggle" title="Halo Mode · The Entity hands-free interface" onClick={()=>deskClick('halo')}><Video/>{t(langPrefs.uiLocale,'app.mode.halo')}</button>
+        <button title="Mission Control" aria-label="Mission Control" onClick={mission.reveal}><Activity/><span>{mission.clockText||t(langPrefs.uiLocale,'app.controls.mission')}</span></button>
+        <button className="capsule-toggle"  title="Floating Capsule · compact overlay with steps, privacy shield & files" onClick={()=>setCapsule(true)}><Layers3/>{t(langPrefs.uiLocale,'app.controls.capsule')}</button>
+        <button className="reader-toggle" title="Phase 11 Reading Desk · local PDF & PowerPoint reader" onClick={()=>setReaderOpen(true)}><ScanLine/>{t(langPrefs.uiLocale,'app.controls.notes')}</button>
+        <button className="routines-toggle" title="Phase 16 Routine Library · 22 routines across 10 apps" onClick={()=>setRoutinesOpen(true)}>{t(langPrefs.uiLocale,'app.controls.routines')}</button>
+        <button className="messaging-toggle" title="Phase 14 Visible-window Gmail & WhatsApp draft composer" onClick={()=>setMessagingOpen(true)}>{t(langPrefs.uiLocale,'app.controls.draft')}</button>
+        <button className="games-toggle" title="Phase 17 Offline Game Room · Tic-Tac-Toe, Four-in-a-Row & Chess" onClick={()=>setGamesOpen(true)}>{t(langPrefs.uiLocale,'app.controls.games')}</button>
+        <button className="studios-toggle" title="JARVIS Studios · Lectures & new workspaces" onClick={()=>setStudiosOpen(true)}>{t(langPrefs.uiLocale,'app.controls.studios')}</button>
+        <button className="lang-toggle" title="Languages · English, తెలుగు, தமிழ்" onClick={()=>setLangOpen(true)}>{langPrefs.uiLocale==='te-IN'?'తె':langPrefs.uiLocale==='ta-IN'?'த':'EN'}</button>
+        <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>{t(langPrefs.uiLocale,'app.controls.commands')}</button>
+        <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?t(langPrefs.uiLocale,'app.controls.voiceOn'):t(langPrefs.uiLocale,'app.controls.voice')}</span></button>
+        <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>{t(langPrefs.uiLocale,'app.controls.routing')}</span></button>
         <button title="Reduced motion" className="motion-control" onClick={toggleReduced} aria-pressed={reduced}><Activity/> <span>Reduced motion {reduced?'on':'off'}</span></button>
         <button title="Fullscreen" className="full-control" onClick={toggleFullscreen}>{fullscreen?<Minimize/>:<Maximize/>}<span>{fullscreen?'Exit fullscreen':'Fullscreen'}</span></button>
         <button title="Compact overlay" className="compact-toggle" onClick={toggleCompact}><Focus/><span>{compact?'Restore window':'Compact overlay'}</span></button>

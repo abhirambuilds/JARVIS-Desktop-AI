@@ -6,6 +6,7 @@ This local-first desktop assistant bundles or references open-source packages un
 | --- | --- | --- |
 | `electron` | MIT | Windows desktop shell, IPC isolation, tray, DPAPI `safeStorage` |
 | `react`, `react-dom` | MIT | Renderer UI |
+| `@fontsource/noto-sans-telugu`, `@fontsource/noto-sans-tamil` | SIL OFL-1.1 | Bundled Telugu (`తెలుగు`) & Tamil (`தமிழ்`) UI fonts |
 | `vite` | MIT | Build tooling & dev bundler |
 | `three` | MIT | Orbital opening, Entity shader, 3D model inspection |
 | `lucide-react` | ISC | Interface icons |

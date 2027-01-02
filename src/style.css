@@ -1,4 +1,4 @@
-:root{font:500 15px 'Space Grotesk',sans-serif;color:#eff6fc;--mute:#91a5b9;--line:#233344;--teal:#57e9eb;--mono:'IBM Plex Mono',monospace;color-scheme:dark}
+:root{font:500 15px 'Space Grotesk','Noto Sans Telugu','Noto Sans Tamil',sans-serif;color:#eff6fc;--mute:#91a5b9;--line:#233344;--teal:#57e9eb;--mono:'IBM Plex Mono',monospace;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:radial-gradient(ellipse at 32% 25%,#0d1c2a88,transparent 65%);min-height:100vh}
 button,select{font:inherit;display:inline-flex;gap:8px;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}

@@ -20,6 +20,8 @@ import {
 import {TaskFlow} from './tasks'
 import {deskAction, type DeskAction} from './desk-commands'
 import {localRequest, routingApi, type RouteResult} from './routing'
+import {detectMultilingualAddress, isMultilingualStop} from './i18n/multilingual-commands'
+import {classifyTrilingualApproval} from './i18n/trilingual-approval'
 import {sfx} from './sfx'
 import {VoicePlayout} from './voice-playout'
 
@@ -849,7 +851,7 @@ export class VoiceController {
       .replace(/(?:[, ]+(?:jarvis|jervis|jarves|friday|fri day|fryday)(?:\s+ji)?)+[.!?]*$/i, '')
       .trim() || rawText.trim()
     const words = normalizeSpeech(text) || rawWords
-    if (stopCommand(rawWords,this.status.speaker) || stopCommand(words,this.status.speaker)) {
+    if (stopCommand(rawWords,this.status.speaker) || stopCommand(words,this.status.speaker) || isMultilingualStop(rawText).isStop) {
       this.pending = []
       this.logStep('cancelled','Interrupted / stopped current response')
       this.resetPending()
@@ -896,8 +898,9 @@ export class VoiceController {
       return
     }
     const pending=this.status.pendingApproval
-    const confirmMatch = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|yeah(?: confirm(?: it)?)?|yep(?: confirm(?: it)?)?|sure(?: confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/.test(words)
-    const cancelMatch = /^(?:cancel(?: it)?|never ?mind|discard|no|stop|don ?t do it|do not do it|abort|forget it)$/.test(words)
+    const triDecision = pending ? classifyTrilingualApproval(text, {hasPending: true}) : 'ambiguous'
+    const confirmMatch = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|yeah(?: confirm(?: it)?)?|yep(?: confirm(?: it)?)?|sure(?: confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/.test(words) || triDecision === 'confirm'
+    const cancelMatch = /^(?:cancel(?: it)?|never ?mind|discard|no|stop|don ?t do it|do not do it|abort|forget it)$/.test(words) || triDecision === 'cancel'
     const readBackMatch = /^(?:please )?(?:read (?:it|that|the draft|the message|the prompt)(?: back)?|read back|repeat that|say that again)$/.test(words)
     if(pending && readBackMatch){
       const summary=[pending.target, ...Object.values(pending.parameters), pending.summary].join('. ')
@@ -977,6 +980,11 @@ export class VoiceController {
         }
         return
       }
+    }
+    const addressMatch = detectMultilingualAddress(text)
+    if (addressMatch && addressMatch.speaker !== this.status.speaker) {
+      this.resetPending()
+      this.patch({speaker: addressMatch.speaker})
     }
     const local=this.tasks.collectingDraft()?null:missionCommand(text)
     if(local&&this.onMission&&!this.status.pendingApproval){
