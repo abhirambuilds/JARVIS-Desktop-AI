@@ -13,6 +13,7 @@ export type StudioId =
   | 'semester'
   | 'portfolio'
   | 'proactive'
+  | 'showcase'
 
 const LectureStudio = lazy(() => import('./lectures/LectureStudio').then(m => ({default: m.LectureStudio})))
 const ResearchStudio = lazy(() => import('./research/ResearchStudio').then(m => ({default: m.ResearchStudio})))
@@ -24,6 +25,7 @@ const DevicesStudio = lazy(() => import('./devices/DevicesStudio').then(m => ({d
 const SemesterStudio = lazy(() => import('./semester/SemesterStudio').then(m => ({default: m.SemesterStudio})))
 const PortfolioStudio = lazy(() => import('./portfolio/PortfolioStudio').then(m => ({default: m.PortfolioStudio})))
 const ProactiveStudio = lazy(() => import('./proactive/ProactiveStudio').then(m => ({default: m.ProactiveStudio})))
+const ShowcaseStudio = lazy(() => import('./showcase/ShowcaseStudio').then(m => ({default: m.ShowcaseStudio})))
 
 // Only implemented studios are listed here — zero placeholder/dummy tabs.
 export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
@@ -37,6 +39,7 @@ export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
   {id: 'semester', label: 'Semester'},
   {id: 'portfolio', label: 'Portfolio'},
   {id: 'proactive', label: 'Automation'},
+  {id: 'showcase', label: 'Showcase'},
 ]
 
 export function StudiosHub({
@@ -86,6 +89,7 @@ export function StudiosHub({
           {tab === 'semester' && <SemesterStudio/>}
           {tab === 'portfolio' && <PortfolioStudio/>}
           {tab === 'proactive' && <ProactiveStudio voiceText={voiceText} onNotice={onNotice}/>}
+          {tab === 'showcase' && <ShowcaseStudio/>}
         </Suspense>
       </div>
     </section>

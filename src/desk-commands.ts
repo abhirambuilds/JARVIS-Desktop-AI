@@ -99,6 +99,7 @@ export const deskCommands = {
   openSemester:['Open semester planner','open attendance simulator','open grade simulator','semester studio'],
   openPortfolio:['Open portfolio studio','open resume coach','open pitch timer','open career studio'],
   openProactive:['Open automation studio','open custom dashboard','open notification inbox','open proactive hub'],
+  openShowcase:['Open showcase','open motion gallery','open language showcase','open trilingual showcase'],
   closeStudios:['Close studios','hide studios','close studio hub'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],

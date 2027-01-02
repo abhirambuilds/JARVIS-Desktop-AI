@@ -1,0 +1,12 @@
+.orb-j{display:inline-grid;place-items:center;line-height:0;vertical-align:middle}
+.orb-j .orb-arc-1,.orb-j .orb-arc-2{transform-origin:256px 256px;transition:opacity 240ms cubic-bezier(.22,1,.36,1)}
+.orb-j:not(.orb-reduced).orb-state-listening .orb-sat{animation:orbPulse 1.4s ease-in-out infinite}
+.orb-j:not(.orb-reduced).orb-state-thinking .orb-arc-1{animation:orbSpin 3.6s linear infinite}
+.orb-j:not(.orb-reduced).orb-state-thinking .orb-arc-2{animation:orbSpinRev 4.8s linear infinite}
+.orb-j:not(.orb-reduced).orb-state-speaking .orb-sat{animation:orbPulse .7s ease-in-out infinite}
+.orb-j.orb-state-error svg rect{stroke:#ff7c7c}
+.orb-reduced *{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){.orb-j *{animation:none!important;transition:none!important}}
+@keyframes orbSpin{to{transform:rotate(360deg)}}
+@keyframes orbSpinRev{to{transform:rotate(-360deg)}}
+@keyframes orbPulse{0%,100%{transform:scale(1);opacity:.82}50%{transform:scale(1.22);opacity:1}}

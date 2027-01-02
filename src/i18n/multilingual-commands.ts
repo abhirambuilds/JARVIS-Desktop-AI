@@ -70,7 +70,7 @@ export function isMultilingualStop(text: string): { isStop: boolean; isRefusal: 
   if (/(?:వద్దు|పంపొద్దు|చేయొద్దు|వేண்டாம்|வேண்டாமே|அனுப்பாதே|செய்யாதே|\bdon'?t send\b|\bno don'?t\b)/.test(body)) {
     return { isStop: false, isRefusal: true }
   }
-  const stopHit = /^(?:stop|stop speaking|be quiet|ఆపు|ఆపెయ్యి|చాలు|నிறுத்து|நிறுத்துங்கள்|போதும்|aapu|niruthu)(?:\s+(?:speaking|talking|please|రా|అమ్மா|now))?$/.test(body)
+  const stopHit = /^(?:stop|stop speaking|be quiet|ఆపు|ఆపెయ్యి|చాలు|நிறுத்து|நிறுத்துங்கள்|போதும்|aapu|niruthu)(?:\s+(?:speaking|talking|please|రా|అమ్மா|now))?$/.test(body)
   return { isStop: stopHit, isRefusal: false }
 }
 
@@ -86,8 +86,8 @@ export type MultilingualIntent =
   | { kind: 'show_commands'; locale: LocaleId }
 
 const APP_MAP: Array<[RegExp, string]> = [
-  [/calculator|కాలిక్యులేటర్|கால்குலேட்டர்(?:ை|ைத்)?/, 'Calculator'],
-  [/notepad|నోట్‌ప్యాడ్|నోట్ ప్యాడ్|நோட்பேட்/, 'Notepad'],
+  [/calculator|కాలిక్యులేటర్|கால்குலேட்ட(?:ர்|ரைத்?)/, 'Calculator'],
+  [/notepad|నోట్[‌ ]?ప్యాడ్|நோட்பேட்/, 'Notepad'],
   [/whatsapp|వాట్సాప్|வாட்ஸ்அப்/, 'WhatsApp'],
   [/chrome|క్రోమ్|குரோம்/, 'Google Chrome'],
   [/youtube|యూట్యూబ్|யூடியூப்/, 'YouTube'],
@@ -107,7 +107,10 @@ export function parseMultilingualIntent(rawText: string): MultilingualIntent | n
   if (/(?:వద్దు|తెరవొద్దు|మూయొద్దు|పంపొద్దు|వేண்டாம்|திறக்காதே|மூடாதே|அனுப்பாதே|\bdon'?t\b|\bdo not\b|\bnever\b)/i.test(raw)) {
     return null
   }
-  const stripped = (detectMultilingualAddress(raw)?.command ?? raw).replace(/[.!?]+$/g, '').trim()
+  const stripped = (detectMultilingualAddress(raw)?.command ?? raw)
+    .replace(/^(?:(?:hey|hi|ok|okay)\s+)?(?:jarvis|friday)\s*[,.:;-]?\s*/i, '')
+    .replace(/[.!?]+$/g, '')
+    .trim()
   const low = stripped.toLowerCase()
   const locale = detectLocale(stripped)
 
@@ -122,10 +125,10 @@ export function parseMultilingualIntent(rawText: string): MultilingualIntent | n
   if (/(?:పైకి స్క్రోల్|மேலே ஸ்க்ரோல்|scroll up|paiki scroll|mela scroll)/.test(low)) return { kind: 'scroll', direction: 'up', locale }
 
   // Follow-up search reusing prior query ("అదే విషయం యూట్యూబ్‌లో వెతుకు" / "அதையே யூடியூபில் தேடு").
-  if (/(?:అదే విషయం|அதையே|same thing)/.test(low) && /(?:యూట్యూబ్|யூடியூப்|youtube)/i.test(low)) {
+  if (/(?:అదే విషయం|அதையே|same thing)/.test(low) && /(?:యూట్యూబ్|யூடியூ(?:ப்|பி)|youtube)/i.test(low)) {
     return { kind: 'search', provider: 'YouTube', query: '', reusePrevious: true, locale }
   }
-  if (/(?:అదే విషయం|அதையே|same thing)/.test(low) && /(?:గూగుల్|கூகுள்|google)/i.test(low)) {
+  if (/(?:అదే విషయం|அதையே|same thing)/.test(low) && /(?:గూగుల్|கூகு(?:ள்|ளி)|google)/i.test(low)) {
     return { kind: 'search', provider: 'Google', query: '', reusePrevious: true, locale }
   }
 

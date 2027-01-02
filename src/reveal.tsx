@@ -195,6 +195,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='openSemester'){setStudioTab('semester');setStudiosOpen(true);setGuide(false);return}
     if(key==='openPortfolio'){setStudioTab('portfolio');setStudiosOpen(true);setGuide(false);return}
     if(key==='openProactive'){setStudioTab('proactive');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openShowcase'){setStudioTab('showcase');setStudiosOpen(true);setGuide(false);return}
     if(key==='closeStudios'){setStudiosOpen(false);return}
     if(key==='screen'){
       setLiveNote(null)

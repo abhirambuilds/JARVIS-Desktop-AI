@@ -266,6 +266,13 @@ async def voice_languages(request: Request):
     return await asyncio.to_thread(probe_language_capabilities)
 
 
+@app.get("/screen/uia")
+async def screen_uia(request: Request):
+    require_local_token(request)
+    from uia_reader import read_foreground_uia
+    return await asyncio.to_thread(read_foreground_uia)
+
+
 @app.post("/voice/command")
 async def desktop_command(request: Request):
     require_local_token(request)

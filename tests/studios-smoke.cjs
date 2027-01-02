@@ -31,7 +31,7 @@ module.exports = async function studiosSmoke(win, app, root) {
     await ui("document.querySelector('.studios-toggle').click()")
     await until("document.querySelector('.studios-shell')")
 
-    const expected = ['lectures', 'research', 'englab', 'logic', 'tools', 'spatial', 'devices', 'semester', 'portfolio', 'proactive']
+    const expected = ['lectures', 'research', 'englab', 'logic', 'tools', 'spatial', 'devices', 'semester', 'portfolio', 'proactive', 'showcase']
     const tabCount = await ui("document.querySelectorAll('.studios-tabs button').length")
     assert.equal(tabCount, expected.length, `Expected ${expected.length} studios tabs, got ${tabCount}`)
 
