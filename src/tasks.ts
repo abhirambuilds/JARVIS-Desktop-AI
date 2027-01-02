@@ -225,7 +225,9 @@ export class TaskFlow {
     } else if(/^(?:(?:draft|write|compose|send|start|create|make)(?: a| the)?(?: new| fresh| quick)?|(?:new|fresh)) (?:whats ?app message|message on whats ?app)(?: to .+)?$/.test(key)){
       this.pendingField=undefined
       this.reviewValid=false
-      this.draft={service:'WhatsApp',content:''}
+      const inlineWa=text.match(/\b(?:whats ?app message|message on whats ?app)\s+to\s+(.+)$/i)
+      const phone=inlineWa?parsePhone(inlineWa[1]):undefined
+      this.draft={service:'WhatsApp',content:'',...(phone?{recipient:phone}:{})}
     } else if(this.draft){
       const draft=this.draft
       if(CONTEXT_SWITCH_RE.test(text)){
