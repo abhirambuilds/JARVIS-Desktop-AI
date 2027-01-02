@@ -898,8 +898,10 @@ export class VoiceController {
       return
     }
     const pending=this.status.pendingApproval
-    const triDecision = pending ? classifyTrilingualApproval(text, {hasPending: true}) : 'ambiguous'
-    const confirmMatch = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: confirm)?|confirmed?|confirm(?: it)?|go ahead|do it|proceed))?|yeah(?: confirm(?: it)?)?|yep(?: confirm(?: it)?)?|sure(?: confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/.test(words) || triDecision === 'confirm'
+    // Decide against the original script. normalizeSpeech can remove quotes
+    // or an entire non-English correction from a mixed-language response.
+    const triDecision = classifyTrilingualApproval(text)
+    const confirmMatch = triDecision === 'confirm'
     const cancelMatch = /^(?:cancel(?: it)?|never ?mind|discard|no|stop|don ?t do it|do not do it|abort|forget it)$/.test(words) || triDecision === 'cancel'
     const readBackMatch = /^(?:please )?(?:read (?:it|that|the draft|the message|the prompt)(?: back)?|read back|repeat that|say that again)$/.test(words)
     if(pending && readBackMatch){

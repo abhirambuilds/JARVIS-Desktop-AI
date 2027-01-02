@@ -52,3 +52,33 @@ test('2% settling time accounts for the slow pole and final overshoot',()=>{
   assert.ok(secondOrderStep(2,1).settlingSec>14)
   assert.throws(()=>secondOrderStep(1,0),RangeError)
 })
+
+import {scanFolder,peekText} from '../src/studios/tools/files.ts'
+import {sanitizeTabCollection} from '../src/studios/tools/engine.ts'
+
+test('read-only scan strips root, checks content, respects exclusions and abort',async()=>{
+  const make=(name,body)=>Object.defineProperty(new File([body],name),'webkitRelativePath',{value:'root/'+name})
+  const fixtures=[make('a','aa'),make('b','ab'),make('folder/c','aa'),make('.git/x','aa')]
+  const ctl=new AbortController()
+  const result=await scanFolder(fixtures,['.git'],ctl.signal)
+  assert.equal(result.savings,2)
+  assert.deepEqual(result.duplicates,[['a','folder/c']])
+  assert.equal(result.skipped,0)
+  assert.equal(result.entries.length,3)
+  const running=scanFolder(fixtures,[],ctl.signal)
+  ctl.abort()
+  await assert.rejects(running,{name:'AbortError'})
+  await assert.rejects(peekText(make('bin','\x00')))
+  assert.equal(await peekText(make('a','<img>')),'<img>')
+})
+test('URL collection strips basic credentials and token parameters',()=>{
+  assert.deepEqual(sanitizeTabCollection(['https://a:b@example.org/path?token=ex#secret']).tabs,['https://example.org/path'])
+})
+
+import {classifyTrilingualApproval as decision} from '../src/i18n/trilingual-approval.ts'
+test('mixed refusals, quotes and correction phrases never grant approval',()=>{
+  for(const value of ['Yes వద్దు','Yes வேண்டாம்','"yes confirm"','Yes మార్చు','Yes, இன்னும்','Yes, but wait']){
+    assert.notEqual(decision(value),'confirm')
+  }
+  for(const value of ['Yep, confirm it','Yes, confirm.', 'అవును', 'ஆம்'])assert.equal(decision(value),'confirm')
+})

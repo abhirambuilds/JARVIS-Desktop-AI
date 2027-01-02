@@ -1,5 +1,6 @@
-import {useMemo, useState} from 'react'
-import {ClipboardShelf, contrastRatio, diffFolders, measureScreenGap, planBatchRename, renderTemplate, sanitizeTabCollection} from './engine'
+import {FolderTools} from './FolderTools'
+import {useMemo, useState, useEffect} from 'react'
+import {ClipboardShelf, contrastRatio, measureScreenGap, planBatchRename, renderTemplate, sanitizeTabCollection} from './engine'
 
 export function DailyToolsStudio() {
   const [fg, setFg] = useState('#e8f3ff')
@@ -17,7 +18,10 @@ export function DailyToolsStudio() {
   const tpl = useMemo(() => renderTemplate('Lab Report · Experiment {{num}} · Date: {{date}}', {num: expNum, date: new Date().toISOString().slice(0, 10)}), [expNum])
   const rename = useMemo(() => planBatchRename(['img1.png', 'img2.png', 'img3.png'], 'exp4'), [])
   const tabs = useMemo(() => sanitizeTabCollection(tabInput.split('\n')), [tabInput])
-  const diff = useMemo(() => diffFolders({'src/a.ts': 'h1', 'src/old.ts': 'h2', 'node_modules/x': 'z'}, {'src/a.ts': 'h1x', 'src/new.ts': 'h2', 'src/b.ts': 'h3'}), [])
+  useEffect(()=>{
+    const timer=setInterval(()=>setShelf(shelfRef.active()),30000)
+    return ()=>clearInterval(timer)
+  },[shelfRef])
 
   return <div className="lec-studio" data-studio="tools">
     <div className="lec-grid">
@@ -41,18 +45,21 @@ export function DailyToolsStudio() {
           }}>Pin</button>
         </div>
         <p className="lec-note">{clipMsg || `${shelf.length} item(s) pinned (no background recording).`}</p>
+        {shelf.map(item=><details key={item.id}><summary>{item.label}</summary>
+          <textarea aria-label="Pinned text" readOnly value={item.text} onFocus={e=>e.target.select()}/>
+          <button onClick={()=>{shelfRef.remove(item.id);setShelf(shelfRef.active());setClipMsg('')}}>Remove</button></details>)}
       </div>
       <div className="lec-card">
-        <h3>Templates, Batch Rename, Tabs &amp; Diff</h3>
+        <h3>Templates, Batch Rename &amp; Tabs</h3>
         <div className="lec-bar">
           <label className="lec-note">Exp # <input type="text" value={expNum} onChange={e => setExpNum(e.target.value)} style={{width:48}}/></label>
           <span className="lec-note">{tpl.ok ? tpl.text : `Missing: ${tpl.missing?.join(', ')}`}</span>
         </div>
-        <p className="lec-note">Rename plan: {rename.ops.map(o => `${o.from}→${o.to}`).join(', ')}</p>
+        <p className="lec-note">Example rename preview: {rename.ops.map(o => `${o.from}→${o.to}`).join(', ')}</p>
         <textarea rows={2} style={{width:'100%', background:'#071327', color:'#eaf4ff'}} value={tabInput} onChange={e => setTabInput(e.target.value)}/>
         <p className="lec-note">Sanitized tabs ({tabs.tabs.length}, dropped {tabs.dropped}): {tabs.tabs.join(' | ')}</p>
-        <p className="lec-note">Folder diff: modified=[{diff.modified.join(',')}] renamed=[{diff.renamed.map(r => `${r.from}→${r.to}`).join(',')}] added=[{diff.added.join(',')}]</p>
       </div>
     </div>
+    <FolderTools/>
   </div>
 }

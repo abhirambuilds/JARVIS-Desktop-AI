@@ -88,6 +88,25 @@ module.exports = async function studiosSmoke(win, app, root) {
     await shot('review-dashboard')
     await selectTab(2)
     assert.match(await ui("document.querySelector('[data-probe]').textContent"),/R2: 9 V/)
+    await selectTab(4)
+    const folder=async (id,files)=>{
+      await ui(`(()=>{
+        const input=document.querySelector('[aria-label="Folder ${id}"]')
+        if(!input.webkitdirectory) throw Error('Folder selection not enabled')
+        const dt=new DataTransfer()
+        for(const [name,value] of Object.entries(${JSON.stringify(files)}))dt.items.add(new File([value],name))
+        input.files=dt.files
+        input.dispatchEvent(new Event('change',{bubbles:true}))
+      })()`)
+      await until(`document.querySelector('[data-file-tools] [role=status]').textContent.includes('Folder ${id} scanned')`)
+    }
+    await folder('A',{'x.txt':'aa','y.txt':'ab','z.txt':'aa','old.txt':'cc'})
+    await until("document.querySelector('[data-file-tools]').innerText.includes('2 redundant bytes')")
+    await folder('B',{'x.txt':'aa','y.txt':'bc','z.txt':'aa','new.txt':'cc'})
+    const changes=await ui("document.querySelector('[data-folder-result]').innerText")
+    assert.match(changes,/modified .1. · y.txt/)
+    assert.match(changes,/old.txt → new.txt/)
+    console.log('FOLDER_SCAN_OK')
     await selectTab(1)
     await change('[aria-label="Paste bibliography"]','@article{ab1, title={Isolated Paper}, author={A. Author}, journal={Test}, year={2025}}')
     await ui("[...document.querySelectorAll('[data-studio=research] button')].find(b=>b.textContent.includes('Dedupe')).click()")

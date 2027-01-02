@@ -61,8 +61,10 @@ export class ClipboardShelf {
     this.items = [item, ...this.items].slice(0, 20)
     return { ok: true, item }
   }
+  remove(id:string) { this.items=this.items.filter(item=>item.id!==id) }
   active(now = Date.now()): ShelfItem[] {
-    return this.items.filter(i => i.expiresAt > now)
+    this.items=this.items.filter(i => i.expiresAt > now)
+    return [...this.items]
   }
 }
 
@@ -124,6 +126,8 @@ export function sanitizeTabCollection(urls: string[]): { tabs: string[]; dropped
       for (const k of [...u.searchParams.keys()]) {
         if (SENSITIVE_PARAMS.test(k)) u.searchParams.delete(k)
       }
+      u.username = ''
+      u.password = ''
       u.hash = ''
       const clean = u.href
       if (seen.has(clean)) { dropped++; continue }

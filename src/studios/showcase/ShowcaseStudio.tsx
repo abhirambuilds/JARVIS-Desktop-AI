@@ -32,14 +32,15 @@ export function ShowcaseStudio() {
   return <div className="lec-studio" data-studio="showcase" style={a11yLarge ? {fontSize: '1.12em'} : undefined}>
     <div className="lec-bar">
       <OrbitalLogo size={34} speaker={mode === 'act' ? 'jarvis' : 'friday'} state={mode === 'act' ? 'thinking' : 'listening'} reduced={preset === 'reduced'}/>
-      <strong>Live Trilingual, Motion &amp; Co-Pilot Showcase</strong>
+      <strong>Trilingual, Motion &amp; Co-Pilot Showcase</strong>
       <button onClick={resetDemo}>Reset demo</button>
       <label className="lec-note"><input type="checkbox" checked={a11yLarge} onChange={e => setA11yLarge(e.target.checked)}/> Large captions</label>
     </div>
 
+    <p className="lec-note">Interactive examples · Language defaults, sample windows and simulated frame times. No desktop actions are performed here.</p>
     <div className="lec-grid">
       <div className="lec-card">
-        <h3>Trilingual Readiness (en-IN / te-IN / ta-IN)</h3>
+        <h3>Language defaults (en-IN / te-IN / ta-IN)</h3>
         {(['en-IN', 'te-IN', 'ta-IN'] as LocaleId[]).map(loc => {
           const c = DEFAULT_CAPABILITY_MATRIX[loc]
           return <p key={loc} className="lec-note"><strong>{loc}:</strong> UI={c.ui} · Fonts={c.fonts} · Grammar={c.commandGrammar} · ASR={c.asr.status} · TTS={c.tts.status} · OCR={c.ocr.status}</p>

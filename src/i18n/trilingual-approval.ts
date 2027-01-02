@@ -3,10 +3,10 @@ import type { LocaleId } from './contract.ts'
 
 export type TrilingualDecision = 'confirm' | 'cancel' | 'correct' | 'ambiguous'
 
-const NEGATIVE_OR_CORRECTION = /(?:వద్దు|పంపొద్దు|చేయొద్దు|మార్చు|కానీ|కాదు|వేరే|వేண்டாம்|அனுப்பாதே|செய்யாதே|மாற்று|ஆனால்|இல்லை|வேறு|\bdon'?t\b|\bdo not\b|\bnot\b|\bbut\b|\bchange\b|\bwait\b|\bcancel\b|\bno\b|\bnever ?mind\b|\babort\b)/i
+const NEGATIVE_OR_CORRECTION = /(?:వద్దు|పంపొద్దు|చేయొద్దు|మార్చు|కానీ|కాదు|వేరే|வேண்டாம்|அனுப்பாதே|செய்யாதே|மாற்று|ஆனால்|இல்லை|வேறு|\bdon'?t\b|\bdo not\b|\bnot\b|\bbut\b|\bchange\b|\bwait\b|\bcancel\b|\bno\b|\bnever ?mind\b|\babort\b)/i
 const QUOTED_RE = /["“”'‘’].+["“”'‘’]/
 
-const CLEAN_CONFIRM_EN = /^(?:yes(?:[ ,]+(?:confirm(?: it)?|please(?: confirm)?|go ahead|do it|proceed))?|confirm(?: it)?|go ahead|proceed)$/i
+const CLEAN_CONFIRM_EN = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: confirm)?|confirmed|confirm(?: it)?|go ahead|do it|proceed))?|(?:yeah|yep|sure)(?: confirm(?: it)?)?|ok(?:ay)? confirm(?: it)?|confirm(?: yes| it|ed)?|go ahead|proceed|do it|approved?)$/i
 const CLEAN_CONFIRM_TE = /^(?:అవును(?:[ ,]+(?:నిర్ధారించు|నిర్ధారించండి|చేయి|సరే))?|నిర్ధారించు|నిర్ధారించండి)$/
 const CLEAN_CONFIRM_TA = /^(?:ஆம்(?:[ ,]+(?:உறுதிப்படுத்து|உறுதிப்படுத்துங்கள்|செய்|சரி))?|உறுதிப்படுத்து|உறுதிப்படுத்துங்கள்)$/
 
@@ -25,7 +25,7 @@ export function classifyTrilingualApproval(
   if (/(?:మార్చు|மாற்று|\bchange\b|\breplace\b|\binstead\b)/i.test(raw)) return 'correct'
   if (CLEAN_CANCEL.test(raw)) return 'cancel'
   if (NEGATIVE_OR_CORRECTION.test(raw)) return 'cancel'
-  if (CLEAN_CONFIRM_EN.test(raw) || CLEAN_CONFIRM_TE.test(raw) || CLEAN_CONFIRM_TA.test(raw)) return 'confirm'
+  if (CLEAN_CONFIRM_EN.test(raw.replace(/[,\s]+/g,' ')) || CLEAN_CONFIRM_TE.test(raw) || CLEAN_CONFIRM_TA.test(raw)) return 'confirm'
   return 'ambiguous'
 }
 
