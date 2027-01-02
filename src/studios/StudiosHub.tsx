@@ -17,12 +17,16 @@ export type StudioId =
 const LectureStudio = lazy(() => import('./lectures/LectureStudio').then(m => ({default: m.LectureStudio})))
 const ResearchStudio = lazy(() => import('./research/ResearchStudio').then(m => ({default: m.ResearchStudio})))
 const EngLabStudio = lazy(() => import('./englab/EngLabStudio').then(m => ({default: m.EngLabStudio})))
+const LogicStudio = lazy(() => import('./logic/LogicStudio').then(m => ({default: m.LogicStudio})))
+const DailyToolsStudio = lazy(() => import('./tools/DailyToolsStudio').then(m => ({default: m.DailyToolsStudio})))
 
 // Only implemented studios are listed here — zero placeholder/dummy tabs.
 export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
   {id: 'lectures', label: 'Lectures'},
   {id: 'research', label: 'Research'},
   {id: 'englab', label: 'Eng Lab'},
+  {id: 'logic', label: 'Logic'},
+  {id: 'tools', label: 'Tools'},
 ]
 
 export function StudiosHub({
@@ -62,6 +66,8 @@ export function StudiosHub({
           {tab === 'lectures' && <LectureStudio voiceText={voiceText} onNotice={onNotice}/>}
           {tab === 'research' && <ResearchStudio voiceText={voiceText} onNotice={onNotice}/>}
           {tab === 'englab' && <EngLabStudio voiceText={voiceText} onNotice={onNotice}/>}
+          {tab === 'logic' && <LogicStudio/>}
+          {tab === 'tools' && <DailyToolsStudio/>}
         </Suspense>
       </div>
     </section>
