@@ -1,0 +1,14 @@
+.lec-studio { display: grid; gap: 12px; color: #e2efff; }
+.lec-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lec-bar input[type="text"], .lec-bar input[type="search"] { flex: 1 1 200px; min-height: 34px; padding: 6px 10px; border-radius: 6px; border: 1px solid #67a9ff44; background: #071327; color: #eaf4ff; }
+.lec-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; }
+.lec-card { background: #071426d9; border: 1px solid #67a9ff30; border-radius: 8px; padding: 12px; }
+.lec-card h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8ad8ff; }
+.lec-video { width: 100%; max-height: 220px; border-radius: 6px; background: #020812; }
+.lec-cues { max-height: 240px; overflow-y: auto; display: grid; gap: 4px; }
+.lec-cue { text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent; background: #0c1f3a88; color: #d5e7ff; font-size: 12px; cursor: pointer; }
+.lec-cue.active { border-color: #63f0ff; background: #103252; color: #ffffff; }
+.lec-cue b { font-family: 'IBM Plex Mono', monospace; color: #7ae5ff; margin-right: 6px; }
+.lec-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lec-note { font-size: 12px; opacity: .85; margin: 4px 0; }
+@media (max-width: 900px) { .lec-grid { grid-template-columns: 1fr; } }

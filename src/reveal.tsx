@@ -12,6 +12,8 @@ const StudyReader = lazy(() => import('./study-reader').then(m => ({default: m.S
 const GameRoom = lazy(() => import('./game-room').then(m => ({default: m.GameRoom})))
 const MessagingPanel = lazy(() => import('./messaging-panel').then(m => ({default: m.MessagingPanel})))
 const RoutinePanel = lazy(() => import('./routine-panel').then(m => ({default: m.RoutinePanel})))
+const StudiosHub = lazy(() => import('./studios/StudiosHub').then(m => ({default: m.StudiosHub})))
+import type {StudioId} from './studios/StudiosHub'
 import {HaloDesk} from './halo'
 import type {EntityInput} from './entity-core'
 import {workspaceActions,type DeskAction} from './desk-commands'
@@ -73,6 +75,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [messagingOpen,setMessagingOpen]=useState(false)
   const [messagingService,setMessagingService]=useState<'Gmail'|'WhatsApp'>('Gmail')
   const [routinesOpen,setRoutinesOpen]=useState(false)
+  const [studiosOpen,setStudiosOpen]=useState(false)
+  const [studioTab,setStudioTab]=useState<StudioId>('lectures')
+  const [studioVoice,setStudioVoice]=useState<{text:string;id:number}|null>(null)
+  const studioSeq=useRef(0)
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -159,6 +165,9 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='openGames'){setCapsule(false);setGamesOpen(true);setGuide(false);return}
     if(key==='openMessaging'){setMessagingOpen(true);setGuide(false);return}
     if(key==='openRoutines'){setRoutinesOpen(true);setGuide(false);return}
+    if(key==='openStudios'){setStudiosOpen(true);setGuide(false);return}
+    if(key==='openLectures'){setStudioTab('lectures');setStudiosOpen(true);setGuide(false);return}
+    if(key==='closeStudios'){setStudiosOpen(false);return}
     if(key==='screen'){
       setLiveNote(null)
       if(v.status.pendingApproval)return
@@ -613,6 +622,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const routinesOverlay=routinesOpen&&voice.current&&<Suspense fallback={null}><RoutinePanel voice={voice.current} blocked={voiceStatus.previewActions||!!voiceStatus.pendingApproval}
     onCompose={service=>{setMessagingService(service);setMessagingOpen(true)}}
     onPrompt={async (service,text)=>await voice.current?.requestDraftReview(service,text)??false} onClose={()=>setRoutinesOpen(false)}/></Suspense>
+  const studiosOverlay=studiosOpen&&<Suspense fallback={null}><StudiosHub initialTab={studioTab} voiceText={studioVoice}
+    onNotice={msg=>voice.current?.speakPublic(msg)} onClose={()=>setStudiosOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard
@@ -641,6 +652,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {gamesOverlay}
     {messagingOverlay}
     {routinesOverlay}
+    {studiosOverlay}
     {orbCompanion}
     {approvalCard}
   </div>
@@ -654,6 +666,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     {gamesOverlay}
     {messagingOverlay}
     {routinesOverlay}
+    {studiosOverlay}
     {orbCompanion}
     {approvalCard}
     {mission.board}
@@ -670,6 +683,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         <button className="routines-toggle" title="Phase 16 Routine Library · 22 routines across 10 apps" onClick={()=>setRoutinesOpen(true)}>Routines</button>
         <button className="messaging-toggle" title="Phase 14 Visible-window Gmail & WhatsApp draft composer" onClick={()=>setMessagingOpen(true)}>Draft</button>
         <button className="games-toggle" title="Phase 17 Offline Game Room · Tic-Tac-Toe, Four-in-a-Row & Chess" onClick={()=>setGamesOpen(true)}>Games</button>
+        <button className="studios-toggle" title="JARVIS Studios · Lectures & new workspaces" onClick={()=>setStudiosOpen(true)}>Studios</button>
         <button className="guide-toggle" onClick={()=>deskClick('guide')}><List/>Commands</button>
         <button className="voice-toggle" onClick={toggleVoice} aria-pressed={voiceOpen}><Mic/><span>{voiceStatus.mic?'Voice · Mic on':'Voice'}</span></button>
         <button title="Routing" onClick={()=>{finishOpening();onRouting()}}><GitBranch/><span>Routing</span></button>

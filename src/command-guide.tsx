@@ -94,8 +94,8 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
           <p className="guide-note">Reminders last until the app closes. Keep it open to see alerts. Ask to list reminders to hear the labels.</p>
         </div>
         <div className="guide-group">
-          <h3>Reading, routines and games</h3>
-          {phrases(['Open notes','Open messaging','Show routines','Pause routine','Resume routine','Clear history','Start an offline chess game against me','Knight from G1 to F3','Show legal moves','Play four in a row','Column four','Play tic tac toe','Top left','Pause game','Resume game','Close game room'])}
+          <h3>Reading, studios, routines and games</h3>
+          {phrases(['Open studios','Open lecture studio','Close studios','Open notes','Open messaging','Show routines','Pause routine','Resume routine','Clear history','Start an offline chess game against me','Knight from G1 to F3','Show legal moves','Play four in a row','Column four','Play tic tac toe','Top left','Pause game','Resume game','Close game room'])}
           <p className="guide-note">Select a routine in the library. Stop cancels queued steps. Games run offline.</p>
         </div>
         <div className="guide-group">
