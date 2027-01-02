@@ -14,7 +14,8 @@ This local-first desktop assistant bundles or references open-source packages un
 | `fastapi`, `uvicorn`, `pydantic`, `httpx` | MIT / BSD-3 | Authenticated loopback local service |
 | `psutil`, `numpy`, `openpyxl` | BSD-3 / MIT | System telemetry, math, safe read-only office preview |
 | `Sukeesh/Jarvis` unit table excerpt | MIT | Length/speed conversion factors (`public/Sukeesh-Jarvis-LICENSE.txt`) |
-| `faster-whisper`, `Silero VAD`, `Parakeet CTC`, `Kokoro ONNX` | MIT / Apache-2.0 | Local offline speech detection, STT, and TTS (downloaded via setup) |
+| `faster-whisper`, `Silero VAD`, `Parakeet CTC` | MIT / Apache-2.0 | Local offline speech detection and STT (downloaded via setup) |
+| `kokoro-onnx` / Kokoro v1.0 | MIT (wrapper) / Apache-2.0 (model & voices) | Local offline TTS (downloaded via setup; transitive `espeak-ng`/`phonemizer` dependencies carry **GPL-3.0** — keep outside bundled closed redistribution and review before public binary release) |
 | `Ollama` / `Qwen3` (`qwen3:4b`, `qwen3-vl:2b`) | MIT / Apache-2.0 | Local offline text and vision inference (installed separately) |
 
 Optional Groq cloud routing requires an explicit user-provided key stored outside the repository and explicit per-request sharing approval.

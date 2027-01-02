@@ -6,7 +6,7 @@ import {address, agents, assistantName, isClapAfterName, isClapBeforeName, isSel
 import {clockReply} from './clock'
 import {safeMathReply, unsupportedRealtimeReply} from './local-math'
 import {evaluateWithUnits} from './engineering-math'
-import {TelemetryRing} from './telemetry'
+import {TelemetryRing, TurnTracer} from './telemetry'
 import {type PendingApproval} from './approval'
 import {
   AcknowledgementPicker,
@@ -111,6 +111,8 @@ export class VoiceController {
   private queuedStop: Utterance | null = null
   private endedAt = 0
   readonly telemetry = new TelemetryRing(100)
+  readonly tracer = new TurnTracer(120)
+  private currentTurnId: string | null = null
   private speechEnd = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
@@ -130,8 +132,9 @@ export class VoiceController {
       return (await res.json()).text||null
     })
 
-  private async decode(clip:Utterance,path:string,signal:AbortSignal){
+  private async decode(clip:Utterance,path:string,signal:AbortSignal,turnId:string|null=null){
     const start=performance.now()
+    this.tracer.mark(turnId,'recognitionStart',start)
     const candidate=clip.candidate
     if(candidate && candidate.interrupt===(path==='recognize?hint=stop') && !this.status.pendingApproval && !this.tasks.collectingDraft()){
       // Bound the extra wait if the quick recognizer is cold or busy.
@@ -140,13 +143,26 @@ export class VoiceController {
         timer=setTimeout(()=>resolve(null),55)
       })]).finally(()=>clearTimeout(timer))
       if(early&&!signal.aborted&&!this.status.pendingApproval&&!this.tasks.collectingDraft()){
-        this.telemetry.record('early-recognition',performance.now()-start)
+        const done=performance.now()
+        this.telemetry.record('early-recognition',done-start)
+        this.tracer.mark(turnId,'recognitionDone',done)
+        this.tracer.setMeta(turnId,{decoder:'early'})
         return {text:early,ignored:false}
       }
     }
     const res=await requestVoice(path,clip.pcm,'application/octet-stream',signal)
-    const result=await res.json() as {text:string;ignored?:boolean}
-    this.telemetry.record('full-recognition',performance.now()-start)
+    const result=await res.json() as {text:string;ignored?:boolean;decoder?:string}
+    const done=performance.now()
+    this.telemetry.record('full-recognition',done-start)
+    this.tracer.mark(turnId,'recognitionDone',done)
+    const vadRaw=Number(res.headers.get('x-jarvis-vad-ms'))
+    const decRaw=Number(res.headers.get('x-jarvis-decode-ms'))
+    const decName=res.headers.get('x-jarvis-decoder')||result.decoder||'server'
+    this.tracer.setMeta(turnId,{
+      decoder:decName,
+      ...(Number.isFinite(vadRaw)&&vadRaw>=0?{vadMs:vadRaw}:{}),
+      ...(Number.isFinite(decRaw)&&decRaw>=0?{decodeMs:decRaw}:{}),
+    })
     return result
   }
 
@@ -232,6 +248,7 @@ export class VoiceController {
   }
 
   private timing() {
+    if (this.currentTurnId) this.tracer.mark(this.currentTurnId,'firstUsefulText',performance.now())
     if (!this.endedAt) return
     const ms=Math.round(performance.now()-this.endedAt)
     this.telemetry.record('voice-text', ms, true)
@@ -327,6 +344,10 @@ export class VoiceController {
 
   private markInterrupted() {
     clearTimeout(this.interruptedTimer)
+    if (this.currentTurnId) {
+      this.tracer.finish(this.currentTurnId,'cancelled',performance.now())
+      this.currentTurnId=null
+    }
     this.cancelStudy?.()
     this.routineControl?.('stop')
     this.cue('interrupt')
@@ -537,6 +558,8 @@ export class VoiceController {
     if (stage !== 'standby' && stage !== 'listening') return
     const request = new AbortController()
     this.recognition = request
+    const turnId = this.tracer.begin(this.status.speaker, clip.endedAt, clip.endpointAt)
+    this.currentTurnId = turnId
     if (stage === 'standby') this.patch({wakeStatus:'Checking wake phrase…'})
     if (stage === 'listening') {
       clearTimeout(this.timer)
@@ -546,10 +569,16 @@ export class VoiceController {
       const protectedTurn=this.status.pendingApproval||this.tasks.collectingDraft()
       const path = stage === 'standby' ? 'recognize?hint=name' : protectedTurn ? 'recognize?hint=draft'
         : this.cameraToolsActive ? 'recognize?hint=halo' : 'recognize'
-      const {text,ignored} = await this.decode(clip,path,request.signal)
-      if (request.signal.aborted || this.recognition !== request) return
+      const {text,ignored} = await this.decode(clip,path,request.signal,turnId)
+      if (request.signal.aborted || this.recognition !== request) {
+        this.tracer.finish(turnId,'cancelled',performance.now())
+        if(this.currentTurnId===turnId)this.currentTurnId=null
+        return
+      }
       this.recognition = null
       if (ignored) {
+        this.tracer.finish(turnId,'ignored')
+        if(this.currentTurnId===turnId)this.currentTurnId=null
         this.gate.observeNoise(clip.pcm)
         this.patch({stage,wakeStatus:''})
         if(stage==='listening' && !this.continuous)
@@ -557,6 +586,8 @@ export class VoiceController {
         return
       }
       if (stage === 'listening' && performance.now() - this.lastSpokenAt < 1000 && isSelfEcho(text, this.lastSpoken)) {
+        this.tracer.finish(turnId,'ignored')
+        if(this.currentTurnId===turnId)this.currentTurnId=null
         this.patch({stage,wakeStatus:''})
         if(!this.continuous)
           this.timer=window.setTimeout(()=>this.sleep(), Math.max(0,this.listenUntil-performance.now()))
@@ -621,6 +652,8 @@ export class VoiceController {
         await this.respond(normalizeSpeech(command), command)
       }
     } catch (error) {
+      this.tracer.finish(turnId,'error')
+      if(this.currentTurnId===turnId)this.currentTurnId=null
       if (!request.signal.aborted) {
         const keepListening = stage === 'listening' && this.status.mic
         this.patch({
@@ -749,6 +782,10 @@ export class VoiceController {
         stream?.(fullReply, true)
       }
     } catch (error) {
+      if (this.currentTurnId) {
+        this.tracer.finish(this.currentTurnId,'error')
+        this.currentTurnId=null
+      }
       if (!request.signal.aborted) {
         this.stopPlayback()
         this.patch({
@@ -989,7 +1026,9 @@ export class VoiceController {
       return
     }
     const action = deskAction(words,!typed&&this.cameraToolsActive)
+    if (this.currentTurnId) this.tracer.mark(this.currentTurnId,'intent',performance.now())
     if (action) {
+      if (this.currentTurnId) this.tracer.mark(this.currentTurnId,'dispatch',performance.now())
       this.logStep(this.status.previewActions ? 'guide' : 'done', `Desk: ${action}`)
       this.resetPending()
       if(action==='hide' && !this.status.mic){
@@ -1084,6 +1123,7 @@ export class VoiceController {
     this.reasoning = request
     this.patch({heard:text,stage:'processing',error:'',reply:''})
     try {
+      if (this.currentTurnId) this.tracer.mark(this.currentTurnId,'dispatch',performance.now())
       const response = await requestVoice('command',
         JSON.stringify({text,preview:this.status.previewActions}), 'application/json', request.signal)
       const action = await response.json() as {kind:string;message?:string;target?:string;verb?:string;action?:DeskAction;contextPrompt?:string;review?:PendingApproval}
@@ -1215,10 +1255,11 @@ export class VoiceController {
   // With enough synthesis throughput, schedule up to two phrases ahead of playback.
   private speechStream(readBack=false) {
     clearTimeout(this.timer)
-    this.stopPlayback()
+    this.stopPlayback(false)
     this.gate.reset()
     const request = new AbortController()
     this.synthesis = request
+    const turnId = this.currentTurnId
     const speaker = this.status.speaker
     let emitted = ''
     let finished = false
@@ -1274,8 +1315,15 @@ export class VoiceController {
       rendering=true
       try{
         const spokenText=text
+        this.tracer.mark(turnId,'firstSynthRequest',performance.now())
         const response=await requestVoice('speak',JSON.stringify({voice:speaker,text:spokenText,speed:this.prefs.speedScale}),'application/json',request.signal)
         if(request.signal.aborted)return
+        const synthMs=Number(response.headers.get('x-jarvis-synth-ms'))
+        const cacheHdr=response.headers.get('x-jarvis-cache')
+        this.tracer.setMeta(turnId,{
+          ...(Number.isFinite(synthMs)&&synthMs>=0?{synthMs}:{}),
+          ...(cacheHdr==='hit'||cacheHdr==='miss'?{cached:cacheHdr==='hit'}:{}),
+        })
         const blob=await response.blob()
         if(request.signal.aborted)return
         await this.playout.enqueue(blob,request.signal,()=>{
@@ -1286,7 +1334,12 @@ export class VoiceController {
           if(audioLatency!=null)this.telemetry.record('voice-audio',audioLatency)
           this.speechEnd=0
           this.patch({stage:'speaking',...(audioLatency!=null ? {audioLatency} : {})})
-        },level=>this.onVoiceLevel(level),()=>void pump())
+        },level=>this.onVoiceLevel(level),()=>void pump(),ev=>{
+          this.tracer.mark(turnId,'decodedAudio',ev.decodedAt)
+          this.tracer.mark(turnId,'scheduledOutput',ev.scheduledAt)
+          this.tracer.finish(turnId,'ok')
+          if(this.currentTurnId===turnId)this.currentTurnId=null
+        })
         if(request.signal.aborted)return
         rendering=false
         void pump()
@@ -1341,7 +1394,11 @@ export class VoiceController {
     this.recognition = null
   }
 
-  private stopPlayback() {
+  private stopPlayback(cancelTurn = true) {
+    if (cancelTurn && this.currentTurnId) {
+      this.tracer.finish(this.currentTurnId,'cancelled',performance.now())
+      this.currentTurnId=null
+    }
     this.playout.stop()
     this.onVoiceLevel(0)
     this.synthesis?.abort()

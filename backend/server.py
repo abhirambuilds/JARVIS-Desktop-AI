@@ -705,7 +705,7 @@ def query_key(text):
 
 
 @app.post("/voice/recognize")
-async def voice_recognize(request: Request):
+async def voice_recognize(request: Request, response: Response):
     require_local_token(request)
     if request.headers.get("content-type") != "application/octet-stream":
         raise HTTPException(415)
@@ -713,28 +713,35 @@ async def voice_recognize(request: Request):
     if len(pcm) < 1600 or len(pcm) % 2:
         raise HTTPException(422, "Expected 16 kHz mono PCM16.")
     ignored = {"text": "", "ignored": True}
+    t0 = time.perf_counter()
+    def tag(decoder_name, t_vad_end, result):
+        response.headers["X-Jarvis-Vad-Ms"] = str(round((t_vad_end - t0) * 1000, 1))
+        response.headers["X-Jarvis-Decode-Ms"] = str(round((time.perf_counter() - t_vad_end) * 1000, 1))
+        response.headers["X-Jarvis-Decoder"] = decoder_name
+        return result
     # Run rumble removal, Silero VAD, denoising and normalization in one shared pass across all decoders.
     prepared = await asyncio.to_thread(detect_and_prepare, pcm, True, 1600, 3200)
+    t_vad = time.perf_counter()
     if prepared is None:
-        return ignored
+        return tag("none", t_vad, ignored)
     hint = request.query_params.get("hint")
     vocabulary = {"halo": True} if hint == "halo" and len(pcm) <= 32000 * 3 else {}
     if hint in ("early", "early-stop"):
         if len(pcm) > 4 * 32000:
-            return ignored
+            return tag("early", t_vad, ignored)
         candidate = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
-        return {"text": candidate} if early_command(candidate, hint == "early-stop") else ignored
+        return tag("early", t_vad, {"text": candidate} if early_command(candidate, hint == "early-stop") else ignored)
     name_hint = hint == "name"
     first = ""
     extended = quick_input is not None and hint in (None, "name") and 32000 * 3.6 < len(pcm) <= 32000 * 6
     if hint == "stop" or len(pcm) <= 32000 * 4 or extended:
         first = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
         if (hint == "stop" or len(pcm) <= 32000 * 4) and not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
-            return {"text": first}
+            return tag("parakeet", t_vad, {"text": first})
     if extended and consensus_query(first) and not is_phantom(first):
         other = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
         if not is_phantom(other) and consensus_query(other) and query_key(first) == query_key(other):
-            return {"text": other, "decoder": "consensus"}
+            return tag("consensus", t_vad, {"text": other, "decoder": "consensus"})
     if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
         fast = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
         if is_phantom(fast):
@@ -750,9 +757,9 @@ async def voice_recognize(request: Request):
         # Whisper often guesses "hello" for an indistinct clip. Require an
         # independent greeting before letting it trigger a spoken reply.
         if greeting(fast) and greeting(first):
-            return {"text": fast}
+            return tag("tiny", t_vad, {"text": fast})
         if greeting(fast) and not first and command_input.available:
-            return ignored
+            return tag("tiny", t_vad, ignored)
         # Never execute a destructive command from a single uncorroborated tiny.en guess.
         if fast and is_destructive_command(fast) and command_input.available and not agree:
             fast = ""
@@ -761,16 +768,16 @@ async def voice_recognize(request: Request):
         clash = bool(first and fast) and SequenceMatcher(None, first.lower(), fast.lower()).ratio() < 0.50
         if hint == "stop":
             if fast and (_is_stop_phrase(fast) or (agree and quick_command(fast))):
-                return {"text": fast}
+                return tag("tiny", t_vad, {"text": fast})
         elif fast and (agree or similar or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
-            return {"text": fast}
+            return tag("tiny", t_vad, {"text": fast})
     async with speech_input_busy:
         text = repair_transcript(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint, **vocabulary))
     if is_phantom(text):
-        return ignored
+        return tag("small", t_vad, ignored)
     if greeting(text) and command_input.available and not greeting(first):
-        return ignored
-    return {"text": text}
+        return tag("small", t_vad, ignored)
+    return tag("small", t_vad, {"text": text})
 
 
 @app.post("/voice/speak")
@@ -787,12 +794,19 @@ async def voice_speak(request: Request):
         raise HTTPException(422, "Select a local voice and enter up to 240 characters.") from None
     if not voice_output.installed:
         raise HTTPException(503, "Offline voices are missing. Run Setup.cmd.")
-    if voice_output.cached(message, speaker, speed):
+    t0 = time.perf_counter()
+    hit = voice_output.cached(message, speaker, speed)
+    if hit:
         audio = await asyncio.to_thread(voice_output.render, message, speaker, speed)
     else:
         async with speech_output_busy:
             audio = await asyncio.to_thread(voice_output.render, message, speaker, speed)
-    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    synth_ms = round((time.perf_counter() - t0) * 1000, 1)
+    return Response(audio, media_type="audio/wav", headers={
+        "Cache-Control": "no-store",
+        "X-Jarvis-Synth-Ms": str(synth_ms),
+        "X-Jarvis-Cache": "hit" if hit else "miss",
+    })
 
 
 async def read_route_request(request):

@@ -11,6 +11,7 @@ const noiseWindowFrames = 35
 export interface Utterance {
   pcm: ArrayBuffer
   endedAt: number
+  endpointAt?: number
   candidate?: {interrupt:boolean; text:Promise<string | null>}
 }
 
@@ -272,7 +273,7 @@ export class VoiceGate {
         const candidate=this.candidate
         this.candidate=undefined
         this.preview=undefined
-        if(longEnough)this.onSpeech({pcm:encode(frames),endedAt,candidate})
+        if(longEnough)this.onSpeech({pcm:encode(frames),endedAt,endpointAt:now,candidate})
       }
     }
     this.history.push(frame)

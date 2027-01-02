@@ -8,18 +8,22 @@ export class VoicePlayout {
 
   get size(){ return this.active.size }
 
-  async enqueue(blob:Blob, signal:AbortSignal, onStart:()=>void, onLevel:(level:number)=>void, onDone:()=>void){
+  async enqueue(blob:Blob, signal:AbortSignal, onStart:()=>void, onLevel:(level:number)=>void, onDone:()=>void,
+                onTiming?:(ev:{decodedAt:number;scheduledAt:number})=>void){
     const revision=this.revision
     const context=this.context??=new AudioContext({latencyHint:'interactive'})
     if(context.state==='suspended')await context.resume()
     if(signal.aborted || revision!==this.revision)return
     const audio=await context.decodeAudioData(await blob.arrayBuffer())
+    const decodedAt=performance.now()
     if(signal.aborted || revision!==this.revision)return
     const source=context.createBufferSource()
     source.buffer=audio
     source.connect(context.destination)
     const start=Math.max(context.currentTime,this.next)
     this.next=start+audio.duration
+    const scheduledAt=performance.now()+Math.max(0,(start-context.currentTime)*1000)
+    onTiming?.({decodedAt,scheduledAt})
     const data=audio.getChannelData(0)
     let started=false
     const update=()=>{
@@ -51,7 +55,7 @@ export class VoicePlayout {
     cancelAnimationFrame(this.animation)
     for(const source of this.active){
       source.onended=null
-      source.stop()
+      try{source.stop()}catch{}
       source.disconnect()
     }
     this.next=0

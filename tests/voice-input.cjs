@@ -6,7 +6,13 @@ module.exports = async function simulateInput(ui) {
         if (String(url).startsWith('/voice/recognize')) {
           const result = await response.clone().json()
           window.lastFixture = result.text
-          window.fixtureDecoder = result.decoder || 'standard'
+          window.fixtureDecoder = response.headers.get('x-jarvis-decoder') || result.decoder || 'standard'
+          window.fixtureVadMs = Number(response.headers.get('x-jarvis-vad-ms') || 0)
+          window.fixtureDecodeMs = Number(response.headers.get('x-jarvis-decode-ms') || 0)
+        }
+        if (String(url).startsWith('/voice/speak')) {
+          window.lastSynthCache = response.headers.get('x-jarvis-cache') || 'miss'
+          window.lastSynthMs = Number(response.headers.get('x-jarvis-synth-ms') || 0)
         }
         return response
       }
