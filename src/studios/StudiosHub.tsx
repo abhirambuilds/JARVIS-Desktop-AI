@@ -15,10 +15,14 @@ export type StudioId =
   | 'proactive'
 
 const LectureStudio = lazy(() => import('./lectures/LectureStudio').then(m => ({default: m.LectureStudio})))
+const ResearchStudio = lazy(() => import('./research/ResearchStudio').then(m => ({default: m.ResearchStudio})))
+const EngLabStudio = lazy(() => import('./englab/EngLabStudio').then(m => ({default: m.EngLabStudio})))
 
 // Only implemented studios are listed here — zero placeholder/dummy tabs.
 export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
   {id: 'lectures', label: 'Lectures'},
+  {id: 'research', label: 'Research'},
+  {id: 'englab', label: 'Eng Lab'},
 ]
 
 export function StudiosHub({
@@ -56,6 +60,8 @@ export function StudiosHub({
       <div className="studios-body">
         <Suspense fallback={<p>Loading studio…</p>}>
           {tab === 'lectures' && <LectureStudio voiceText={voiceText} onNotice={onNotice}/>}
+          {tab === 'research' && <ResearchStudio voiceText={voiceText} onNotice={onNotice}/>}
+          {tab === 'englab' && <EngLabStudio voiceText={voiceText} onNotice={onNotice}/>}
         </Suspense>
       </div>
     </section>

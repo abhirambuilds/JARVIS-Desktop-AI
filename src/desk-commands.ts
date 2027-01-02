@@ -90,6 +90,8 @@ export const deskCommands = {
   openRoutines:['Open routines','show routines','routine library','my routines'],
   openStudios:['Open studios','show studios','open studio hub','jarvis studios'],
   openLectures:['Open lecture studio','open my machines lecture','open lecture player','lecture classroom'],
+  openResearch:['Open research library','open bibliography','import my project bibliography','research studio'],
+  openEngLab:['Open engineering lab','open circuit lab','open oscilloscope','engineering laboratory'],
   closeStudios:['Close studios','hide studios','close studio hub'],
   skip: ['Skip opening','skip intro','skip startup'],
   noPreview: ['Hide camera preview','hide preview','hide camera'],

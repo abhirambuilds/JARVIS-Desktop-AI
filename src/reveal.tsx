@@ -167,6 +167,8 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='openRoutines'){setRoutinesOpen(true);setGuide(false);return}
     if(key==='openStudios'){setStudiosOpen(true);setGuide(false);return}
     if(key==='openLectures'){setStudioTab('lectures');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openResearch'){setStudioTab('research');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openEngLab'){setStudioTab('englab');setStudiosOpen(true);setGuide(false);return}
     if(key==='closeStudios'){setStudiosOpen(false);return}
     if(key==='screen'){
       setLiveNote(null)
