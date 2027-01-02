@@ -114,7 +114,7 @@ export function deskAction(words:string,liveCameraSpeech=false) {
   if (/^(?:show|sho|sure|shore|so|showed|display|list|open)(?: me)?(?: all)?(?: the| my| your)?(?: available| voice)? (?:commands?|comments?|commence|commons|come on|comands?|com mons|com mands?)(?: list)?$/.test(guideCandidate)) return 'guide'
   if (/^(?:show|sho|sure|shore|so|showed) (?:the )?(?:camera )?preview$/.test(name)) return 'preview'
   // Repair only local tool names while an active camera session is listening.
-  const air=liveCameraSpeech&&/^(?:open |start )?(?:air|a ir|they re|they are|their|there|hair|heir|ear|ayer|the air|an air) (canvas|keyboard|key board|calculator|mouse|synth|synthesis|sint|sinth|synthesizer|synced|sync|synths|since|sinned)$/.exec(name)
+  const air=liveCameraSpeech&&/^(?:open |start )?(?:air|a ir|they re|they are|their|there|hair|heir|ear|ayer|the air|an air) (canvas|keyboard|key board|calculator|mouse|synth|synthesis|sint|sinth|synthesizer|synced|sync|synths|since|sinned)(?: air)?$/.exec(name)
   if(air)return air[1]==='mouse'?'gestureMouse':air[1]==='canvas'?'gestureInk':air[1].includes('board')?'gestureKeys':air[1]==='calculator'?'gestureCalc':'gestureSynth'
   const direct = (Object.keys(deskCommands) as DeskAction[]).find(key =>
     deskCommands[key].some(alias=>alias.toLowerCase()===name))
