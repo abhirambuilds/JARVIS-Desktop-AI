@@ -47,7 +47,7 @@ export function detectMultilingualAddress(text: string): { speaker: Speaker; com
   if (enMatch) {
     const speaker = enMatch[1].toLowerCase() as Speaker
     const tail = enMatch[2].trim()
-    if (/^(?:మేలుకో|ఎழுந்திரு)$/.test(tail)) return { speaker, command: '', locale: tail === 'మేలుకో' ? 'te-IN' : 'ta-IN' }
+    if (/^(?:మేలుకో|எழுந்திரு)$/.test(tail)) return { speaker, command: '', locale: tail === 'మేలుకో' ? 'te-IN' : 'ta-IN' }
     if (/\b(?:open cheyyi|teruvu|explain pannu|thira|moodu|niruthu|aapu|cheppu|sollu)\b/i.test(tail) || /[\u0C00-\u0C7F\u0B80-\u0BFF]/.test(tail)) {
       const loc: LocaleId = /[\u0C00-\u0C7F]|\b(?:cheyyi|cheppu|aapu|teruvu)\b/i.test(tail) ? 'te-IN' : 'ta-IN'
       return { speaker, command: tail, locale: loc }
@@ -67,10 +67,10 @@ export function isMultilingualStop(text: string): { isStop: boolean; isRefusal: 
     .replace(/\s+(?:jarvis|friday|జార్విస్|ఫ్రైడే|ஜார்விஸ்|ஃபிரைடே|பிரைடே)$/, '')
     .trim()
   // Refusals ("వద్దు, పంపొద్దు", "வேண்டாம், அனுப்பாதே") must NOT be collapsed into generic stop-speech if action-bound.
-  if (/(?:వద్దు|పంపొద్దు|చేయొద్దు|వేண்டாம்|வேண்டாமே|அனுப்பாதே|செய்யாதே|\bdon'?t send\b|\bno don'?t\b)/.test(body)) {
+  if (/(?:వద్దు|పంపొద్దు|చేయొద్దు|வேண்டாம்|வேண்டாமே|அனுப்பாதே|செய்யாதே|\bdon'?t send\b|\bno don'?t\b)/.test(body)) {
     return { isStop: false, isRefusal: true }
   }
-  const stopHit = /^(?:stop|stop speaking|be quiet|ఆపు|ఆపెయ్యి|చాలు|நிறுத்து|நிறுத்துங்கள்|போதும்|aapu|niruthu)(?:\s+(?:speaking|talking|please|రా|అమ్மா|now))?$/.test(body)
+  const stopHit = /^(?:stop|stop speaking|be quiet|ఆపు|ఆపెయ్యి|చాలు|நிறுத்து|நிறுத்துங்கள்|போதும்|aapu|niruthu)(?:\s+(?:speaking|talking|please|రా|அம்மா|now))?$/.test(body)
   return { isStop: stopHit, isRefusal: false }
 }
 
@@ -104,7 +104,7 @@ function detectLocale(text: string): LocaleId {
 export function parseMultilingualIntent(rawText: string): MultilingualIntent | null {
   const raw = rawText.normalize('NFC').trim()
   // Reject explicit negations before checking action verbs!
-  if (/(?:వద్దు|తెరవొద్దు|మూయొద్దు|పంపొద్దు|వేண்டாம்|திறக்காதே|மூடாதே|அனுப்பாதே|\bdon'?t\b|\bdo not\b|\bnever\b)/i.test(raw)) {
+  if (/(?:వద్దు|తెరవొద్దు|మూయొద్దు|పంపొద్దు|வேண்டாம்|திறக்காதே|மூடாதே|அனுப்பாதே|\bdon'?t\b|\bdo not\b|\bnever\b)/i.test(raw)) {
     return null
   }
   const stripped = (detectMultilingualAddress(raw)?.command ?? raw)
@@ -173,4 +173,28 @@ export function parseMultilingualIntent(rawText: string): MultilingualIntent | n
     }
   }
   return null
+}
+
+// The exploratory intent classifier also matches phrases inside sentences.
+// Only whole, unambiguous commands may enter the existing desktop dispatcher.
+export function localizedDesktopCommand(input:string):string|null {
+  const request=input.normalize('NFC').trim().replace(/[.!?]+$/,'').trim()
+  const body=request.replace(/^(?:జార్విస్|ఫ్రైడే|ஜார்விஸ்|ஃபிரைடே|பிரைடே|jarvis|friday)[\s,]+/i,'')
+  if(/^(?:కమాండ్లు చూపించు|கட்டளைகளைக் காட்டு|கட்டளைகளை காட்டு)$/u.test(body))return 'show commands'
+  if(/^(?:దాన్ని మూసేయి|அதை மூடு|daanni mooseyi|adha moodu)$/i.test(body))return 'close it'
+  if(/^(?:కిందికి స్క్రోల్(?: చేయి)?|கீழே ஸ்க்ரோல்(?: செய்)?|kindiki scroll|keela scroll)$/i.test(body))return 'scroll down'
+  if(/^(?:పైకి స్క్రోల్(?: చేయి)?|மேலே ஸ்க்ரோல்(?: செய்)?|paiki scroll|mela scroll)$/i.test(body))return 'scroll up'
+  if(/^(?:ఇంకా సులభంగా చెప్పు|இன்னும் எளிதாகச்? சொல்)$/u.test(body))return 'explain more simply'
+  const open=/^(.+?)\s+(?:తెరువు|ఓపెన్ చేయి|open cheyyi|திற|திறக்கவும்|open pannu|open panna|teruvu|thira)$/i.exec(body)
+  if(open){
+    for(const [pattern,name] of APP_MAP){
+      const match=pattern.exec(open[1].toLowerCase())
+      if(match && match[0]===open[1].toLowerCase())return 'open '+name
+    }
+  }
+  return null
+}
+
+export function mixedRefusal(input:string):boolean {
+  return /(?:వద్దు|తెరవొద్దు|మూయొద్దు|చేయొద్దు|పంపొద్దు|చేయకు|వద్దని|வேண்டாம்|வேணாம்|திறக்காதே|மூடாதே|அனுப்பாதே|செய்யாதே|\b(?:vaddu|vendam|vendaam)\b)/iu.test(input.normalize('NFC'))
 }

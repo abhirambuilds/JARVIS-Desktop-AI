@@ -72,14 +72,18 @@ def prepare_safe_snapshot(
         safe_controls.append({**c, "name": clean_name, "value": clean_val})
 
     clean_ocr, r_ocr = redact_sensitive_text(ocr_text)
-    redactions += r_ocr
+    clean_title, r_title = redact_sensitive_text(window_title)
+    redactions += r_ocr + r_title
+    texts = [clean_title, clean_ocr]
+    for control in safe_controls:
+        texts.extend([control["name"], control.get("value") or ""])
     return {
         "allowed": True,
         "reason": "ok",
-        "windowTitle": window_title,
+        "windowTitle": clean_title,
         "controls": safe_controls,
         "ocrText": clean_ocr,
         "redactions": redactions,
         "untrustedData": True,
-        "injectionDetected": screen_text_has_instruction_injection(clean_ocr),
+        "injectionDetected": any(screen_text_has_instruction_injection(t) for t in texts),
     }

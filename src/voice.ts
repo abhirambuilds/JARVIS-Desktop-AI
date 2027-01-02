@@ -20,7 +20,7 @@ import {
 import {TaskFlow} from './tasks'
 import {deskAction, type DeskAction} from './desk-commands'
 import {localRequest, routingApi, type RouteResult} from './routing'
-import {detectMultilingualAddress, isMultilingualStop} from './i18n/multilingual-commands'
+import {detectMultilingualAddress, isMultilingualStop, localizedDesktopCommand, mixedRefusal} from './i18n/multilingual-commands'
 import {classifyTrilingualApproval} from './i18n/trilingual-approval'
 import {sfx} from './sfx'
 import {VoicePlayout} from './voice-playout'
@@ -298,7 +298,7 @@ export class VoiceController {
       if(this.activeSpoken && isSelfEcho(text,this.activeSpoken)) return
       const command = address(text,true)?.command ?? text
       const words=normalizeSpeech(command)
-      if(this.status.pendingApproval && /^(cancel|cancel it|never mind|discard|abort|no)$/.test(words)){
+      if(this.status.pendingApproval && (/^(discard|abort)$/.test(words) || classifyTrilingualApproval(command)==='cancel')){
         this.cancelPending()
         return
       }
@@ -686,7 +686,7 @@ export class VoiceController {
           if (named.speaker!==this.status.speaker) this.resetPending()
           this.patch({speaker:named.speaker})
         }
-        if (!words || named?.command === '') {
+        if ((!words && !/[\u0B80-\u0C7F]/u.test(text)) || named?.command === '') {
           this.listen(true)
           if(named)this.cue('wake')
           if (!words) this.patch({error:'No clear words detected. Try the command again.'})
@@ -846,10 +846,24 @@ export class VoiceController {
   private async respond(rawWords: string, rawText: string, typed=false) {
     // Strip leading discourse fillers ("now", "ok", "so", "well") and trailing vocatives (", friday", ", jarvis")
     // before matching approvals, desk commands, batch actions, or search intents.
-    const text = rawText.trim()
+    let text = rawText.trim()
       .replace(/^(?:(?:uh|um|now|ok|okay|alright|all right|so|then|next|well|and)[, ]+)+/i, '')
       .replace(/(?:[, ]+(?:jarvis|jervis|jarves|friday|fri day|fryday)(?:\s+ji)?)+[.!?]*$/i, '')
       .trim() || rawText.trim()
+    const literalInput=this.tasks.collectingDraft() || this.dictateUntil>performance.now()
+    if(!literalInput && !this.status.pendingApproval) {
+      if(mixedRefusal(text)){
+        this.patch({heard:text,reply:'No action taken.',stage:this.status.mic?'listening':'off'})
+        if(this.status.mic)this.followUp()
+        return
+      }
+      const localized=localizedDesktopCommand(text)
+      if(localized){
+        const addressed=detectMultilingualAddress(text)
+        if(addressed && addressed.speaker!==this.status.speaker)this.patch({speaker:addressed.speaker})
+        text=localized
+      }
+    }
     const words = normalizeSpeech(text) || rawWords
     if (stopCommand(rawWords,this.status.speaker) || stopCommand(words,this.status.speaker) || isMultilingualStop(rawText).isStop) {
       this.pending = []
@@ -862,7 +876,7 @@ export class VoiceController {
     }
     if(this.dictateUntil>performance.now() && !this.status.pendingApproval){
       this.dictateUntil=0
-      if(/^(?:no|cancel|never mind|discard|abort)$/.test(words)){this.cancelPending();return}
+      if(/^(?:no|cancel(?:led|ed)?|never mind|discard|abort)$/.test(words)){this.cancelPending();return}
       if(!/^(?:sleep|go to sleep|mute mic|background mode)$/.test(words)){
         const literal=rawText.trim()
         // The explicit prefix bypasses action parsing on the server.

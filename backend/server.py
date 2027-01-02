@@ -259,6 +259,9 @@ async def voice_intent(request: Request):
     return result
 
 
+# Same-origin renderer GETs may omit Origin. POST supplies it without
+# weakening the shared token and origin checks.
+@app.post("/voice/languages")
 @app.get("/voice/languages")
 async def voice_languages(request: Request):
     require_local_token(request)
@@ -266,6 +269,7 @@ async def voice_languages(request: Request):
     return await asyncio.to_thread(probe_language_capabilities)
 
 
+@app.post("/screen/uia")
 @app.get("/screen/uia")
 async def screen_uia(request: Request):
     require_local_token(request)

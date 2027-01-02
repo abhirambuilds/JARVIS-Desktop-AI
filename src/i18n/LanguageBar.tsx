@@ -1,5 +1,5 @@
 // Prompt 201/202/210 — Trilingual language switcher & first-run preview (zero silent downloads).
-import {useEffect} from 'react'
+import {useEffect, useState} from 'react'
 import {X} from 'lucide-react'
 import {
   DEFAULT_CAPABILITY_MATRIX,
@@ -13,7 +13,7 @@ import './language-bar.css'
 
 export function LanguageModal({
   prefs,
-  capabilities = DEFAULT_CAPABILITY_MATRIX,
+  capabilities: supplied,
   onChange,
   onReset,
   onClose,
@@ -30,8 +30,35 @@ export function LanguageModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  const [detected,setDetected]=useState<Record<LocaleId,CapabilityEntry>>()
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    if(supplied)return
+    const ctl=new AbortController()
+    const timer=window.setTimeout(()=>ctl.abort(),14000)
+    let active=true
+    fetch('/voice/languages',{method:'POST',headers:{Authorization:'Bearer '+location.hash.slice(1)}, signal:ctl.signal,cache:'no-store'})
+      .then(async response=>{
+        if(!response.ok)throw Error('probe')
+        const {locales}=await response.json()
+        const next=structuredClone(DEFAULT_CAPABILITY_MATRIX)
+        for(const id of Object.keys(next) as LocaleId[]){
+          for(const field of ['asr','tts','ocr'] as const){
+            const status=locales?.[id]?.[field]
+            if(status!=='ready' && status!=='missing-pack')throw Error('probe')
+            next[id][field].status=status
+          }
+        }
+        if(active)setDetected(next)
+      }).catch(()=>{if(active)setFailed(true)}).finally(()=>clearTimeout(timer))
+    return ()=>{active=false;clearTimeout(timer);ctl.abort()}
+  },[supplied])
+  const capabilities=supplied ?? detected
   const loc = prefs.uiLocale
-  const activeCap = capabilities[prefs.outputLocale]
+  const inputId=prefs.inputLocale==='auto' ? prefs.uiLocale : prefs.inputLocale
+  const activeInput=capabilities?.[inputId].asr
+  const activeOutput=capabilities?.[prefs.outputLocale].tts
+  const activeOcr=capabilities?.[loc].ocr
 
   return <div className="lang-mask" onClick={onClose}>
     <section className="lang-card" role="dialog" aria-label={t(loc, 'lang.picker.title')} onClick={e => e.stopPropagation()}>
@@ -44,13 +71,13 @@ export function LanguageModal({
       <div className="lang-preview-cards" role="group" aria-label="Language preview">
         {(['en-IN', 'te-IN', 'ta-IN'] as LocaleId[]).map(id => {
           const meta = LOCALE_META[id]
-          const cap = capabilities[id]
-          const allReady = cap.asr.status === 'ready' && cap.tts.status === 'ready' && cap.ocr.status === 'ready'
+          const cap = capabilities?.[id]
+          const allReady = cap && cap.asr.status === 'ready' && cap.tts.status === 'ready' && cap.ocr.status === 'ready'
           return <button key={id} aria-pressed={prefs.uiLocale === id} onClick={() => onChange({...prefs, uiLocale: id})}>
             <strong>{meta.nativeName}</strong>
             <span>{meta.sampleLine}</span>
             <small className={allReady ? '' : 'warn'}>
-              {allReady ? t(loc, 'lang.picker.ready') : t(loc, 'lang.picker.missingPack', {size: cap.asr.sizeHint})}
+              {!cap ? (failed?'Check unavailable':'Checking…') : allReady ? t(loc, 'lang.picker.ready') : t(loc,'lang.picker.missingPack',{size:[cap.asr.status!=='ready'?'ASR':'',cap.tts.status!=='ready'?'TTS':'',cap.ocr.status!=='ready'?'OCR':''].filter(Boolean).join(' + ')})}
             </small>
           </button>
         })}
@@ -89,10 +116,13 @@ export function LanguageModal({
         </label>
       </div>
 
-      <div className="lang-sample-box">
-        <div><strong>ASR:</strong> {activeCap.asr.provider} ({activeCap.asr.status}) · {activeCap.asr.sizeHint}</div>
-        <div><strong>TTS:</strong> {activeCap.tts.provider} ({activeCap.tts.status}) · {activeCap.tts.sizeHint}</div>
-        <div><strong>OCR:</strong> {activeCap.ocr.provider} ({activeCap.ocr.status}) · {activeCap.ocr.sizeHint}</div>
+      <div className="lang-sample-box" role="status" data-probe-state={capabilities?'checked':failed?'failed':'waiting'}>
+        {activeInput && activeOutput && activeOcr ? <>
+          <div>ASR · {inputId} · {activeInput.status}</div>
+          <div>TTS · {prefs.outputLocale} · {activeOutput.status}</div>
+          <div>OCR · {loc} · {activeOcr.status}</div>
+          <div>Local inventory only. Desktop speech currently runs in English.</div>
+        </> : failed?'Could not check installed packs.':'Checking local language packs…'}
       </div>
 
       <p className="lang-note">{t(loc, 'lang.picker.noSilentDownload')}</p>

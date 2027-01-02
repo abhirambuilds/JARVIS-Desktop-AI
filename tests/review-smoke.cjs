@@ -23,6 +23,15 @@ module.exports=async function reviewSmoke(win,app){
     await wait(200)
   }
   win.webContents.setAudioMuted(true)
+  await ui("document.querySelector('.lang-toggle').click()")
+  await until("document.querySelector('[data-probe-state=checked]')")
+  for(const [i,lang] of [[1,'te-IN'],[2,'ta-IN'],[0,'en-IN']]){
+    await ui("document.querySelectorAll('.lang-preview-cards button')["+i+"].click()")
+    await until("document.documentElement.lang==="+JSON.stringify(lang))
+  }
+  await ui("document.querySelector('.lang-head button').click()")
+  await until("!document.querySelector('.lang-mask')")
+  console.log('Installed language check and three interface languages passed')
   await type('Full screen')
   await wait(350)
   assert.ok(win.isFullScreen())
@@ -34,6 +43,10 @@ module.exports=async function reviewSmoke(win,app){
   await type('Hide commands')
   const transcript="document.querySelector('.voice-transcript[role=status]')?.innerText"
   for (const [phrase,pattern] of [
+    ['జార్విస్, కాలిక్యులేటర్ తెరువు',/Open Calculator/i],
+    ['கால்குலேட்டரைத் திற',/Open Calculator/i],
+    ['Open Calculator வேண்டாம்',/No action taken/i],
+    ['Open Calculator వద్దు',/No action taken/i],
     ['Now, Open Calculator and Notepad.',/Calculator.*Notepad/s],
     ['Close YouTube, Friday.',/Close YouTube/i],
     ['electrical vehicles on Google',/Google for .electrical vehicles./i],
@@ -49,6 +62,7 @@ module.exports=async function reviewSmoke(win,app){
     await type(phrase)
     assert.match(await ui(transcript),pattern,phrase)
   }
+  console.log('Telugu and Tamil command previews and mixed refusals passed')
   await type('Take a photo of me')
   await until(transcript+"?.includes('Photo saved')")
   await until("document.querySelector('.voice-status').innerText.includes('Microphone off')")

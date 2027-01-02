@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react'
-import {ArrowUpRight, AudioLines, Mic, MicOff, Moon, Radio, Volume2, X} from 'lucide-react'
+import {ArrowUpRight, Mic, MicOff, Moon, Radio, Volume2, X} from 'lucide-react'
+import {OrbitalLogo} from './motion/OrbitalLogo'
 import {agents} from './voice-gate'
 import type {VoiceController, VoiceStatus} from './voice'
 
@@ -26,7 +27,7 @@ export function VoicePanel({voice,status,close}:{voice:VoiceController;status:Vo
   const interruptible = status.stage === 'speaking' || status.stage === 'processing'
   return <section className="voice-panel" aria-label="Voice assistant">
     <div className="voice-heading">
-      <div className="panel-icon"><AudioLines/></div>
+      <OrbitalLogo speaker={status.speaker} size={34} state={status.error?'error':busy?'thinking':status.stage==='listening'||status.stage==='speaking'?status.stage:'idle'}/>
       <div><h2>Local voice</h2><p>Ctrl + Shift + J</p></div>
       <button aria-label="Close voice panel" onClick={close}><X/></button>
     </div>

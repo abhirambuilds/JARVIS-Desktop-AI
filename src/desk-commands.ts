@@ -120,7 +120,12 @@ export const workspaceActions=new Set<DeskAction>([
 ])
 export function deskAction(words:string,liveCameraSpeech=false) {
   const normalized = words.toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim()
-  const name = normalized.replace(/^(?:(?:can|could|would) you )?(?:please |just )?/,'').replace(/ please$/,'')
+  const requested = normalized.replace(/^(?:(?:can|could|would) you )?(?:please |just )?/,'').replace(/ please$/,'')
+  // A recognizer can echo a short label in a single utterance. Collapse
+  // only repeated tool names during live camera use, never arbitrary actions.
+  const name = liveCameraSpeech ? requested.replace(
+    /^(air (?:canvas|keyboard|calculator|mouse|synth)|radial menu|physics sandbox|presentation mode|gesture macros|(?:model|desk|window|media) gestures)(?: \1){1,2}$/, '$1'
+  ) : requested
   // Strip optional wake name strictly for read-only guide commands so "Jarvis show commands" works without risking sensitive actions.
   const guideCandidate = name.replace(/^(?:(?:hey|hi|hello|okay|ok) )?(?:jarvis|jervis|jarves|friday|fryday) /,'')
   // Permit sound-alikes only for opening this read-only panel or unhiding an already-live preview.

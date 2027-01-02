@@ -10,7 +10,7 @@ const CLEAN_CONFIRM_EN = /^(?:(?:uh|um|okay|ok|well) )?(?:yes(?: (?:please(?: co
 const CLEAN_CONFIRM_TE = /^(?:అవును(?:[ ,]+(?:నిర్ధారించు|నిర్ధారించండి|చేయి|సరే))?|నిర్ధారించు|నిర్ధారించండి)$/
 const CLEAN_CONFIRM_TA = /^(?:ஆம்(?:[ ,]+(?:உறுதிப்படுத்து|உறுதிப்படுத்துங்கள்|செய்|சரி))?|உறுதிப்படுத்து|உறுதிப்படுத்துங்கள்)$/
 
-const CLEAN_CANCEL = /^(?:no|cancel|stop|never ?mind|వద్దు|రద్దు(?: చేయి)?|పంపొద్దు|ఆపు|வேண்டாம்|ரத்து(?: செய்)?|அனுப்பாதே|நிறுத்து)$/i
+const CLEAN_CANCEL = /^(?:no|cancel(?:led|ed| it)?|stop|never ?mind|వద్దు|రద్దు(?: చేయి)?|పంపొద్దు|ఆపు|வேண்டாம்|ரத்து(?: செய்)?|அனுப்பாதே|நிறுத்து)$/i
 
 export function classifyTrilingualApproval(
   utterance: string,

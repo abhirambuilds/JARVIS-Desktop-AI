@@ -1,4 +1,5 @@
 .orb-j{display:inline-grid;place-items:center;line-height:0;vertical-align:middle}
+.orb-j .orb-sat{transform-box:fill-box;transform-origin:center}
 .orb-j .orb-arc-1,.orb-j .orb-arc-2{transform-origin:256px 256px;transition:opacity 240ms cubic-bezier(.22,1,.36,1)}
 .orb-j:not(.orb-reduced).orb-state-listening .orb-sat{animation:orbPulse 1.4s ease-in-out infinite}
 .orb-j:not(.orb-reduced).orb-state-thinking .orb-arc-1{animation:orbSpin 3.6s linear infinite}

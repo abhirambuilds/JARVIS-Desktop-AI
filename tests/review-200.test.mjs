@@ -82,3 +82,30 @@ test('mixed refusals, quotes and correction phrases never grant approval',()=>{
   }
   for(const value of ['Yep, confirm it','Yes, confirm.', 'అవును', 'ஆம்'])assert.equal(decision(value),'confirm')
 })
+
+import {deskAction} from '../src/desk-commands.ts'
+test('live Halo resolves exact label echoes without replaying unrelated commands',()=>{
+  assert.equal(deskAction('Air canvas, Air canvas,',true),'gestureInk')
+  assert.equal(deskAction('Air canvas, Air canvas,'),undefined)
+  assert.equal(deskAction('Air canvas, Air keyboard',true),undefined)
+  assert.equal(deskAction('Clear ink clear ink',true),undefined)
+})
+
+import {localizedDesktopCommand, mixedRefusal} from '../src/i18n/multilingual-commands.ts'
+test('native desktop commands consume a whole request only',()=>{
+  for (const input of ['కాలిక్యులేటర్ తెరువు','கால்குலேட்டரைத் திற','calculator open cheyyi','calculator open pannu']){
+    assert.equal(localizedDesktopCommand(input),'open Calculator')
+  }
+  for (const input of ['Explain calculator open cheyyi','கால்குலேட்டரைத் திறக்காதே','కాలిక్యులేటర్ తెరువు వద్దు','calculator and gmail open pannu']){
+    assert.equal(localizedDesktopCommand(input),null)
+  }
+  assert.ok(mixedRefusal('Open calculator வேண்டாம்'))
+  assert.ok(mixedRefusal('Open calculator వద్దు'))
+  assert.equal(localizedDesktopCommand('கட்டளைகளைக் காட்டு'),'show commands')
+  assert.equal(localizedDesktopCommand('కమాండ్లు చూపించు'),'show commands')
+  assert.equal(localizedDesktopCommand('கீழே ஸ்க்ரோல் செய்'),'scroll down')
+})
+
+test('both recognizer spellings of cancelled dismiss a pending review',()=>{
+  for(const word of ['Cancel.', 'Cancelled.', 'Canceled.', 'Cancel it.'])assert.equal(decision(word),'cancel')
+})
