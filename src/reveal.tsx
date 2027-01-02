@@ -79,6 +79,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   const [studioTab,setStudioTab]=useState<StudioId>('lectures')
   const [studioVoice,setStudioVoice]=useState<{text:string;id:number}|null>(null)
   const studioSeq=useRef(0)
+  const studiosOpenRef=useRef(false)
+  studiosOpenRef.current=studiosOpen
+  const studioTabRef=useRef<StudioId>('lectures')
+  studioTabRef.current=studioTab
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -173,6 +177,9 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     if(key==='openTools'){setStudioTab('tools');setStudiosOpen(true);setGuide(false);return}
     if(key==='openSpatial'){setStudioTab('spatial');setStudiosOpen(true);setGuide(false);return}
     if(key==='openDevices'){setStudioTab('devices');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openSemester'){setStudioTab('semester');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openPortfolio'){setStudioTab('portfolio');setStudiosOpen(true);setGuide(false);return}
+    if(key==='openProactive'){setStudioTab('proactive');setStudiosOpen(true);setGuide(false);return}
     if(key==='closeStudios'){setStudiosOpen(false);return}
     if(key==='screen'){
       setLiveNote(null)
@@ -300,6 +307,18 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     })
     voice.current = controller
     controller.onMission=action=>missionRef.current.run(action)
+    controller.onStudioInput=raw=>{
+      if(!studiosOpenRef.current)return false
+      const low=raw.toLowerCase()
+      const tab=studioTabRef.current
+      const hit=(tab==='lectures'&&/\b(?:explain|search lecture|mark (?:a )?doubt|pause (?:and|to) explain|chapters?|bilingual|smart speed|normal speed|audience questions?|speakers?|export (?:lecture|notebook))\b/.test(low))
+        ||(tab==='research'&&/\b(?:ieee|apa|export (?:defense|evidence)|gaps?|disagreements?|inspect|check citations?)\b/.test(low))
+        ||(tab==='englab'&&/\b(?:connect a |double (?:the )?capacitor|alias|bode|cutoff)\b/.test(low))
+        ||(tab==='proactive'&&/\b(?:dashboard|widgets?|layout)\b/.test(low)&&/\b(?:next lab|build|exam|countdown|circuit|attendance|inbox)\b/.test(low))
+      if(!hit)return false
+      setStudioVoice({text:raw,id:++studioSeq.current})
+      return true
+    }
     controller.onClearHistory=()=>setSteps([])
     controller.onStep = (status, title) => {
       const at = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})
@@ -629,7 +648,7 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
     onCompose={service=>{setMessagingService(service);setMessagingOpen(true)}}
     onPrompt={async (service,text)=>await voice.current?.requestDraftReview(service,text)??false} onClose={()=>setRoutinesOpen(false)}/></Suspense>
   const studiosOverlay=studiosOpen&&<Suspense fallback={null}><StudiosHub initialTab={studioTab} voiceText={studioVoice}
-    onNotice={msg=>voice.current?.speakPublic(msg)} onClose={()=>setStudiosOpen(false)}/></Suspense>
+    onTabChange={setStudioTab} onNotice={msg=>voice.current?.speakPublic(msg)} onClose={()=>setStudiosOpen(false)}/></Suspense>
   const orbCompanion=companion&&<EntityCompanion status={voiceStatus} onClick={()=>{setCapsule(true);setCompanion(false)}}/>
   const approvalCard = voiceStatus.pendingApproval && (
     <ApprovalCard

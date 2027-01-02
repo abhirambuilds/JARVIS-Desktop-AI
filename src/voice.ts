@@ -186,6 +186,7 @@ export class VoiceController {
   onScreenAsk:((question:string,typed:boolean,share:boolean)=>Promise<boolean>)|null=null
   cameraToolsActive=false
   onMission:((action:Mission)=>Promise<string>)|null=null
+  onStudioInput:((raw:string)=>boolean)|null=null
   routineControl:((words:string)=>boolean)|null=null
   gameInput:((words:string)=>boolean)|null=null
   gameChoice:'chess'|'c4'|'ttt'='chess'
@@ -1157,6 +1158,12 @@ export class VoiceController {
         if(this.status.mic)this.followUp()
       }
       else await this.speak(reply)
+      return
+    }
+    if (!this.status.pendingApproval && this.onStudioInput?.(text)) {
+      this.patch({heard:text,stage:this.status.mic?'listening':'off'})
+      this.timing()
+      if(this.status.mic)this.followUp()
       return
     }
     clearTimeout(this.timer)

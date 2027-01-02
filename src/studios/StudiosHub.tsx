@@ -21,6 +21,9 @@ const LogicStudio = lazy(() => import('./logic/LogicStudio').then(m => ({default
 const DailyToolsStudio = lazy(() => import('./tools/DailyToolsStudio').then(m => ({default: m.DailyToolsStudio})))
 const SpatialStudio = lazy(() => import('./spatial/SpatialStudio').then(m => ({default: m.SpatialStudio})))
 const DevicesStudio = lazy(() => import('./devices/DevicesStudio').then(m => ({default: m.DevicesStudio})))
+const SemesterStudio = lazy(() => import('./semester/SemesterStudio').then(m => ({default: m.SemesterStudio})))
+const PortfolioStudio = lazy(() => import('./portfolio/PortfolioStudio').then(m => ({default: m.PortfolioStudio})))
+const ProactiveStudio = lazy(() => import('./proactive/ProactiveStudio').then(m => ({default: m.ProactiveStudio})))
 
 // Only implemented studios are listed here — zero placeholder/dummy tabs.
 export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
@@ -31,23 +34,29 @@ export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
   {id: 'tools', label: 'Tools'},
   {id: 'spatial', label: 'Spatial'},
   {id: 'devices', label: 'Devices'},
+  {id: 'semester', label: 'Semester'},
+  {id: 'portfolio', label: 'Portfolio'},
+  {id: 'proactive', label: 'Automation'},
 ]
 
 export function StudiosHub({
   initialTab,
   voiceText,
   onNotice,
+  onTabChange,
   onClose,
 }: {
   initialTab?: StudioId
   voiceText?: {text: string; id: number} | null
   onNotice?: (msg: string) => void
+  onTabChange?: (tab: StudioId) => void
   onClose: () => void
 }) {
   const [tab, setTab] = useState<StudioId>(initialTab && AVAILABLE_STUDIOS.some(s => s.id === initialTab) ? initialTab : AVAILABLE_STUDIOS[0].id)
   useEffect(() => {
     if (initialTab && AVAILABLE_STUDIOS.some(s => s.id === initialTab)) setTab(initialTab)
   }, [initialTab])
+  const pickTab = (id: StudioId) => { setTab(id); onTabChange?.(id) }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -62,7 +71,7 @@ export function StudiosHub({
       </div>
       <div className="studios-tabs" role="tablist" aria-label="Studio modules">
         {AVAILABLE_STUDIOS.map(s => (
-          <button key={s.id} role="tab" aria-pressed={tab === s.id} aria-selected={tab === s.id} onClick={() => setTab(s.id)}>{s.label}</button>
+          <button key={s.id} role="tab" aria-pressed={tab === s.id} aria-selected={tab === s.id} onClick={() => pickTab(s.id)}>{s.label}</button>
         ))}
       </div>
       <div className="studios-body">
@@ -74,6 +83,9 @@ export function StudiosHub({
           {tab === 'tools' && <DailyToolsStudio/>}
           {tab === 'spatial' && <SpatialStudio/>}
           {tab === 'devices' && <DevicesStudio/>}
+          {tab === 'semester' && <SemesterStudio/>}
+          {tab === 'portfolio' && <PortfolioStudio/>}
+          {tab === 'proactive' && <ProactiveStudio voiceText={voiceText} onNotice={onNotice}/>}
         </Suspense>
       </div>
     </section>

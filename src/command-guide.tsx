@@ -95,7 +95,7 @@ export function CommandGuide({voice,close,section}:{voice:VoiceController;close:
         </div>
         <div className="guide-group">
           <h3>Reading, studios, routines and games</h3>
-          {phrases(['Open studios','Open lecture studio','Open research library','Open engineering lab','Open logic studio','Open windows tools','Open spatial studio','Open device hub','Close studios','Open notes','Open messaging','Show routines','Pause routine','Resume routine','Clear history','Start an offline chess game against me','Knight from G1 to F3','Show legal moves','Play four in a row','Column four','Play tic tac toe','Top left','Pause game','Resume game','Close game room'])}
+          {phrases(['Open studios','Open lecture studio','Open research library','Open engineering lab','Open logic studio','Open windows tools','Open spatial studio','Open device hub','Open semester planner','Open portfolio studio','Open automation studio','Close studios','Open notes','Open messaging','Show routines','Pause routine','Resume routine','Clear history','Start an offline chess game against me','Knight from G1 to F3','Show legal moves','Play four in a row','Column four','Play tic tac toe','Top left','Pause game','Resume game','Close game room'])}
           <p className="guide-note">Select a routine in the library. Stop cancels queued steps. Games run offline.</p>
         </div>
         <div className="guide-group">
