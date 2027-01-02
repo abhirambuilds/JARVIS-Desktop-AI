@@ -72,9 +72,12 @@ export async function routingApi<T>(action: 'status'|'inspect'|'run', request?: 
       buffer=lines.pop()!
       for (const line of lines) {
         if (signal?.aborted) throw signal.reason
-        const event=JSON.parse(line)
-        if (event.final) return event.final as T
-        if (typeof event.partial==='string') progress?.(event.partial)
+        if (!line.trim()) continue
+        let event: {final?: T; partial?: unknown}
+        try { event = JSON.parse(line) }
+        catch { throw Error('The local response stream was malformed.') }
+        if (event && event.final) return event.final
+        if (event && typeof event.partial==='string') progress?.(event.partial)
       }
     }
   } finally {

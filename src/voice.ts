@@ -1,6 +1,6 @@
 import {convertUnits} from './conversions'
 import {missionCommand,type Mission} from './mission'
-import {speechPrefix} from './speech-chunks'
+import {isSpeakableStreamText, speechPrefix, splitSpeechSegments} from './speech-chunks'
 import {address, agents, assistantName, isClapAfterName, isClapBeforeName, isSelfEcho, normalizeSpeech, stopCommand,
   VoiceGate, type Speaker, type Utterance} from './voice-gate'
 import {clockReply} from './clock'
@@ -113,6 +113,7 @@ export class VoiceController {
   readonly telemetry = new TelemetryRing(100)
   readonly tracer = new TurnTracer(120)
   private currentTurnId: string | null = null
+  lastStopMs: number | null = null
   private speechEnd = 0
   private synthesis: AbortController | null = null
   private reasoning: AbortController | null = null
@@ -280,8 +281,11 @@ export class VoiceController {
         return
       }
       if (stopCommand(text,this.status.speaker)) {
+        const stoppedAt=performance.now()
         this.resetPending()
         this.listen()
+        this.lastStopMs=Math.max(0,Math.round(performance.now()-stoppedAt))
+        this.telemetry.record('stop-to-silence',this.lastStopMs,true)
         this.markInterrupted()
         this.endedAt=clip.endedAt
         this.timing()
@@ -1305,6 +1309,7 @@ export class VoiceController {
     const phrases:string[]=[]
     const pushLong=(segment:string)=>{
       let rem=formatForSpeech(segment.trim())
+      if(!isSpeakableStreamText(rem))return
       // Announce that no action was taken before speaking any dynamic preview details.
       if(firstAudio&&!rendering&&!phrases.length&&rem.startsWith('Preview only. ')){
         phrases.push('Preview only.')
@@ -1317,14 +1322,7 @@ export class VoiceController {
           rem=rem.slice(first.length).trimStart()
         }
       }
-      while(rem.length>118){
-        const punct=Math.max(rem.lastIndexOf('. ',112),rem.lastIndexOf('! ',112),rem.lastIndexOf('? ',112),rem.lastIndexOf('; ',112))
-        const space=rem.lastIndexOf(' ',112)
-        const cut=punct>40?punct+1:(space>40?space:112)
-        phrases.push(rem.slice(0,cut).trim())
-        rem=rem.slice(cut).trimStart()
-      }
-      if(rem)phrases.push(rem)
+      for(const part of splitSpeechSegments(rem,118))phrases.push(part)
     }
     const finish=(error='')=>{
       if(request.signal.aborted)return

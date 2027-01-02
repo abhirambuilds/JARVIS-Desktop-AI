@@ -132,7 +132,7 @@ class VoiceOutput:
         with self.lock:
             if self.engine is None:
                 options = SessionOptions()
-                options.intra_op_num_threads = min(8, os.cpu_count() or 4)
+                options.intra_op_num_threads = min(12, os.cpu_count() or 4)
                 options.add_session_config_entry("session.intra_op.allow_spinning", "0")
                 options.inter_op_num_threads = 1
                 session = InferenceSession(str(VOICE_HOME / "kokoro-v1.0.int8.onnx"), options,
