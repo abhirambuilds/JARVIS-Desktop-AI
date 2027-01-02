@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {studioRequest} from '../src/studios/commands.ts'
+import {readBuild,daysTo,validAttendance} from '../src/studios/session.ts'
+import {scheduleJobs} from '../src/studios/logic/engine.ts'
+import {dedupeEvents} from '../src/studios/semester/engine.ts'
+import {activeSegmentAt} from '../src/studios/lectures/engine.ts'
+import {secondOrderStep} from '../src/studios/englab/engine.ts'
+import {parseDashboardRequest,detectNoticeChange} from '../src/studios/proactive/engine.ts'
+
+test('studios only intercept direct, supported requests',()=>{
+  assert.equal(studioRequest('lectures','Explain more simply'),null)
+  assert.equal(studioRequest('research','Do not export evidence pack'),null)
+  assert.equal(studioRequest('lectures','Please mark a doubt!'),'mark this as a doubt')
+  assert.equal(studioRequest('englab','write a note about damping'),null)
+})
+test('build completion requires evidence for the current run',()=>{
+  assert.equal(readBuild('100%'),null)
+  assert.equal(readBuild('exit 0\nBuild started\nReview 99%'),null)
+  assert.equal(readBuild('100%\r\nexit code 1'),1)
+  assert.equal(readBuild('Process finished with exit code 0'),0)
+})
+test('real dates only, recurring event slots survive deduplication',()=>{
+  assert.equal(daysTo('2026-02-29',new Date()),null)
+  assert.equal(daysTo('2027-01-01',new Date(2026,11,31,23)),1)
+  const e={uid:'course',start:'2026-01-01',title:'Lab'}
+  assert.equal(dedupeEvents([e,e,{...e,start:'2026-01-08'}]).length,2)
+  assert.equal(validAttendance({attended:11,total:10,target:75}),false)
+})
+test('copied notices keep time edits and dashboard verbs do not add widgets',()=>{
+  assert.equal(detectNoticeChange('Exam 09:30','Exam 10:30'),true)
+  assert.equal(detectNoticeChange('Exam 11 views','Exam 15 views'),false)
+  assert.deepEqual(parseDashboardRequest('build me a dashboard for attendance'),['attendance'])
+})
+test('transcript boundaries select the next cue',()=>{
+  const cues=[{start:0,end:3},{start:3,end:6}]
+  assert.equal(activeSegmentAt(cues,3),1)
+  assert.equal(activeSegmentAt(cues,6),-1)
+})
+test('round robin obeys arrivals during a slice and rejects nonterminating inputs',()=>{
+  const a={id:'a',arrival:0,burst:4}
+  assert.equal(scheduleJobs([a,a],'rr').ok,false)
+  assert.equal(scheduleJobs([a],'rr',1e-13).ok,false)
+  assert.equal(scheduleJobs([{...a,arrival:NaN}],'sjf').ok,false)
+  assert.equal(scheduleJobs([{...a,arrival:1e10}],'rr').order[0].start,1e10)
+  const jobs=[{id:'c',arrival:2,burst:1},{id:'b',arrival:1,burst:1},a]
+  assert.deepEqual(scheduleJobs(jobs,'rr',2).order.map(x=>x.id),['a','b','c','a'])
+})
+test('2% settling time accounts for the slow pole and final overshoot',()=>{
+  assert.ok(Math.abs(secondOrderStep(1,1).settlingSec-5.834)<.001)
+  assert.ok(Math.abs(secondOrderStep(.5,1).settlingSec-8.076)<.001)
+  assert.ok(secondOrderStep(2,1).settlingSec>14)
+  assert.throws(()=>secondOrderStep(1,0),RangeError)
+})

@@ -1,6 +1,8 @@
+import type {Attendance,Circuit} from './session'
 import {lazy, Suspense, useEffect, useState} from 'react'
 import {X} from 'lucide-react'
 import './studios.css'
+import './lectures/lecture-studio.css'
 
 export type StudioId =
   | 'lectures'
@@ -44,13 +46,13 @@ export const AVAILABLE_STUDIOS: Array<{id: StudioId; label: string}> = [
 
 export function StudiosHub({
   initialTab,
-  voiceText,
+  voiceText: request,
   onNotice,
   onTabChange,
   onClose,
 }: {
   initialTab?: StudioId
-  voiceText?: {text: string; id: number} | null
+  voiceText?: {text: string; id: number; target: StudioId} | null
   onNotice?: (msg: string) => void
   onTabChange?: (tab: StudioId) => void
   onClose: () => void
@@ -59,6 +61,11 @@ export function StudiosHub({
   useEffect(() => {
     if (initialTab && AVAILABLE_STUDIOS.some(s => s.id === initialTab)) setTab(initialTab)
   }, [initialTab])
+  const [attendance,setAttendance]=useState<Attendance>()
+  const [circuit,setCircuit]=useState<Circuit>()
+  const [visited, setVisited] = useState<StudioId[]>([])
+  useEffect(() => {setVisited(prev => prev.includes(tab) ? prev : [...prev, tab])}, [tab])
+  const voiceText=request?.target===tab ? request : null
   const pickTab = (id: StudioId) => { setTab(id); onTabChange?.(id) }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -70,6 +77,7 @@ export function StudiosHub({
     <section className="studios-shell" role="dialog" aria-label="JARVIS Studios" onClick={e => e.stopPropagation()}>
       <div className="studios-head">
         <h2>JARVIS Studios</h2>
+        <small className="lec-note">Session only · Closing clears your workspace</small>
         <button aria-label="Close studios" onClick={onClose}><X size={15}/> Close</button>
       </div>
       <div className="studios-tabs" role="tablist" aria-label="Studio modules">
@@ -78,19 +86,22 @@ export function StudiosHub({
         ))}
       </div>
       <div className="studios-body">
-        <Suspense fallback={<p>Loading studio…</p>}>
-          {tab === 'lectures' && <LectureStudio voiceText={voiceText} onNotice={onNotice}/>}
-          {tab === 'research' && <ResearchStudio voiceText={voiceText} onNotice={onNotice}/>}
-          {tab === 'englab' && <EngLabStudio voiceText={voiceText} onNotice={onNotice}/>}
-          {tab === 'logic' && <LogicStudio/>}
-          {tab === 'tools' && <DailyToolsStudio/>}
-          {tab === 'spatial' && <SpatialStudio/>}
-          {tab === 'devices' && <DevicesStudio/>}
-          {tab === 'semester' && <SemesterStudio/>}
-          {tab === 'portfolio' && <PortfolioStudio/>}
-          {tab === 'proactive' && <ProactiveStudio voiceText={voiceText} onNotice={onNotice}/>}
-          {tab === 'showcase' && <ShowcaseStudio/>}
-        </Suspense>
+        {AVAILABLE_STUDIOS.map(({id}) => (tab===id || visited.includes(id)) &&
+          <div key={id} hidden={tab!==id}>
+            <Suspense fallback={<p>Loading studio…</p>}>
+              {id==='lectures' && <LectureStudio visible={tab===id} voiceText={tab===id?voiceText:null} onNotice={onNotice}/>}
+              {id==='research' && <ResearchStudio voiceText={tab===id?voiceText:null} onNotice={onNotice}/>}
+              {id==='englab' && <EngLabStudio onCircuit={setCircuit} voiceText={tab===id?voiceText:null} onNotice={onNotice}/>}
+              {id==='logic' && <LogicStudio/>}
+              {id==='tools' && <DailyToolsStudio/>}
+              {id==='spatial' && <SpatialStudio/>}
+              {id==='devices' && <DevicesStudio/>}
+              {id==='semester' && <SemesterStudio onAttendance={setAttendance}/>}
+              {id==='portfolio' && <PortfolioStudio/>}
+              {id==='proactive' && <ProactiveStudio data={{attendance,circuit}} voiceText={tab===id?voiceText:null} onNotice={onNotice}/>}
+              {id==='showcase' && <ShowcaseStudio/>}
+            </Suspense>
+          </div>)}
       </div>
     </section>
   </div>

@@ -14,6 +14,7 @@ const MessagingPanel = lazy(() => import('./messaging-panel').then(m => ({defaul
 const RoutinePanel = lazy(() => import('./routine-panel').then(m => ({default: m.RoutinePanel})))
 const StudiosHub = lazy(() => import('./studios/StudiosHub').then(m => ({default: m.StudiosHub})))
 const LanguageModal = lazy(() => import('./i18n/LanguageBar').then(m => ({default: m.LanguageModal})))
+import {studioRequest} from './studios/commands'
 import type {StudioId} from './studios/StudiosHub'
 import {loadLanguagePrefs, resetLanguagePrefs, saveLanguagePrefs, type LanguagePreferences} from './i18n/contract'
 import {t} from './i18n/catalogs'
@@ -92,12 +93,13 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
   }
   useEffect(()=>{document.documentElement.lang=langPrefs.uiLocale},[langPrefs.uiLocale])
   const [studioTab,setStudioTab]=useState<StudioId>('lectures')
-  const [studioVoice,setStudioVoice]=useState<{text:string;id:number}|null>(null)
+  const [studioVoice,setStudioVoice]=useState<{text:string;id:number;target:StudioId}|null>(null)
   const studioSeq=useRef(0)
   const studiosOpenRef=useRef(false)
   studiosOpenRef.current=studiosOpen
   const studioTabRef=useRef<StudioId>('lectures')
   studioTabRef.current=studioTab
+  useEffect(()=>{if(!studiosOpen)setStudioVoice(null)},[studiosOpen])
   const [steps,setSteps]=useState<StepEntry[]>([])
   const stepSeq=useRef(0)
   const selectionRevision=useRef(0)
@@ -334,14 +336,10 @@ export function Reveal({studySelection,onStudyHandled,initialLaunch,onArmed,onLa
         return true
       }
       if(!studiosOpenRef.current)return false
-      const low=raw.toLowerCase()
-      const tab=studioTabRef.current
-      const hit=(tab==='lectures'&&/\b(?:explain|search lecture|mark (?:a )?doubt|pause (?:and|to) explain|chapters?|bilingual|smart speed|normal speed|audience questions?|speakers?|export (?:lecture|notebook))\b/.test(low))
-        ||(tab==='research'&&/\b(?:ieee|apa|export (?:defense|evidence)|gaps?|disagreements?|inspect|check citations?)\b/.test(low))
-        ||(tab==='englab'&&/\b(?:connect a |double (?:the )?capacitor|alias|bode|cutoff)\b/.test(low))
-        ||(tab==='proactive'&&/\b(?:dashboard|widgets?|layout)\b/.test(low)&&/\b(?:next lab|build|exam|countdown|circuit|attendance|inbox)\b/.test(low))
-      if(!hit)return false
-      setStudioVoice({text:raw,id:++studioSeq.current})
+      const target=studioTabRef.current
+      const text=studioRequest(target,raw)
+      if(!text)return false
+      setStudioVoice({text,target,id:++studioSeq.current})
       return true
     }
     controller.onClearHistory=()=>setSteps([])

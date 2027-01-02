@@ -170,22 +170,29 @@ export function scheduleJobs(jobs: Job[], policy: 'fcfs' | 'sjf' | 'rr', quantum
   order: Array<{ id: string; start: number; end: number }>
   error?: string
 } {
-  if (policy === 'rr' && quantum <= 0) return { ok: false, order: [], error: 'Quantum must be > 0.' }
-  const rem = jobs.map(j => ({ ...j, left: j.burst, done: 0 }))
+  if (jobs.length > 2000 || jobs.some(j => !j.id.trim() || !Number.isFinite(j.arrival) || j.arrival < 0 ||
+      !Number.isFinite(j.burst) || j.burst <= 0) || new Set(jobs.map(j => j.id)).size !== jobs.length)
+    return { ok:false, order:[], error:'Use up to 2000 unique job IDs, nonnegative arrivals and positive bursts.' }
+  if (policy === 'rr' && (!Number.isFinite(quantum) || quantum <= 0)) return { ok: false, order: [], error: 'Quantum must be > 0.' }
+  if (policy === 'rr' && jobs.reduce((sum,j)=>sum+Math.ceil(j.burst / quantum),0)>50000)
+    return { ok:false, order:[], error:'Increase the quantum to stay within 50000 slices.' }
+  const rem = jobs.map(j => ({ ...j, left: j.burst, done: 0 })).sort((a,b)=>a.arrival-b.arrival)
   const order: Array<{ id: string; start: number; end: number }> = []
   let t = 0
   if (policy === 'rr') {
     const q: typeof rem = []
-    const added = new Set<string>()
-    const enqueue = () => rem.forEach(j => { if (j.arrival <= t && !added.has(j.id)) { added.add(j.id); q.push(j) } })
-    while (rem.some(j => j.left > 0)) {
+    let index = 0
+    const enqueue = () => {
+      while(index < rem.length && rem[index].arrival <= t) q.push(rem[index++])
+    }
+    while (index < rem.length || q.length) {
+      if (!q.length) t = Math.max(t,rem[index].arrival)
       enqueue()
-      if (!q.length) { t++; continue }
       const cur = q.shift()!
       const step = Math.min(quantum, cur.left)
       order.push({ id: cur.id, start: t, end: t + step })
       t += step
-      cur.left -= step
+      cur.left = cur.left <= step * (1 + 1e-12) ? 0 : cur.left - step
       enqueue()
       if (cur.left > 0) q.push(cur)
       else cur.done = t
@@ -193,7 +200,7 @@ export function scheduleJobs(jobs: Job[], policy: 'fcfs' | 'sjf' | 'rr', quantum
   } else {
     while (rem.some(j => j.left > 0)) {
       const ready = rem.filter(j => j.left > 0 && j.arrival <= t)
-      if (!ready.length) { t++; continue }
+      if (!ready.length) { t = rem.find(j=>j.left>0)!.arrival; continue }
       ready.sort((a, b) => policy === 'sjf' ? (a.burst - b.burst || a.arrival - b.arrival) : a.arrival - b.arrival)
       const cur = ready[0]
       order.push({ id: cur.id, start: t, end: t + cur.left })

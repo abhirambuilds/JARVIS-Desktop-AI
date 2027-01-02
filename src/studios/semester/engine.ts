@@ -2,14 +2,15 @@
 
 /** Prompt 171 — Alternating A/B week selector & ICS event dedupe. */
 export function weekRotation(startDate: Date, targetDate: Date): 'A' | 'B' {
-  const diffDays = Math.floor((targetDate.getTime() - startDate.getTime()) / 86400000)
+  const day = (d:Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
+  const diffDays = day(targetDate) - day(startDate)
   return Math.floor(diffDays / 7) % 2 === 0 ? 'A' : 'B'
 }
 
 export function dedupeEvents<T extends { uid: string; start: string; title: string }>(events: T[]): T[] {
   const seen = new Set<string>()
   return events.filter(e => {
-    const key = e.uid || `${e.start}::${e.title}`
+    const key = e.uid ? JSON.stringify([e.uid,e.start]) : `${e.start}::${e.title}`
     if (seen.has(key)) return false
     seen.add(key); return true
   })
@@ -40,7 +41,7 @@ export function computeWeightedGrade(items: Array<{ score: number; weight: numbe
   hasHypothetical: boolean
   error?: string
 } {
-  if (items.some(i => i.score < 0 || i.score > 100 || i.weight < 0)) return { ok: false, totalWeight: 0, hasHypothetical: false, error: 'Scores must be 0..100 and weights >= 0.' }
+  if (items.some(i => !Number.isFinite(i.score) || !Number.isFinite(i.weight) || i.score < 0 || i.score > 100 || i.weight < 0)) return { ok: false, totalWeight: 0, hasHypothetical: false, error: 'Scores must be 0..100 and weights >= 0.' }
   let list = [...items]
   if (dropLowest && list.length > 1) {
     const minIdx = list.reduce((bi, x, i, arr) => x.score < arr[bi].score ? i : bi, 0)

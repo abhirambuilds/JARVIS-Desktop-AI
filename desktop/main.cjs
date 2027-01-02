@@ -665,7 +665,10 @@ if (process.argv.includes('--enable-wake-at-login') && !smoke) {
     if(!loginEnabled())throw Error('Windows did not enable the wake listener.')
     app.exit(0)
   }).catch(error=>{console.error(error.message);app.exit(1)})
-} else if (!app.requestSingleInstanceLock()) app.exit(0)
+} else if (!app.requestSingleInstanceLock()) {
+  if (smoke) console.error('Another test owns this profile. No checks ran.')
+  app.exit(smoke ? 1 : 0)
+}
 else {
   app.on('second-instance', (_event,args) => {
     handleLaunch(args.includes('--standby') ? 'arm' : args.includes('--hands-free') ? 'listen' : 'show')

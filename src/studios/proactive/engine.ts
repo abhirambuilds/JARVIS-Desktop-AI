@@ -5,7 +5,7 @@ export function applyDictionary(text: string, entries: Array<{ spoken: string; w
   let out = text
   for (const e of entries) {
     if (!e.spoken.trim()) continue
-    out = out.replace(new RegExp(`\\b${e.spoken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), e.written)
+    out = out.replace(new RegExp(`\\b${e.spoken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), () => e.written)
   }
   return out
 }
@@ -28,9 +28,9 @@ export function parseFeedItems(xml: string): { items: Array<{ title: string; lin
   return { items, invalid: false }
 }
 
-/** Prompt 193 — Campus notice meaningful region diff (strips dates/counters/whitespace). */
+/** Prompt 193 — Campus notice meaningful region diff (keep timetable changes, ignore view counts). */
 export function detectNoticeChange(prevRegion: string, nextRegion: string): boolean {
-  const norm = (s: string) => s.replace(/\b\d+\s+views?\b/gi, '').replace(/\b\d{2}:\d{2}(?::\d{2})?\b/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  const norm = (s: string) => s.replace(/\b\d+\s+views?\b/gi, '').replace(/\s+/g, ' ').trim().toLowerCase()
   return norm(prevRegion) !== norm(nextRegion)
 }
 
@@ -99,9 +99,9 @@ export function parseDashboardRequest(text: string): WidgetId[] {
   const low = text.toLowerCase()
   const chosen: WidgetId[] = []
   if (/next lab|timetable|class/.test(low)) chosen.push('next-lab')
-  if (/build|experiment/.test(low)) chosen.push('current-build')
+  if (/\b(?:current build|build status|build log|builds?|experiment)\b/.test(low.replace(/^build (?:me |my |a |the )*/, ""))) chosen.push('current-build')
   if (/exam|countdown|deadline/.test(low)) chosen.push('exam-countdown')
-  if (/circuit|rc|plot/.test(low)) chosen.push('circuit-plot')
+  if (/\b(?:circuit|rc|plot)\b/.test(low)) chosen.push('circuit-plot')
   if (/attendance/.test(low)) chosen.push('attendance')
   if (/inbox|notice|alert/.test(low)) chosen.push('inbox')
   return chosen

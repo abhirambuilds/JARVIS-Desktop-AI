@@ -737,24 +737,22 @@ def consensus_match(first, other):
         return False
     if q1 == q2:
         return True
-    # Never fuzz-match digits, code/math operators, or technical symbols (C++, C#, 3.14).
-    if re.search(r"[\d+#=/\\*^%$@&<>]", q1 + q2):
+    # Only tolerate one internal letter dropped by the CTC recognizer.
+    # Substitutions ("power" vs "tower") and symbols change the request.
+    if not all(re.fullmatch(r"[a-z ]+", q) for q in (q1, q2)):
         return False
-    t1, t2 = re.findall(r"[a-z]+", q1), re.findall(r"[a-z]+", q2)
-    if len(t1) != len(t2) or len(t1) < 3:
+    left, right = q1.split(), q2.split()
+    if len(left) != len(right) or len(left) < 3:
         return False
-    # Require identical leading intent/verb phrase before comparing content words.
-    prefix_len = 3 if t1[:2] == ["search", "google"] or t1[:2] == ["search", "youtube"] else 1
-    if t1[:prefix_len] != t2[:prefix_len]:
+    prefix = 3 if left[0] == "search" else 1
+    if left[:prefix] != right[:prefix]:
         return False
-    if SequenceMatcher(None, " ".join(t1), " ".join(t2)).ratio() < 0.92:
+    differences = [(a, b) for a, b in zip(left, right) if a != b]
+    if len(differences) != 1:
         return False
-    for a, b in zip(t1[prefix_len:], t2[prefix_len:]):
-        if a == b:
-            continue
-        if len(a) < 5 or len(b) < 5 or SequenceMatcher(None, a, b).ratio() < 0.80:
-            return False
-    return True
+    a, b = differences[0]
+    return (len(a) >= 5 and len(b) == len(a) + 1
+            and any(a == b[:i] + b[i+1:] for i in range(1, len(b)-1)))
 
 
 @app.post("/voice/recognize")
@@ -790,26 +788,22 @@ async def voice_recognize(request: Request, response: Response):
         return raw if is_draft else repair_transcript(raw)
     first = ""
     extended = quick_input is not None and hint in (None, "name") and 32000 * 3.3 < len(pcm) <= 32000 * 6
-    if hint == "stop" or len(pcm) <= 32000 * 4 or extended:
+    if not is_draft and (hint == "stop" or len(pcm) <= 32000 * 4 or extended):
         first = clean(await asyncio.to_thread(command_input.recognize_audio, prepared))
         if (hint == "stop" or len(pcm) <= 32000 * 4) and not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
             return tag("parakeet", t_vad, {"text": first})
+    other = None
     if extended and consensus_query(first) and not is_phantom(first):
         other = clean(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
         if not is_phantom(other) and consensus_match(first, other):
             return tag("consensus", t_vad, {"text": other, "decoder": "consensus"})
-    if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
-        fast = clean(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
+    if not is_draft and quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
+        fast = other if other is not None else clean(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
         if is_phantom(fast):
             fast = ""
         # If two independent local recognizers agree, skip the large decoder.
-        agree = bool(first and re.findall(r"\w+", first.lower()) == re.findall(r"\w+", fast.lower()))
-        # Use the punctuated transcript for near-identical short questions.
-        # Never apply approximate matching to app actions or external requests.
-        question = r"^(?:why|what|when|where|who|how)\b"
-        similar = (re.match(question, first, re.I) and re.match(question, fast, re.I)
-                   and not re.search(r"\d", first + fast)
-                   and SequenceMatcher(None, first.lower(), fast.lower()).ratio() > .88)
+        # Word-only tokenization treats "x+y" and "x-y" as equal.
+        agree = bool(first and first.casefold().strip(" .?!") == fast.casefold().strip(" .?!"))
         # Whisper often guesses "hello" for an indistinct clip. Require an
         # independent greeting before letting it trigger a spoken reply.
         if greeting(fast) and greeting(first):
@@ -825,13 +819,13 @@ async def voice_recognize(request: Request, response: Response):
         if hint == "stop":
             if fast and (_is_stop_phrase(fast) or (agree and quick_command(fast))):
                 return tag("tiny", t_vad, {"text": fast})
-        elif fast and (agree or similar or consensus_match(first, fast) or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
+        elif fast and (agree or consensus_match(first, fast) or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
             return tag("tiny", t_vad, {"text": fast})
     async with speech_input_busy:
         text = clean(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint, **vocabulary))
     if is_phantom(text):
         return tag("small", t_vad, ignored)
-    if greeting(text) and command_input.available and not greeting(first):
+    if not is_draft and greeting(text) and command_input.available and not greeting(first):
         return tag("small", t_vad, ignored)
     return tag("small", t_vad, {"text": text})
 

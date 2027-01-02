@@ -145,7 +145,7 @@ export function activeSegmentAt(cues: TranscriptCue[], timeSec: number): number 
     const mid = (lo + hi) >> 1
     const c = cues[mid]
     if (timeSec < c.start) hi = mid - 1
-    else if (timeSec > c.end) lo = mid + 1
+    else if (timeSec >= c.end) lo = mid + 1
     else return mid
   }
   return -1
@@ -409,7 +409,7 @@ export function buildBoundedTutorContext(cues: TranscriptCue[], frozenAt: number
   resumeAt: number
 } {
   const from = Math.max(0, frozenAt - windowSec)
-  const visible = cues.filter(c => c.start >= from && c.start <= frozenAt)
+  const visible = cues.filter(c => c.end > from && c.start <= frozenAt)
   const citations = visible.map(c => `[${formatTime(c.start)}–${formatTime(Math.min(c.end, frozenAt))}]`)
   const excerpt = visible.map(c => `[${formatTime(c.start)}] ${c.text}`).join('\n')
   return {

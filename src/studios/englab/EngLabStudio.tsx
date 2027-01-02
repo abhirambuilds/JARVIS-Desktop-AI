@@ -1,4 +1,5 @@
-import {useEffect, useMemo, useState} from 'react'
+import type {Circuit} from '../session'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {
   aliasedFrequency,
   bodePoint,
@@ -14,7 +15,7 @@ import {
   solveDcCircuit,
 } from './engine'
 
-export function EngLabStudio({voiceText, onNotice}: {voiceText?: {text: string; id: number} | null; onNotice?: (msg: string) => void}) {
+export function EngLabStudio({voiceText, onNotice, onCircuit}: {onCircuit:(v:Circuit)=>void; voiceText?: {text: string; id: number} | null; onNotice?: (msg: string) => void}) {
   const [circuitPrompt, setCircuitPrompt] = useState('Connect a 9 volt source to two 1 kiloohm resistors in series')
   const [rVal, setRVal] = useState(1000)
   const [cValUf, setCValUf] = useState(100)
@@ -25,6 +26,8 @@ export function EngLabStudio({voiceText, onNotice}: {voiceText?: {text: string; 
   const [readings, setReadings] = useState('10.1, 10.0, 9.9, 10.2, 9.8')
   const [status, setStatus] = useState('SIMULATED EDUCATIONAL MODELS · Zero hardware connected')
 
+  useEffect(()=>onCircuit({rVal,cValUf}),[rVal,cValUf,onCircuit])
+  const [probe,setProbe]=useState('R2')
   const parsed = useMemo(() => parseSpokenCircuit(circuitPrompt), [circuitPrompt])
   const solved = useMemo(() => parsed.graph ? solveDcCircuit(parsed.graph) : null, [parsed])
   const rc1 = useMemo(() => rcCurve(rVal, cValUf * 1e-6, 5, true, 40), [rVal, cValUf])
@@ -35,16 +38,21 @@ export function EngLabStudio({voiceText, onNotice}: {voiceText?: {text: string; 
   const step = useMemo(() => secondOrderStep(zeta, 4), [zeta])
   const incline = useMemo(() => inclinePhysics(2, angleDeg, 0.2, 0.1, 1), [angleDeg])
   const unc = useMemo(() => {
-    const nums = readings.split(',').map(s => Number(s.trim())).filter(Number.isFinite)
+    const nums = readings.split(',').map(s => s.trim() ? Number(s) : NaN)
     return computeUncertainty(nums, nums.map(() => 'V'), 0.1)
   }, [readings])
 
+  const handled=useRef(0)
   useEffect(() => {
-    if (!voiceText?.text) return
+    if (!voiceText?.text || handled.current>=voiceText.id) return
+    handled.current=voiceText.id
     const cmd = parseEngLabVoice(voiceText.text)
     if (!cmd) return
-    if (cmd.kind === 'circuit' && cmd.value) { setCircuitPrompt(cmd.value); onNotice?.('Updated DC circuit proposal.') }
-    else if (cmd.kind === 'doubleC') { setCValUf(v => Math.min(2000, v * 2)); onNotice?.('Doubled capacitor value. Time constant doubled.') }
+    if (cmd.kind === 'circuit' && cmd.value) { setCircuitPrompt(cmd.value); onNotice?.(parseSpokenCircuit(cmd.value).error ?? 'Updated DC circuit proposal.') }
+    else if (cmd.kind === 'doubleC') { if (cValUf>1000)onNotice?.('Cannot double above 2000 microfarads.');else{setCValUf(cValUf*2);onNotice?.('Doubled capacitor value. Time constant doubled.')}}
+    else if(cmd.kind === 'scope')onNotice?.('The 50 hertz signal has a period of 20 milliseconds.')
+    else if(cmd.kind === 'control')onNotice?.('The response is '+step.regime+'.')
+    else if(cmd.kind === 'incline'){onNotice?.('Acceleration is '+incline.accelMs2.toFixed(2)+' meters per second squared.') }
     else if (cmd.kind === 'alias') onNotice?.(`${sigHz} Hz sampled at ${fsHz} Hz aliases to ${aliasHz.toFixed(1)} Hz.`)
     else if (cmd.kind === 'bode') onNotice?.(`Cutoff frequency is ${bode.cutoffHz.toFixed(2)} Hz at ${bode.magDb.toFixed(2)} dB.`)
   }, [voiceText?.id])
@@ -62,7 +70,10 @@ export function EngLabStudio({voiceText, onNotice}: {voiceText?: {text: string; 
     setStatus('Exported versioned simulated experiment JSON.')
   }
 
-  const vR2 = solved?.ok ? measureProbe(solved.nodeVoltages, 'n2', 'gnd') : null
+  const resistors=parsed.graph?.components.filter(c=>c.kind==='resistor') ?? []
+  const selected=resistors.find(r=>r.id===probe) ?? resistors[0]
+  const volts=solved?.ok && selected ? measureProbe(solved.nodeVoltages,selected.nodeA,selected.nodeB) : null
+  const trace=(curve:typeof rc1.curve)=>curve.map(p=>[2+236*p.t/(rc2.tauSec*5),56-p.v*10].join(',')).join(' ')
 
   return <div className="lec-studio" data-studio="englab">
     <p className="lec-note" role="status"><strong>{status}</strong></p>
@@ -70,19 +81,25 @@ export function EngLabStudio({voiceText, onNotice}: {voiceText?: {text: string; 
       <div className="lec-card">
         <h3>DC Circuit &amp; Multimeter (MNA Solver)</h3>
         <input type="text" style={{width:'100%'}} value={circuitPrompt} onChange={e => setCircuitPrompt(e.target.value)} aria-label="Spoken circuit description"/>
-        {solved?.ok ? <p className="lec-note">Nodes: {Object.entries(solved.nodeVoltages).map(([k, v]) => `${k}=${v}V`).join(', ')} · Probe R2: {vR2} V (reverse: {vR2 !== null ? -vR2 : 'n/a'} V)</p>
+        {solved?.ok && selected && volts!==null ? <>
+          <label className="lec-note">Probe <select aria-label="Probe resistor" value={selected.id} onChange={e=>setProbe(e.target.value)}>
+            {resistors.map(r=><option key={r.id}>{r.id}</option>)}
+          </select></label>
+          <p className="lec-note" data-probe>{selected.nodeA} → {selected.nodeB} · {selected.id}: {volts} V · Reverse: {-volts} V · {(1000*volts/selected.value).toPrecision(4)} mA</p>
+        </>
           : <p className="lec-note">{parsed.error || solved?.error}</p>}
         <h3>RC Charging &amp; Bode</h3>
         <div className="lec-bar">
-          <label className="lec-note">R (Ω) <input type="number" value={rVal} onChange={e => setRVal(Math.max(10, Number(e.target.value)))}/></label>
-          <label className="lec-note">C (μF) <input type="number" value={cValUf} onChange={e => setCValUf(Math.max(1, Number(e.target.value)))}/></label>
-          <button onClick={() => setCValUf(v => v * 2)}>Double C</button>
+          <label className="lec-note">R (Ω) <input type="number" value={rVal} onChange={e => setRVal(Math.min(1e9,Math.max(10, Number(e.target.value))))}/></label>
+          <label className="lec-note">C (μF) <input type="number" value={cValUf} onChange={e => setCValUf(Math.min(2000,Math.max(1, Number(e.target.value))))}/></label>
+          <button disabled={cValUf>1000} onClick={() => setCValUf(v => v * 2)}>Double C</button>
           <button onClick={exportExp}>Export Experiment</button>
         </div>
         <p className="lec-note">τ = {rc1.tauSec.toFixed(3)} s · V(τ) = {rc1.atOneTau.toFixed(3)} V (63.2%) · 2C τ = {rc2.tauSec.toFixed(3)} s · fc = {bode.cutoffHz.toFixed(2)} Hz ({bode.magDb.toFixed(2)} dB)</p>
+        <p className="lec-note">Solid C · Dashed 2C · Time 0–{(rc2.tauSec*5).toPrecision(3)} s · Voltage 0–5 V</p>
         <svg viewBox="0 0 240 60" style={{width:'100%', height:60, background:'#030b18', borderRadius:6}}>
-          <polyline fill="none" stroke="#63f0ff" strokeWidth="2" points={rc1.curve.map((p, i) => `${(i / 39) * 236 + 2},${56 - (p.v / 5) * 50}`).join(' ')}/>
-          <polyline fill="none" stroke="#ffbe6b" strokeWidth="1.5" strokeDasharray="4 3" points={rc2.curve.map((p, i) => `${(i / 39) * 236 + 2},${56 - (p.v / 5) * 50}`).join(' ')}/>
+          <polyline fill="none" stroke="#63f0ff" strokeWidth="2" points={trace(rc1.curve)}/>
+          <polyline fill="none" stroke="#ffbe6b" strokeWidth="1.5" strokeDasharray="4 3" points={trace(rc2.curve)}/>
         </svg>
       </div>
       <div className="lec-card">

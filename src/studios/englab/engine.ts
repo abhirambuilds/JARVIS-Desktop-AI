@@ -201,25 +201,33 @@ export function secondOrderStep(zeta: number, wn: number): {
   settlingSec: number | null
   curve: Array<{ t: number; y: number }>
 } {
+  if (!Number.isFinite(zeta) || !Number.isFinite(wn) || wn <= 0) throw new RangeError('Use finite damping and a positive natural frequency.')
   if (zeta < 0) return { regime: 'unstable', overshootPct: null, settlingSec: null, curve: [] }
   if (zeta === 0) return { regime: 'undamped', overshootPct: 100, settlingSec: null, curve: [] }
   const overshootPct = zeta < 1 ? 100 * Math.exp((-zeta * Math.PI) / Math.sqrt(1 - zeta * zeta)) : 0
-  const settlingSec = zeta > 0 ? 4 / (zeta * wn) : null
-  const regime = zeta < 1 ? 'underdamped' : Math.abs(zeta - 1) < 1e-4 ? 'critical' : 'overdamped'
-  const curve = Array.from({ length: 40 }, (_, i) => {
-    const t = (i / 39) * Math.min(20, (settlingSec ?? 4) * 1.4)
-    let y = 1
-    if (zeta < 1) {
-      const wd = wn * Math.sqrt(1 - zeta * zeta)
-      y = 1 - Math.exp(-zeta * wn * t) * (Math.cos(wd * t) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * t))
-    } else if (Math.abs(zeta - 1) < 1e-4) {
-      y = 1 - Math.exp(-wn * t) * (1 + wn * t)
-    } else {
-      const r1 = -wn * (zeta - Math.sqrt(zeta * zeta - 1))
-      const r2 = -wn * (zeta + Math.sqrt(zeta * zeta - 1))
-      y = 1 + (r2 * Math.exp(r1 * t) - r1 * Math.exp(r2 * t)) / (r1 - r2)
-    }
-    return { t, y }
+  const regime = zeta < 1 ? 'underdamped' : zeta === 1 ? 'critical' : 'overdamped'
+  const wd = wn * Math.sqrt(Math.max(0, 1 - zeta * zeta))
+  const factor = zeta + Math.sqrt(Math.max(0, zeta * zeta - 1))
+  const response = (t:number) => {
+    if (zeta < 1) return 1 - Math.exp(-zeta * wn * t) * (Math.cos(wd*t) + zeta*wn/wd * Math.sin(wd*t))
+    if (zeta === 1) return 1 - Math.exp(-wn*t) * (1 + wn*t)
+    const slow = wn / factor, fast = wn * factor
+    return 1 - (fast*Math.exp(-slow*t) - slow*Math.exp(-fast*t)) / (fast-slow)
+  }
+  // Start at the last extremum outside the 2% band. The next crossing
+  // of the final value bounds the monotone part that enters the band.
+  const n = wd ? Math.max(0,Math.ceil(Math.log(50)*wd/(Math.PI*zeta*wn))-1) : 0
+  let lo = wd ? n*Math.PI/wd : 0
+  let hi = wd ? ((n+1)*Math.PI - Math.acos(zeta))/wd : 8*factor/wn
+  for(let k=0;k<56;k++) {
+    const mid=(lo+hi)/2
+    if(Math.abs(response(mid)-1) > 0.02) lo=mid
+    else hi=mid
+  }
+  const settlingSec = hi
+  const curve = Array.from({length:40},(_,i)=>{
+    const t = (i/39)*settlingSec*1.4
+    return {t, y:response(t)}
   })
   return { regime, overshootPct, settlingSec, curve }
 }

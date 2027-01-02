@@ -6,3 +6,16 @@
 .studios-body { overflow-y: auto; padding-right: 4px; }
 .studios-shell button, .studio-btn { min-height: 32px; padding: 5px 10px; border-radius: 6px; border: 1px solid #63c5ff44; background: #0d213d; color: #dceeff; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .studios-shell button[aria-pressed="true"], .studios-shell button:hover, .studio-btn:hover { background: #14375e; border-color: #63f0ff; color: #ffffff; }
+
+.studios-shell :is(input[type=number],input[type=date],input[type=datetime-local],select,textarea) {
+  background:#05152b; color:#cceeff; border:1px solid #528bb880; border-radius:6px;
+  font:inherit; padding:5px; max-width:100%; color-scheme:dark;
+}
+.studios-shell input[type=number] {width:92px}
+.studios-shell textarea {width:100%;resize:vertical}
+.studios-shell button:disabled {opacity:.5;cursor:default}
+.studios-shell small {letter-spacing:.03em}
+.studios-shell .lec-grid {align-items:start}
+.studios-shell .lec-card {min-width:0;overflow-wrap:anywhere}
+.studios-shell .lec-note {line-height:1.5}
+.studios-shell [data-tutor-answer] {color:#aff8e9;white-space:pre-wrap;font-size:15px}
