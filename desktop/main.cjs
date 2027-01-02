@@ -610,7 +610,7 @@ async function start() {
     else console.warn('JARVIS could not register Ctrl+Shift+J.')
   }
   if (smoke) {
-    const test = process.env.JARVIS_READER_ONLY ? '../tests/reader-smoke.cjs' : process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
+    const test = process.env.JARVIS_STUDIOS_ONLY ? '../tests/studios-smoke.cjs' : process.env.JARVIS_READER_ONLY ? '../tests/reader-smoke.cjs' : process.env.JARVIS_MISSION_ONLY ? '../tests/mission-smoke.cjs' : process.env.JARVIS_STUDY_ONLY ? '../tests/study-smoke.cjs' : process.env.JARVIS_WORKSPACE_ONLY ? '../tests/workspace-smoke.cjs' : process.env.JARVIS_REVIEW_ONLY ? '../tests/review-smoke.cjs' : process.argv.includes('--standby') || process.argv.includes('--hands-free') ? '../tests/standby-smoke.cjs' :
       process.env.JARVIS_HALO_ONLY ? '../tests/halo-smoke.cjs' : process.env.JARVIS_VOICE_ONLY ? '../tests/voice-smoke.cjs' :
       process.env.JARVIS_ROUTING_ONLY ? '../tests/routing-smoke.cjs' : '../tests/smoke.cjs'
     if(demo)await require('../scripts/demo-check.cjs')(win,app,root)
