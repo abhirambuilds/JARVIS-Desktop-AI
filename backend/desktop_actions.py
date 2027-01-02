@@ -104,7 +104,7 @@ def parse_command(text):
             return Command(clarification="Remove private details before searching.")
         return Command(ALIASES["youtube"], youtube[1].strip())
     trail_yt = TRAILING_YOUTUBE.fullmatch(clean)
-    if trail_yt and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who)\b", clean):
+    if trail_yt and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who|search (?:on )?google\b|google )\b", clean):
         query = trail_yt[1].strip(" ,:")
         if query and not PROTECTED.search(query):
             return Command(ALIASES["youtube"], query)
@@ -118,7 +118,7 @@ def parse_command(text):
             return Command(clarification="That search looks sensitive. Remove private details before searching.")
         return Command(GOOGLE, query)
     trail_gg = TRAILING_GOOGLE.fullmatch(clean)
-    if trail_gg and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who)\b", clean):
+    if trail_gg and not re.match(r"(?i)^(?:open|close|minimi[sz]e|maximi[sz]e|restore|focus|how|what|why|when|where|who|search (?:on )?you ?tube\b)\b", clean):
         query = trail_gg[1].strip(" ,:")
         if query and not PROTECTED.search(query):
             return Command(GOOGLE, query)
@@ -220,16 +220,25 @@ class DesktopActions:
 
     def run(self, text, preview=False):
         cleaned = _clean_phrase(text)
-        # Parse every destination before dispatching a multi-app request.
+        # Parse every destination before dispatching a multi-app request (handles Oxford commas & dedupes repeats).
         batch = re.fullmatch(r"(?i)(open|close|minimize|maximize|restore) (.+)", cleaned)
         if batch and not SEARCH.fullmatch(cleaned) and not re.search(r"(?i)\bsearch\b", cleaned):
-            names = re.split(r"(?i)\s+and\s+|,\s*", batch[2])
+            names = [n.strip(" ,") for n in re.split(r"(?i)(?:,\s*and\s+|\s+and\s+|,\s*)", batch[2]) if n.strip(" ,")]
             if 1 < len(names) <= 4:
                 requests = [batch[1] + " " + name for name in names]
                 parsed = [parse_command(item) for item in requests]
                 if all(c and c.target and not c.query and c.target.program != "picker" for c in parsed):
-                    results = [self.single(item, preview) for item in requests]
+                    seen = set()
+                    deduped = []
+                    for req, cmd in zip(requests, parsed):
+                        if cmd.target.name not in seen:
+                            seen.add(cmd.target.name)
+                            deduped.append(req)
+                    results = [self.single(item, preview) for item in deduped]
                     return {"kind":"batch","message":" ".join(r["message"] for r in results)}
+                unknown = [n for n, c in zip(names, parsed) if not c or not c.target]
+                if unknown:
+                    return {"kind":"clarify","message":"I didn't recognize " + ", ".join(unknown) + ". No apps were changed."}
         return self.single(cleaned, preview)
 
     def single(self, text, preview):
