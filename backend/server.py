@@ -694,14 +694,53 @@ def consensus_query(text):
                 and not re.search(r"\d|(?:^| )(?:confirm|send|type|delete|close|open|approve)(?: |$)", command))
 
 
+def _canonical_wake(text):
+    words = _normalize_words(text)
+    if re.search(rf"\b(?:jarvis|jervis|jarves|jar vis|jarvs|jaarvis|jarvest|jarvous|jarvish|jarviz|jharvis|charvis|jarvice|jarvys|jarbis|yarvis)\b", words):
+        return "jarvis"
+    if re.search(rf"\b(?:friday|fri day|fryday|fridey|fright day|fraiday)\b", words):
+        return "friday"
+    return ""
+
+
 def query_key(text):
-    # Compare the wake phrase separately. Preserve punctuation inside the
-    # query itself, e.g. C++ and C are different searches.
+    # Compare the wake phrase separately using canonical speaker name. Preserve
+    # punctuation and symbols inside the query itself, e.g. C++ and C differ.
     text = text.casefold().strip(" .?!")
     start = re.search(r"\b(?:search (?:google|youtube) for|what|why|how|when|where|who) ", text)
     if not start:
         return "", text
-    return _normalize_words(text[:start.start()]), text[start.start():]
+    return _canonical_wake(text[:start.start()]), text[start.start():]
+
+
+def consensus_match(first, other):
+    """Agree on safe queries across CTC + Whisper without fuzzing digits, symbols, or wake agents."""
+    if not (first and other and consensus_query(first) and consensus_query(other)):
+        return False
+    w1, q1 = query_key(first)
+    w2, q2 = query_key(other)
+    if w1 != w2:
+        return False
+    if q1 == q2:
+        return True
+    # Never fuzz-match digits, code/math operators, or technical symbols (C++, C#, 3.14).
+    if re.search(r"[\d+#=/\\*^%$@&<>]", q1 + q2):
+        return False
+    t1, t2 = re.findall(r"[a-z]+", q1), re.findall(r"[a-z]+", q2)
+    if len(t1) != len(t2) or len(t1) < 3:
+        return False
+    # Require identical leading intent/verb phrase before comparing content words.
+    prefix_len = 3 if t1[:2] == ["search", "google"] or t1[:2] == ["search", "youtube"] else 1
+    if t1[:prefix_len] != t2[:prefix_len]:
+        return False
+    if SequenceMatcher(None, " ".join(t1), " ".join(t2)).ratio() < 0.92:
+        return False
+    for a, b in zip(t1[prefix_len:], t2[prefix_len:]):
+        if a == b:
+            continue
+        if len(a) < 5 or len(b) < 5 or SequenceMatcher(None, a, b).ratio() < 0.80:
+            return False
+    return True
 
 
 @app.post("/voice/recognize")
@@ -732,18 +771,21 @@ async def voice_recognize(request: Request, response: Response):
         candidate = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
         return tag("early", t_vad, {"text": candidate} if early_command(candidate, hint == "early-stop") else ignored)
     name_hint = hint == "name"
+    is_draft = hint == "draft"
+    def clean(raw):
+        return raw if is_draft else repair_transcript(raw)
     first = ""
-    extended = quick_input is not None and hint in (None, "name") and 32000 * 3.6 < len(pcm) <= 32000 * 6
+    extended = quick_input is not None and hint in (None, "name") and 32000 * 3.3 < len(pcm) <= 32000 * 6
     if hint == "stop" or len(pcm) <= 32000 * 4 or extended:
-        first = repair_transcript(await asyncio.to_thread(command_input.recognize_audio, prepared))
+        first = clean(await asyncio.to_thread(command_input.recognize_audio, prepared))
         if (hint == "stop" or len(pcm) <= 32000 * 4) and not is_phantom(first) and (_is_stop_phrase(first) if hint == "stop" else quick_command(first)):
             return tag("parakeet", t_vad, {"text": first})
     if extended and consensus_query(first) and not is_phantom(first):
-        other = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
-        if not is_phantom(other) and consensus_query(other) and query_key(first) == query_key(other):
+        other = clean(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint))
+        if not is_phantom(other) and consensus_match(first, other):
             return tag("consensus", t_vad, {"text": other, "decoder": "consensus"})
     if quick_input and (hint == "stop" or len(pcm) <= 32000 * 3.6):
-        fast = repair_transcript(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
+        fast = clean(await asyncio.to_thread(quick_input.recognize_audio, prepared, name_hint, **vocabulary))
         if is_phantom(fast):
             fast = ""
         # If two independent local recognizers agree, skip the large decoder.
@@ -769,10 +811,10 @@ async def voice_recognize(request: Request, response: Response):
         if hint == "stop":
             if fast and (_is_stop_phrase(fast) or (agree and quick_command(fast))):
                 return tag("tiny", t_vad, {"text": fast})
-        elif fast and (agree or similar or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
+        elif fast and (agree or similar or consensus_match(first, fast) or (quick_command(fast) and (not clash or re.fullmatch(_WAKE_PREFIX, _normalize_words(fast))))):
             return tag("tiny", t_vad, {"text": fast})
     async with speech_input_busy:
-        text = repair_transcript(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint, **vocabulary))
+        text = clean(await asyncio.to_thread(voice_input.recognize_audio, prepared, name_hint, **vocabulary))
     if is_phantom(text):
         return tag("small", t_vad, ignored)
     if greeting(text) and command_input.available and not greeting(first):

@@ -255,7 +255,8 @@ export class VoiceGate {
       } else {
         this.silence++
       }
-      const silenceLimit = interrupt ? 9 : (this.speech.length > 130 ? 21 : this.speech.length > 55 ? 16 : silenceFrames)
+      // Adaptive silence tail: crisp for short commands, more patient on medium/long hesitant queries.
+      const silenceLimit = interrupt ? 9 : (this.speech.length > 130 ? 28 : this.speech.length > 55 ? 20 : silenceFrames)
       // Decode during the existing endpoint wait. A resumed word invalidates
       // the result. No candidate reaches command handling before the endpoint.
       if(this.speculate && this.silence===6 && this.voices>=8 && this.speech.length<=175){

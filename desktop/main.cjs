@@ -360,9 +360,15 @@ async function start() {
     return {saved:true,fileName:path.basename(filePath),path:filePath}
   })
   ipcMain.handle('study-ocr',(event,data)=>{checkFrame(event);return study.readCrop(data)})
+  let pendingShortcut = false
   ipcMain.on('desk-ready', event => {
     if (!trusted(event.sender) || event.senderFrame !== win.webContents.mainFrame) return
     deskReady = true
+    if (pendingShortcut) {
+      pendingShortcut = false
+      foreground()
+      win.webContents.send('voice-shortcut')
+    }
     if (pendingLaunch !== undefined) {
       const mode = pendingLaunch
       pendingLaunch = undefined
@@ -593,6 +599,10 @@ async function start() {
     if(!selected)console.warn('Study shortcut unavailable. Use Study screen.')
     else app.once('will-quit',()=>globalShortcut.unregister('Ctrl+Shift+U'))
     const registered = globalShortcut.register('Ctrl+Shift+J', () => {
+      if (!deskReady || !win || win.isDestroyed()) {
+        pendingShortcut = true
+        return
+      }
       foreground()
       win.webContents.send('voice-shortcut')
     })

@@ -215,6 +215,14 @@ export class VoiceController {
     }).catch(() => {})
   }
   private deviceListenerBound = false
+  private reconnectAttempts = 0
+  private reconnectTimer = 0
+  private onVisibilityChange = () => {
+    if (!document.hidden && !this.stopped && this.status.mic && this.capture?.state === 'suspended') {
+      void this.capture.resume().catch(() => {})
+    }
+  }
+  private visibilityBound = false
 
   private followUp() {
     clearTimeout(this.timer)
@@ -385,9 +393,31 @@ export class VoiceController {
         navigator.mediaDevices.addEventListener('devicechange', this.onDeviceChange)
         this.deviceListenerBound = true
       }
+      if (!this.visibilityBound && typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('visibilitychange', this.onVisibilityChange)
+        this.visibilityBound = true
+      }
+      this.reconnectAttempts = 0
+      clearTimeout(this.reconnectTimer)
       this.patch({mic:true, deviceName:stream.getAudioTracks()[0]?.label || 'Default microphone'})
       for (const track of stream.getAudioTracks()) {
-        track.onended = () => {this.mute(); this.patch({error:'The microphone disconnected.'})}
+        track.onended = () => {
+          if (this.stopped) return
+          const prevInput = this.status.selectedInput
+          const nextAttempt = this.reconnectAttempts + 1
+          this.mute(false)
+          if (nextAttempt <= 3) {
+            this.reconnectAttempts = nextAttempt
+            this.patch({selectedInput: '', error: `Microphone disconnected. Reconnecting (${nextAttempt}/3)…`})
+            const delay = [400, 1000, 2000][nextAttempt - 1]
+            this.reconnectTimer = window.setTimeout(() => {
+              if (!this.stopped && !this.status.mic) void this.enable(true)
+            }, delay)
+          } else {
+            this.reconnectAttempts = 0
+            this.patch({selectedInput: prevInput, error: 'The microphone disconnected. Reconnect it and click Enable mic.'})
+          }
+        }
       }
       void navigator.mediaDevices.enumerateDevices().then(devices=>{
         if (!request.signal.aborted && this.stream===stream) {
@@ -432,7 +462,7 @@ export class VoiceController {
     }
   }
 
-  mute() {
+  mute(manual = true) {
     this.lastReply=''
     this.setup?.abort()
     this.setup = null
@@ -450,6 +480,13 @@ export class VoiceController {
       navigator.mediaDevices.removeEventListener('devicechange', this.onDeviceChange)
       this.deviceListenerBound = false
     }
+    if (this.visibilityBound && typeof document !== 'undefined' && document.removeEventListener) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange)
+      this.visibilityBound = false
+    }
+    clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = 0
+    if (manual) this.reconnectAttempts = 0
     if (this.capture && this.capture.state !== 'closed') void this.capture.close().catch(() => {})
     this.capture = null
     clearTimeout(this.interruptedTimer)
